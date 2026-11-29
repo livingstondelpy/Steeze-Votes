@@ -1080,6 +1080,36 @@ class AppStore {
       return { success: false, message: 'Voting is currently paused or has ended for this contest.' };
     }
 
+    // Production paid votes must only be recorded after server-side Paystack verification.
+    // Never create a successful transaction or increment tallies from browser-supplied values.
+    if (isSupabaseConfigured()) {
+      if (!paystackReference) {
+        return { success: false, message: 'Payment reference is missing. No votes were credited.' };
+      }
+      const { data, error } = await supabase.functions.invoke('verify-paystack-vote', {
+        body: { reference: paystackReference },
+      });
+      if (error || !data?.success) {
+        return {
+          success: false,
+          message: data?.message || error?.message || 'Payment verification is not available. No votes were credited; please contact support before retrying.',
+        };
+      }
+      await this.fetchAdminOperationalData();
+      const verifiedTx = (this.transactions as Transaction[]).find((tx) =>
+        tx.paystackReference === paystackReference || tx.reference === paystackReference
+      );
+      if (!verifiedTx) {
+        return { success: false, message: 'Payment was verified but the receipt is not yet available. Do not pay again; contact support.' };
+      }
+      return {
+        success: true,
+        message: `${verifiedTx.voteCount} votes successfully verified and credited.`,
+        transaction: verifiedTx,
+        receipt: this.votes.find((vote) => vote.transactionId === verifiedTx.id),
+      };
+    }
+
     const feeGhs = calculatePaystackFee(amountGhs);
     const totalCharged = +(amountGhs + feeGhs).toFixed(2);
     
