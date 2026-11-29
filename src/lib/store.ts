@@ -1433,6 +1433,22 @@ class AppStore {
     await this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
   }
 
+  async updateOrganizerStatus(organizerId: string, status: OrganizerAccount['status']): Promise<void> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await supabase
+        .from('organizers')
+        .update({ status })
+        .eq('id', organizerId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Organizer status was not saved. Check admin permissions and refresh the page.');
+    }
+    this.organizers = this.organizers.map((o) => o.id === organizerId ? { ...o, status } : o);
+    this.saveState();
+    this.notify();
+  }
+
   updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }) {
     this.organizers = this.organizers.map((o) => {
       if (o.id === organizerId) {
