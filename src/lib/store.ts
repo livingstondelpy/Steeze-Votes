@@ -721,7 +721,7 @@ class AppStore {
         .order('banner_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         this.contests = data.map((c: any) => ({
           id: c.id,
           slug: c.slug,
@@ -780,7 +780,7 @@ class AppStore {
         query = query.eq('contest_id', contestId);
       }
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         const mapped = data.map((n: any) => ({
           id: n.id,
           contestId: n.contest_id,
