@@ -561,6 +561,8 @@ class AppStore {
         this.fetchContestsFromSupabase(),
         this.fetchNomineesFromSupabase(),
       ]);
+      // Load operational data after contests/nominees so the admin console reflects production records.
+      await this.fetchAdminOperationalData();
     } catch (err) {
       console.warn('Initial Supabase sync error:', err);
     }
@@ -596,6 +598,101 @@ class AppStore {
     } catch (err) {
       console.warn('Failed to load platform_settings from Supabase:', err);
     }
+  }
+
+  async fetchAdminOperationalData(): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+
+    const results = await Promise.allSettled([
+      supabase.from('organizers').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('transactions').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('payout_requests').select('*, contests(title), organizers(organization_name)').order('requested_at', { ascending: false }).limit(500),
+      supabase.from('anomalies').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(500),
+    ]);
+
+    const [orgResult, txResult, payoutResult, anomalyResult] = results;
+    if (orgResult.status === 'fulfilled' && !orgResult.value.error && orgResult.value.data) {
+      this.organizers = orgResult.value.data.map((o: any): OrganizerAccount => ({
+        id: o.id,
+        email: o.email || '',
+        organizationName: o.organization_name || 'Organizer',
+        contactPhone: o.contact_phone || '',
+        momoNumber: o.momo_number || '',
+        momoNetwork: o.momo_network || 'MTN',
+        status: o.status || 'pending',
+        profilePictureUrl: o.profile_picture_url || undefined,
+        bio: o.bio || undefined,
+        createdAt: o.created_at || new Date().toISOString(),
+      }));
+    } else if (orgResult.status === 'rejected' || (orgResult.status === 'fulfilled' && orgResult.value.error)) {
+      console.warn('Admin organizer sync failed:', orgResult.status === 'rejected' ? orgResult.reason : orgResult.value.error);
+    }
+
+    if (txResult.status === 'fulfilled' && !txResult.value.error && txResult.value.data) {
+      this.transactions = txResult.value.data.map((t: any): Transaction => ({
+        id: t.id,
+        reference: t.reference || t.paystack_reference || t.receipt_code || t.id,
+        contestId: t.contest_id,
+        nomineeId: t.nominee_id,
+        nomineeName: t.nominees?.name || undefined,
+        voteCount: Number(t.vote_count || 0),
+        amountGhs: Number(t.amount_ghs || 0),
+        feeGhs: Number(t.fee_ghs || 0),
+        totalChargedGhs: Number(t.total_charged_ghs || 0),
+        organizerRevenueGhs: Number(t.organizer_revenue_ghs || 0),
+        rssCommissionGhs: Number(t.rss_commission_ghs || 0),
+        // Never load or expose encrypted/raw voter phone data in the admin UI model.
+        momoNetwork: t.momo_network || 'MTN',
+        status: t.status || 'pending',
+        receiptCode: t.receipt_code || '',
+        paystackReference: t.paystack_reference || undefined,
+        createdAt: t.created_at || new Date().toISOString(),
+      }));
+    } else if (txResult.status === 'rejected' || (txResult.status === 'fulfilled' && txResult.value.error)) {
+      console.warn('Admin transaction sync failed:', txResult.status === 'rejected' ? txResult.reason : txResult.value.error);
+    }
+
+    if (payoutResult.status === 'fulfilled' && !payoutResult.value.error && payoutResult.value.data) {
+      this.payoutRequests = payoutResult.value.data.map((p: any): PayoutRequest => ({
+        id: p.id,
+        contestId: p.contest_id,
+        contestTitle: p.contests?.title || 'Contest',
+        organizerId: p.organizer_id,
+        organizerName: p.organizers?.organization_name || 'Organizer',
+        momoNetwork: p.momo_network || 'MTN',
+        momoNumber: p.momo_number || '',
+        grossRevenueGhs: Number(p.gross_revenue_ghs || 0),
+        rssFeeGhs: Number(p.rss_fee_ghs || 0),
+        netPayoutGhs: Number(p.net_payout_ghs || 0),
+        status: p.status || 'pending',
+        momoTransactionRef: p.momo_transaction_ref || undefined,
+        requestedAt: p.requested_at || new Date().toISOString(),
+        processedAt: p.processed_at || undefined,
+        adminNotes: p.admin_notes || undefined,
+      }));
+    } else if (payoutResult.status === 'rejected' || (payoutResult.status === 'fulfilled' && payoutResult.value.error)) {
+      console.warn('Admin payout sync failed:', payoutResult.status === 'rejected' ? payoutResult.reason : payoutResult.value.error);
+    }
+
+    if (anomalyResult.status === 'fulfilled' && !anomalyResult.value.error && anomalyResult.value.data) {
+      this.anomalies = anomalyResult.value.data.map((a: any): Anomaly => ({
+        id: a.id,
+        contestId: a.contest_id,
+        contestTitle: a.contests?.title || undefined,
+        nomineeId: a.nominee_id || undefined,
+        nomineeName: a.nominees?.name || undefined,
+        reason: a.reason || 'Flagged for review',
+        severity: a.severity || 'medium',
+        detectedAt: a.created_at || new Date().toISOString(),
+        resolved: Boolean(a.reviewed),
+        actionTaken: a.admin_notes || undefined,
+      }));
+    } else if (anomalyResult.status === 'rejected' || (anomalyResult.status === 'fulfilled' && anomalyResult.value.error)) {
+      console.warn('Admin anomaly sync failed:', anomalyResult.status === 'rejected' ? anomalyResult.reason : anomalyResult.value.error);
+    }
+
+    this.saveState();
+    this.notify();
   }
 
   async fetchContestsFromSupabase(): Promise<void> {
