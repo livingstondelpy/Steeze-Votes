@@ -16,6 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Nominee, Contest, BundleTier, MomoNetwork, VoteRecord, Transaction } from '../../types';
 import { store, calculatePaystackFee } from '../../lib/store';
+import { isSupabaseConfigured } from '../../lib/supabase';
 
 interface PaidVoteModalProps {
   nominee: Nominee;
@@ -85,6 +86,11 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
       return;
     }
 
+    // Never present a simulated approval as a real payment in the connected production app.
+    if (isSupabaseConfigured()) {
+      setError('Live Paystack checkout is not connected in this release. No payment has been initiated and no votes have been credited. Please contact support before retrying.');
+      return;
+    }
     setStep('processing');
   };
 
