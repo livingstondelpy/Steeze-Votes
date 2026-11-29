@@ -1469,54 +1469,15 @@ class AppStore {
     this.saveState();
   }
 
-  reconcilePayment(transactionId: string): { success: boolean; message: string } {
-    const tx = this.transactions.find((t) => t.id === transactionId);
-    if (!tx) {
-      return { success: false, message: 'Transaction reference not found.' };
-    }
-
-    if (tx.status === 'success') {
-      return { success: true, message: 'Payment is already reconciled and credited.' };
-    }
-
-    // Auto-reconcile
-    tx.status = 'success';
-    const contest = this.contests.find((c) => c.id === tx.contestId);
-    const nominee = this.nominees.find((n) => n.id === tx.nomineeId);
-
-    if (nominee) {
-      nominee.voteCount += tx.voteCount;
-      nominee.paidVoteCount += tx.voteCount;
-      nominee.totalAmountGhs = (nominee.totalAmountGhs || 0) + tx.amountGhs;
-    }
-
-    const cleanPhone = (tx.voterPhone || '').replace(/[^0-9]/g, '');
-    const phoneHash = hashPhoneNumber(cleanPhone);
-    const phoneMask = maskPhoneNumber(cleanPhone);
-
-    const voteRecord: VoteRecord = {
-      id: `v-rec-${Date.now()}`,
-      contestId: tx.contestId,
-      contestTitle: contest ? contest.title : 'Contest',
-      nomineeId: tx.nomineeId,
-      nomineeName: tx.nomineeName,
-      voteType: 'paid',
-      voteCount: tx.voteCount,
-      voterPhoneHashed: phoneHash,
-      voterPhoneMasked: phoneMask,
-      consentedMarketing: false,
-      receiptCode: tx.receiptCode,
-      transactionId: tx.id,
-      amountPaidGhs: tx.amountGhs,
-      feeGhs: tx.feeGhs,
-      momoNetwork: tx.momoNetwork,
-      createdAt: new Date().toISOString(),
+  reconcilePayment(_transactionId: string): { success: boolean; message: string } {
+    // Never credit votes from a client-supplied reference. A trusted server-side Paystack
+    // verification endpoint must verify the transaction before this operation can be enabled.
+    return {
+      success: false,
+      message: 'Payment reconciliation is disabled until server-side Paystack verification is configured. No votes were credited.',
     };
-
-    this.votes.unshift(voteRecord);
-    this.saveState();
-    return { success: true, message: 'Payment auto-reconciled successfully! Votes credited to receipt ' + tx.receiptCode };
   }
+
 
   // Anomaly & Admin Controls
   async resolveAnomaly(anomalyId: string, actionTaken: string): Promise<void> {
