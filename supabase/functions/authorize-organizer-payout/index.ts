@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
       paystack_transfer_status: transfer.status ?? "pending",
       momo_transaction_ref: transfer.transfer_code ?? transferReference,
       transfer_updated_at: new Date().toISOString(),
-    }).eq("id", payout.id).eq("paystack_transfer_reference", transferReference);
+    }).eq("id", payout.id).eq("paystack_transfer_reference", transferReference).eq("paystack_transfer_status", "initiating");
 
     await db.from("audit_logs").insert({
       actor_id: userData.user.id,
@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
       paystack_transfer_status: "unknown",
       paystack_transfer_failure: message.slice(0, 400),
       transfer_updated_at: new Date().toISOString(),
-    }).eq("id", payout.id).eq("paystack_transfer_reference", transferReference);
+    }).eq("id", payout.id).eq("paystack_transfer_reference", transferReference).eq("paystack_transfer_status", "initiating");
     await db.from("audit_logs").insert({
       actor_id: userData.user.id,
       action: "payout.transfer_inconclusive",
