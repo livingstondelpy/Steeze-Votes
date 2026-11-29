@@ -1296,33 +1296,32 @@ class AppStore {
   }
 
   async updateContest(contestId: string, updates: Partial<Contest>) {
-    this.contests = this.contests.map((c) => {
-      if (c.id === contestId) {
-        return { ...c, ...updates, updatedAt: new Date().toISOString() };
-      }
-      return c;
-    });
-    this.saveState();
-
     if (isSupabaseConfigured()) {
-      try {
-        const dbUpdates: any = {};
-        if (updates.title !== undefined) dbUpdates.title = updates.title;
-        if (updates.description !== undefined) dbUpdates.description = updates.description;
-        if (updates.status !== undefined) dbUpdates.status = updates.status;
-        if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
-        if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
-        if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
-        if (updates.payoutStatus !== undefined) dbUpdates.payout_status = updates.payoutStatus;
-        if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
-        if (updates.bannerOrder !== undefined) dbUpdates.banner_order = updates.bannerOrder;
-        if (updates.featured !== undefined) dbUpdates.featured = updates.featured;
+      const dbUpdates: Record<string, unknown> = {};
+      if (updates.title !== undefined) dbUpdates.title = updates.title;
+      if (updates.description !== undefined) dbUpdates.description = updates.description;
+      if (updates.status !== undefined) dbUpdates.status = updates.status;
+      if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
+      if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
+      if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
+      if (updates.payoutStatus !== undefined) dbUpdates.payout_status = updates.payoutStatus;
+      if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
+      if (updates.bannerOrder !== undefined) dbUpdates.banner_order = updates.bannerOrder;
+      if (updates.featured !== undefined) dbUpdates.featured = updates.featured;
+      if (updates.rejectionReason !== undefined) dbUpdates.rejection_reason = updates.rejectionReason;
 
-        await supabase.from('contests').update(dbUpdates).eq('id', contestId);
-      } catch (err) {
-        console.warn('Failed to update contest in Supabase:', err);
+      if (Object.keys(dbUpdates).length > 0) {
+        const { data, error } = await supabase.from('contests').update(dbUpdates).eq('id', contestId).select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error('Contest update was not saved. Check admin permissions and refresh the page.');
       }
     }
+
+    this.contests = this.contests.map((c) =>
+      c.id === contestId ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c
+    );
+    this.saveState();
+    this.notify();
   }
 
   async addNominee(
