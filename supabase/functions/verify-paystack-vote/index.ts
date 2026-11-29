@@ -28,7 +28,12 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
+  const paystackMode = Deno.env.get("PAYSTACK_MODE") ?? "test";
+  const secret = paystackMode === "test"
+    ? Deno.env.get("PAYSTACK_TEST_SECRET_KEY")
+    : paystackMode === "live"
+      ? Deno.env.get("PAYSTACK_LIVE_SECRET_KEY")
+      : undefined;
   if (!url || !serviceKey || !secret) return reply(503, { error: "Payment verification is not configured." });
 
   let reference = "";
