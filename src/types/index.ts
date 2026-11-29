@@ -111,6 +111,16 @@ export interface VoteRecord {
   flaggedAnomaly?: boolean;
 }
 
+export interface AdminAuditLog {
+  id: string;
+  actorId?: string;
+  action: string;
+  targetTable?: string;
+  targetId?: string;
+  details?: Record<string, unknown>;
+  createdAt: string;
+}
+
 export type AuditLogRecord = VoteRecord;
 
 // Transaction for internal / admin operations
