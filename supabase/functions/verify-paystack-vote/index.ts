@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     const { data, error: tierError } = await db.from("bundle_tiers")
       .select("votes,price_ghs").eq("contest_id", contestId).eq("votes", voteCount).eq("is_active", true)
       .limit(1).maybeSingle();
-    if (error) return reply(503, { error: "Could not validate configured vote pricing." });
+    if (tierError) return reply(503, { error: "Could not validate configured vote pricing." });
     tier = data;
   }
   const expectedAmount = tier ? Number(tier.price_ghs) : Math.round(unitPrice * voteCount * 100) / 100;
