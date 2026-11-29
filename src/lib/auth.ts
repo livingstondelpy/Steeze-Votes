@@ -15,11 +15,10 @@ export async function signInAdmin(
   password: string
 ): Promise<{ success: boolean; message: string; userId?: string }> {
   if (!isSupabaseConfigured()) {
-    // Fallback for offline demo mode
-    if (email.trim().toLowerCase() === 'admin@steezevotes.com' && password === 'admin123') {
-      return { success: true, message: 'Logged in as Admin (Demo Mode)' };
-    }
-    return { success: false, message: 'Invalid admin credentials or Supabase not connected.' };
+    return {
+      success: false,
+      message: 'Admin sign-in is unavailable because Supabase is not configured. Configure the production Supabase environment variables and try again.',
+    };
   }
 
   try {
@@ -29,10 +28,6 @@ export async function signInAdmin(
     });
 
     if (error) {
-      // If demo credentials are used on unseeded auth, provide helpful message
-      if (email.trim().toLowerCase() === 'admin@steezevotes.com' && password === 'admin123') {
-        return { success: true, message: 'Logged in as Admin (Demo Fallback)' };
-      }
       return { success: false, message: error.message };
     }
 
@@ -51,15 +46,12 @@ export async function signInAdmin(
       console.warn('Could not query user_roles table:', roleError);
     }
 
-    if (roleRow?.role !== 'admin') {
-      // If not an admin in user_roles, check if user has admin email or reject
-      if (email.trim().toLowerCase() !== 'admin@steezevotes.com') {
-        await supabase.auth.signOut();
-        return {
-          success: false,
-          message: 'Access denied. Your account is not registered with role = "admin" in public.user_roles.',
-        };
-      }
+    if (roleError || roleRow?.role !== 'admin') {
+      await supabase.auth.signOut();
+      return {
+        success: false,
+        message: 'Access denied. Your account must have role = "admin" in public.user_roles.',
+      };
     }
 
     return { success: true, message: 'Admin authenticated successfully', userId: data.user.id };
