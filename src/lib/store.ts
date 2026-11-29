@@ -1411,12 +1411,12 @@ class AppStore {
     }
   }
 
-  approveContest(contestId: string) {
-    this.updateContest(contestId, { status: 'active', rejectionReason: undefined });
+  async approveContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'active', rejectionReason: undefined });
   }
 
-  rejectContest(contestId: string, reason: string) {
-    this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
+  async rejectContest(contestId: string, reason: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
   }
 
   updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }) {
@@ -1514,20 +1514,20 @@ class AppStore {
     this.notify();
   }
 
-  freezeContest(contestId: string) {
-    this.updateContest(contestId, { status: 'paused' });
+  async freezeContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'paused' });
   }
 
-  unfreezeContest(contestId: string) {
-    this.updateContest(contestId, { status: 'active' });
+  async unfreezeContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'active' });
   }
 
-  suspendContest(contestId: string) {
-    this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
+  async suspendContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
   }
 
-  releaseEscrow(contestId: string) {
-    this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
+  async releaseEscrow(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
   }
 
   // Payout Management Methods
