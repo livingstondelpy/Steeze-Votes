@@ -10,7 +10,8 @@ import {
   BundleTier, 
   PlatformSettings, 
   PayoutRequest, 
-  PayoutStatus 
+  PayoutStatus,
+  AdminAuditLog
 } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { formatRpcVoteError } from './rpcErrors';
@@ -529,6 +530,7 @@ class AppStore {
   transactions: Transaction[] = [];
   anomalies: Anomaly[] = [];
   payoutRequests: PayoutRequest[] = [];
+  auditLogs: AdminAuditLog[] = [];
   systemSettings: PlatformSettings = {
     maxActiveContestsPerOrganizer: 5,
     maintenanceMode: false,
@@ -608,9 +610,10 @@ class AppStore {
       supabase.from('transactions').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(1000),
       supabase.from('payout_requests').select('*, contests(title), organizers(organization_name)').order('requested_at', { ascending: false }).limit(500),
       supabase.from('anomalies').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(500),
+      supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
     ]);
 
-    const [orgResult, txResult, payoutResult, anomalyResult] = results;
+    const [orgResult, txResult, payoutResult, anomalyResult, auditResult] = results;
     if (orgResult.status === 'fulfilled' && !orgResult.value.error && orgResult.value.data) {
       this.organizers = orgResult.value.data.map((o: any): OrganizerAccount => ({
         id: o.id,
@@ -689,6 +692,20 @@ class AppStore {
       }));
     } else if (anomalyResult.status === 'rejected' || (anomalyResult.status === 'fulfilled' && anomalyResult.value.error)) {
       console.warn('Admin anomaly sync failed:', anomalyResult.status === 'rejected' ? anomalyResult.reason : anomalyResult.value.error);
+    }
+
+    if (auditResult.status === 'fulfilled' && !auditResult.value.error && auditResult.value.data) {
+      this.auditLogs = auditResult.value.data.map((entry: any): AdminAuditLog => ({
+        id: entry.id,
+        actorId: entry.actor_id || undefined,
+        action: entry.action || 'Admin action',
+        targetTable: entry.target_table || undefined,
+        targetId: entry.target_id || undefined,
+        details: entry.details && typeof entry.details === 'object' ? entry.details : undefined,
+        createdAt: entry.created_at || new Date().toISOString(),
+      }));
+    } else if (auditResult.status === 'rejected' || (auditResult.status === 'fulfilled' && auditResult.value.error)) {
+      console.warn('Admin audit log sync failed:', auditResult.status === 'rejected' ? auditResult.reason : auditResult.value.error);
     }
 
     this.saveState();
