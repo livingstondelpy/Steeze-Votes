@@ -1490,14 +1490,29 @@ class AppStore {
   }
 
   // Anomaly & Admin Controls
-  resolveAnomaly(anomalyId: string, actionTaken: string) {
-    this.anomalies = this.anomalies.map((a) => {
-      if (a.id === anomalyId) {
-        return { ...a, resolved: true, actionTaken };
-      }
-      return a;
-    });
+  async resolveAnomaly(anomalyId: string, actionTaken: string): Promise<void> {
+    if (isSupabaseConfigured()) {
+      const { data: userData } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from('anomalies')
+        .update({
+          reviewed: true,
+          reviewed_by: userData.user?.id || null,
+          reviewed_at: new Date().toISOString(),
+          admin_notes: actionTaken,
+        })
+        .eq('id', anomalyId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('The alert was not updated. Check your admin permissions and refresh the page.');
+    }
+
+    this.anomalies = this.anomalies.map((a) =>
+      a.id === anomalyId ? { ...a, resolved: true, actionTaken } : a
+    );
     this.saveState();
+    this.notify();
   }
 
   freezeContest(contestId: string) {
@@ -1573,29 +1588,46 @@ class AppStore {
     };
   }
 
-  updatePayoutStatus(
-    payoutId: string, 
-    status: PayoutStatus, 
-    momoTransactionRef?: string, 
+  async updatePayoutStatus(
+    payoutId: string,
+    status: PayoutStatus,
+    momoTransactionRef?: string,
     adminNotes?: string
-  ) {
+  ): Promise<void> {
     const payout = this.payoutRequests.find((p) => p.id === payoutId);
-    if (!payout) return;
+    if (!payout) throw new Error('Payout request not found.');
 
-    payout.status = status;
-    if (momoTransactionRef) {
-      payout.momoTransactionRef = momoTransactionRef;
+    const processedAt = status === 'paid' ? new Date().toISOString() : payout.processedAt;
+    if (isSupabaseConfigured()) {
+      const updates: Record<string, unknown> = {
+        status,
+        momo_transaction_ref: momoTransactionRef ?? payout.momoTransactionRef ?? null,
+        admin_notes: adminNotes ?? payout.adminNotes ?? null,
+        processed_at: processedAt ?? null,
+        held_for_dispute: status === 'held',
+      };
+      const { data, error } = await supabase
+        .from('payout_requests')
+        .update(updates)
+        .eq('id', payoutId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Payout status was not saved. Check admin permissions and refresh the page.');
     }
-    if (adminNotes) {
-      payout.adminNotes = adminNotes;
-    }
+
+    this.payoutRequests = this.payoutRequests.map((p) => p.id === payoutId
+      ? { ...p, status, momoTransactionRef: momoTransactionRef ?? p.momoTransactionRef, adminNotes: adminNotes ?? p.adminNotes, processedAt }
+      : p
+    );
+
     if (status === 'paid') {
-      payout.processedAt = new Date().toISOString();
-      this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
+      await this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
     } else {
-      this.updateContest(payout.contestId, { payoutStatus: status });
+      await this.updateContest(payout.contestId, { payoutStatus: status });
     }
     this.saveState();
+    this.notify();
   }
 
   toggleDisputeLock(contestId: string): { success: boolean; isLocked: boolean } {
