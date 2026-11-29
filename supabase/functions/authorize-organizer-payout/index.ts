@@ -32,7 +32,15 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const paystackSecret = Deno.env.get("PAYSTACK_SECRET_KEY");
+  const paystackMode = Deno.env.get("PAYSTACK_MODE") ?? "test";
+  const paystackSecret = paystackMode === "test"
+    ? Deno.env.get("PAYSTACK_TEST_SECRET_KEY")
+    : paystackMode === "live"
+      ? Deno.env.get("PAYSTACK_LIVE_SECRET_KEY")
+      : undefined;
+  if (paystackMode !== "live") {
+    return reply(409, { error: "Automated transfers are blocked in test mode. Use test mode for checkout validation only." });
+  }
   if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
     return reply(503, { error: "Payout service is not configured" });
   }
