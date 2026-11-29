@@ -1400,32 +1400,29 @@ class AppStore {
   }
 
   // Admin Settings & Content Moderation
-  async updateSystemSettings(updates: Partial<PlatformSettings>) {
-    this.systemSettings = { ...this.systemSettings, ...updates };
-    this.saveState();
-
+  async updateSystemSettings(updates: Partial<PlatformSettings>): Promise<void> {
     if (isSupabaseConfigured()) {
-      try {
-        const rows: Array<{ key: string; value: unknown }> = [];
-        if (updates.defaultCommissionRate !== undefined) {
-          rows.push({ key: 'default_commission_rate', value: updates.defaultCommissionRate });
-        }
-        if (updates.maxActiveContestsPerOrganizer !== undefined) {
-          rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
-        }
-        if (updates.maintenanceMode !== undefined) {
-          rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
-          rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
-        }
+      const rows: Array<{ key: string; value: unknown }> = [];
+      if (updates.defaultCommissionRate !== undefined) {
+        rows.push({ key: 'default_commission_rate', value: updates.defaultCommissionRate });
+      }
+      if (updates.maxActiveContestsPerOrganizer !== undefined) {
+        rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
+      }
+      if (updates.maintenanceMode !== undefined) {
+        rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
+        rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
+      }
 
-        for (const row of rows) {
-          const { error } = await supabase.from('platform_settings').upsert(row, { onConflict: 'key' });
-          if (error) throw error;
-        }
-      } catch (err) {
-        console.warn('Failed to update platform_settings in Supabase:', err);
+      for (const row of rows) {
+        const { error } = await supabase.from('platform_settings').upsert(row, { onConflict: 'key' });
+        if (error) throw error;
       }
     }
+
+    this.systemSettings = { ...this.systemSettings, ...updates };
+    this.saveState();
+    this.notify();
   }
 
   async approveContest(contestId: string): Promise<void> {
