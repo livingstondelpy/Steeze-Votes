@@ -99,6 +99,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
             contestId: contest.id,
             nomineeId: nominee.id,
             voteCount: activeVotes,
+            customVotes: isCustomVotes,
             email: voterEmail.trim(),
             phone: clean,
             momoNetwork,
