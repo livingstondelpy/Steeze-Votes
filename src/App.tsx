@@ -17,6 +17,7 @@ import { TrustBadgeModal } from './components/TrustBadgeModal';
 import { FloatingQuickAction } from './components/voter/FloatingQuickAction';
 import { UserRole, OrganizerAccount } from './types';
 import { store } from './lib/store';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { checkCurrentSession, signOutUser } from './lib/auth';
 
 export default function App() {
@@ -33,6 +34,43 @@ export default function App() {
 
   // Authentication States (Blocked until logged in)
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+
+  // Paystack redirects back with a transaction reference. The server verifies it before any success is shown.
+  useEffect(() => {
+    const current = new URL(window.location.href);
+    if (current.searchParams.get('paystack') !== 'verify') return;
+    const reference = current.searchParams.get('reference') || current.searchParams.get('trxref');
+    current.searchParams.delete('paystack');
+    current.searchParams.delete('reference');
+    current.searchParams.delete('trxref');
+    window.history.replaceState({}, '', current.pathname + current.search + current.hash);
+
+    if (!reference) {
+      window.alert('Paystack returned without a payment reference. No vote confirmation was shown. Check your payment status before trying again.');
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      window.alert('Payment verification is unavailable. Do not retry the payment until support confirms its status.');
+      return;
+    }
+    let active = true;
+    supabase.functions.invoke('verify-paystack-vote', { body: { reference } })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data?.success || data?.transaction?.status !== 'success') {
+          window.alert(data?.error || data?.message || error?.message || 'Payment has not been confirmed. Do not pay again; contact support to check the reference.');
+          return;
+        }
+        window.alert(data.alreadyProcessed
+          ? 'This payment was already verified. Your vote credit is recorded.'
+          : 'Payment verified successfully. Your votes have been credited.');
+        window.location.reload();
+      })
+      .catch(() => {
+        if (active) window.alert('We could not confirm the payment status. Do not pay again; contact support with your Paystack reference.');
+      });
+    return () => { active = false; };
+  }, []);
 
   // Restore administrator access only after validating the Supabase session and admin role.
   useEffect(() => {
