@@ -137,33 +137,41 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     }
   };
 
-  const handleFreezeContest = (contestId: string) => {
-    store.freezeContest(contestId);
+  const reportAdminActionError = (error: any) => {
+    window.alert(error?.message || 'The action could not be saved. Please refresh and try again.');
   };
 
-  const handleUnfreezeContest = (contestId: string) => {
-    store.unfreezeContest(contestId);
+  const handleFreezeContest = async (contestId: string) => {
+    try { await store.freezeContest(contestId); } catch (error) { reportAdminActionError(error); }
   };
 
-  const handleReleaseEscrow = (contestId: string) => {
-    if (window.confirm('Are you sure you want to release escrow funds to the organizer?')) {
-      store.releaseEscrow(contestId);
+  const handleUnfreezeContest = async (contestId: string) => {
+    try { await store.unfreezeContest(contestId); } catch (error) { reportAdminActionError(error); }
+  };
+
+  const handleReleaseEscrow = async (contestId: string) => {
+    if (window.confirm('Are you sure you want to release escrow funds to the organizer? Confirm that all settlement checks are complete.')) {
+      try { await store.releaseEscrow(contestId); } catch (error) { reportAdminActionError(error); }
     }
   };
 
-  const handleSuspendContest = (contestId: string) => {
+  const handleSuspendContest = async (contestId: string) => {
     if (window.confirm('Are you sure you want to suspend this contest due to confirmed abuse?')) {
-      store.suspendContest(contestId);
+      try { await store.suspendContest(contestId); } catch (error) { reportAdminActionError(error); }
     }
   };
 
-  const handleApproveContest = (contestId: string) => {
-    store.approveContest(contestId);
+  const handleApproveContest = async (contestId: string) => {
+    try { await store.approveContest(contestId); } catch (error) { reportAdminActionError(error); }
   };
 
-  const handleRejectContest = (contestId: string) => {
-    const reason = rejectReasonInput[contestId] || 'Content did not meet platform safety or branding guidelines.';
-    store.rejectContest(contestId, reason);
+  const handleRejectContest = async (contestId: string) => {
+    const reason = (rejectReasonInput[contestId] || '').trim();
+    if (!reason) {
+      window.alert('Enter a reason for rejecting this contest.');
+      return;
+    }
+    try { await store.rejectContest(contestId, reason); } catch (error) { reportAdminActionError(error); }
   };
 
   const handleManualReconcile = (e: React.FormEvent) => {
