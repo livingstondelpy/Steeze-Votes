@@ -16,7 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Nominee, Contest, BundleTier, MomoNetwork, VoteRecord, Transaction } from '../../types';
 import { store, calculatePaystackFee } from '../../lib/store';
-import { isSupabaseConfigured } from '../../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 interface PaidVoteModalProps {
   nominee: Nominee;
@@ -53,6 +53,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
   // Step 2: Voter Verification & MoMo provider
   const [momoNetwork, setMomoNetwork] = useState<MomoNetwork>('MTN');
   const [voterPhone, setVoterPhone] = useState('');
+  const [voterEmail, setVoterEmail] = useState('');
   const [consentedMarketing, setConsentedMarketing] = useState(false);
   
   // Checkout flow state: 1: bundle, 2: momo details, 3: ussd prompt / approval
@@ -76,7 +77,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
     setStep('checkout');
   };
 
-  const handleInitiatePayment = (e: React.FormEvent) => {
+  const handleInitiatePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -91,6 +92,36 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
       setError('Live Paystack checkout is not connected in this release. No payment has been initiated and no votes have been credited. Please contact support before retrying.');
       return;
     }
+    if (isSupabaseConfigured()) {
+      if (!voterEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) {
+        setError('Enter a valid email address for your Paystack payment receipt.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const { data, error: initError } = await supabase.functions.invoke('initialize-paystack-vote', {
+          body: {
+            contestId: contest.id,
+            nomineeId: nominee.id,
+            voteCount: activeVotes,
+            email: voterEmail.trim(),
+            phone: clean,
+            momoNetwork,
+          },
+        });
+        if (initError || !data?.success || !data?.authorizationUrl) {
+          throw new Error(data?.error || data?.message || initError?.message || 'Could not start Paystack checkout.');
+        }
+        window.location.assign(data.authorizationUrl);
+        return;
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Could not start secure checkout.';
+        setError(message);
+        setLoading(false);
+        return;
+      }
+    }
+
     setStep('processing');
   };
 
@@ -339,6 +370,19 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Email required by Paystack for transaction initialization */}
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-600 block">Email Address (for payment receipt):</label>
+              <input
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={voterEmail}
+                onChange={(e) => setVoterEmail(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-rose-500 focus:bg-white"
+              />
             </div>
 
             {/* Voter Phone Input */}
