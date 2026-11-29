@@ -116,20 +116,20 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const totalPendingPayoutsGhs = pendingPayouts.reduce((sum, p) => sum + p.netPayoutGhs, 0);
 
   const handleUpdatePayout = async (payoutId: string, status: PayoutStatus) => {
-    const ref = (payoutRefInputs[payoutId] || '').trim();
     const note = (payoutNoteInputs[payoutId] || '').trim() || undefined;
-
-    if (status === 'paid' && !ref) {
-      window.alert('Enter the actual MoMo/Paystack transfer reference before marking this payout as paid.');
-      return;
-    }
-    if (status === 'paid' && !window.confirm('Confirm that the transfer has actually completed and the reference is correct?')) {
-      return;
-    }
-
     try {
-      await store.updatePayoutStatus(payoutId, status, ref || undefined, note);
-      window.alert(`Payout request status saved as "${status.toUpperCase()}".`);
+      if (status === 'processing') {
+        if (!window.confirm('Authorize this payout and initiate a real Paystack MoMo transfer? Confirm the organizer, network, number and amount before proceeding.')) return;
+        const result = await store.authorizePayout(payoutId);
+        window.alert(result.message || 'Paystack transfer initiated. Final status will be confirmed by webhook.');
+        return;
+      }
+      if (status === 'paid') {
+        window.alert('Paid status is set only after a verified Paystack transfer webhook.');
+        return;
+      }
+      await store.updatePayoutStatus(payoutId, status, undefined, note);
+      window.alert(`Payout request updated to "${status.toUpperCase()}".`);
     } catch (error: any) {
       window.alert(error?.message || 'Could not save the payout update. Please retry.');
     }
@@ -1198,15 +1198,6 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                               <div className="flex-1 flex flex-col sm:flex-row gap-2">
                                 <input
                                   type="text"
-                                  placeholder="Paystack / MoMo Transfer Ref (e.g. TRF-10294)"
-                                  value={payoutRefInputs[payout.id] || payout.momoTransactionRef || ''}
-                                  onChange={(e) =>
-                                    setPayoutRefInputs((prev) => ({ ...prev, [payout.id]: e.target.value }))
-                                  }
-                                  className="min-h-[44px] flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-amber-500"
-                                />
-                                <input
-                                  type="text"
                                   placeholder="Internal admin note (optional)"
                                   value={payoutNoteInputs[payout.id] || payout.adminNotes || ''}
                                   onChange={(e) =>
@@ -1222,17 +1213,15 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                                     onClick={() => handleUpdatePayout(payout.id, 'processing')}
                                     className="min-h-[44px] px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold rounded-xl text-xs transition-colors inline-flex items-center justify-center active:scale-98"
                                   >
-                                    Mark Processing
+                                    Authorize & Send MoMo
                                   </button>
                                 )}
 
-                                <button
-                                  onClick={() => handleUpdatePayout(payout.id, 'paid')}
-                                  className="min-h-[44px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-2xs inline-flex items-center justify-center gap-1.5 active:scale-98"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  Approve &amp; Mark Paid
-                                </button>
+                                {payout.status === 'processing' && (
+                                  <span className="min-h-[44px] px-3.5 py-2 bg-blue-50 text-blue-700 border border-blue-200 font-semibold rounded-xl text-xs inline-flex items-center">
+                                    Awaiting Paystack confirmation
+                                  </span>
+                                )}
 
                                 {payout.status !== 'held' ? (
                                   <button
