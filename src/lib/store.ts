@@ -1633,19 +1633,13 @@ class AppStore {
   }
 
   // Admin & Organizer Authentication Methods
-  loginAdmin(email: string, password: string): { success: boolean; message: string } {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-
-    const validAdminEmails = ['admin@steezevotes.com', 'rssadmin@steezevotes.com', 'events@rootedsteeze.com'];
-    const validAdminPasswords = ['admin123', 'rss2026'];
-
-    if (validAdminEmails.includes(cleanEmail) && validAdminPasswords.includes(cleanPass)) {
-      return { success: true, message: 'Admin authentication successful.' };
-    }
-
-    return { success: false, message: 'Invalid admin email or password. Access denied.' };
+  loginAdmin(_email: string, _password: string): { success: boolean; message: string } {
+    return {
+      success: false,
+      message: 'Admin authentication must use Supabase Auth and the public.user_roles admin role.',
+    };
   }
+
 
   loginOrganizer(email: string, password: string): { success: boolean; message: string; organizer?: OrganizerAccount } {
     const cleanEmail = (email || '').trim().toLowerCase();
