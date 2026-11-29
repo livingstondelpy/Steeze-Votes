@@ -88,11 +88,16 @@ Deno.serve(async (req: Request) => {
 
   // Match the exact server-configured active bundle first, including organizer-configured discounts.
   // If no bundle exists for this quantity, calculate from the server-side per-vote price.
-  const { data: tier, error: tierError } = await db.from("bundle_tiers")
-    .select("votes,price_ghs").eq("contest_id", contestId).eq("votes", voteCount).eq("is_active", true)
-    .limit(1).maybeSingle();
-  if (tierError) return reply(503, { error: "Could not validate configured vote pricing." });
+  const customVotes = metadata.customVotes === true;
   const unitPrice = Number(contest.price_per_vote);
+  let tier: any = null;
+  if (!customVotes) {
+    const { data, error: tierError } = await db.from("bundle_tiers")
+      .select("votes,price_ghs").eq("contest_id", contestId).eq("votes", voteCount).eq("is_active", true)
+      .limit(1).maybeSingle();
+    if (error) return reply(503, { error: "Could not validate configured vote pricing." });
+    tier = data;
+  }
   const expectedAmount = tier ? Number(tier.price_ghs) : Math.round(unitPrice * voteCount * 100) / 100;
   if (!Number.isFinite(expectedAmount) || expectedAmount <= 0 || Math.abs(amountGhs - expectedAmount) > 0.01) {
     return reply(409, { error: "Payment amount does not match the server-configured bundle or vote price." });
