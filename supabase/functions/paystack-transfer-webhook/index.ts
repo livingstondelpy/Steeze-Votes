@@ -52,9 +52,13 @@ Deno.serve(async (req: Request) => {
     payload: event,
   });
   if (eventInsertError) {
-    // A duplicate event is already recorded. Return 200 to prevent unnecessary retries.
-    if (eventInsertError.code === "23505") return reply(200, { received: true, duplicate: true });
-    return reply(500, { error: "Could not persist webhook event" });
+    if (eventInsertError.code !== "23505") return reply(500, { error: "Could not persist webhook event" });
+    const { data: priorEvent, error: priorError } = await db.from("paystack_webhook_events")
+      .select("processed_at").eq("event_key", eventKey).maybeSingle();
+    if (priorError) return reply(500, { error: "Could not inspect prior webhook event" });
+    if (priorEvent?.processed_at) return reply(200, { received: true, duplicate: true });
+    // An earlier attempt failed before completion; retry the idempotent database update.
+    await db.from("paystack_webhook_events").update({ processing_error: null }).eq("event_key", eventKey);
   }
 
   const { data: payout, error: payoutError } = await db.from("payout_requests")
