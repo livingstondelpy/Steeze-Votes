@@ -249,7 +249,7 @@ export async function checkCurrentSession(): Promise<{
       .eq('user_id', user.id)
       .maybeSingle();
 
-    if (roleRow?.role === 'admin' || user.email === 'admin@steezevotes.com') {
+    if (roleRow?.role === 'admin') {
       isAdmin = true;
     }
 
