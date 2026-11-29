@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
       callback_url: `${appOrigin.replace(/\/$/, "")}/?paystack=verify`,
       channels: ["mobile_money"],
       metadata,
-      mobile_money: { phone: phoneLocal, provider: networkRaw === "MTN" ? "mtn" : networkRaw === "Telecel" ? "vod" : "tigo" },
+      mobile_money: { phone: phoneLocal, provider: networkRaw === "MTN" ? "mtn" : networkRaw === "Telecel" ? "vod" : "atl" },
     }),
   });
   let result: any;
