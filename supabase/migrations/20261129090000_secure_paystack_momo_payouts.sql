@@ -83,3 +83,8 @@ drop trigger if exists guard_paystack_payout_updates on public.payout_requests;
 create trigger guard_paystack_payout_updates
 before update on public.payout_requests
 for each row execute function public.guard_paystack_payout_updates();
+
+-- A Paystack reference may only ever map to one transaction.
+create unique index if not exists transactions_paystack_reference_uidx
+  on public.transactions(paystack_reference)
+  where paystack_reference is not null;
