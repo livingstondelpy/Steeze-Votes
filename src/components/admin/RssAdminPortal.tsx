@@ -25,7 +25,7 @@ import {
   X,
   LogOut
 } from 'lucide-react';
-import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus } from '../../types';
+import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus, AdminAuditLog } from '../../types';
 import { store } from '../../lib/store';
 
 interface RssAdminPortalProps {
@@ -36,6 +36,7 @@ interface RssAdminPortalProps {
   votes: VoteRecord[];
   anomalies: AnomalyAlert[];
   payoutRequests?: PayoutRequest[];
+  auditLogs: AdminAuditLog[];
   onSelectContestForPreview: (contestId: string) => void;
   onBackToHome?: () => void;
   onLogout?: () => void;
@@ -51,6 +52,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   votes,
   anomalies,
   payoutRequests = [],
+  auditLogs,
   onSelectContestForPreview,
   onBackToHome,
   onLogout,
@@ -1272,38 +1274,32 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-6">
             <div>
               <h2 className="text-xl font-bold text-slate-900">Master Audit &amp; Verification Log</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Every cast vote with secure phone hash, receipt code, and server timestamp.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Administrative actions recorded in the production audit log, including actor, target, and timestamp.</p>
             </div>
 
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left text-xs min-w-[640px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
-                    <th className="p-3">Receipt Code</th>
-                    <th className="p-3">Nominee</th>
-                    <th className="p-3">Votes</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Voter Phone (Masked)</th>
+                    <th className="p-3">Action</th>
+                    <th className="p-3">Target</th>
+                    <th className="p-3">Target ID</th>
+                    <th className="p-3">Details</th>
+                    <th className="p-3">Actor ID</th>
                     <th className="p-3">Timestamp</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                  {votes.slice(0, 50).map((v) => (
-                    <tr key={v.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold text-amber-700">{v.receiptCode}</td>
-                      <td className="p-3 font-sans font-medium text-slate-900">{v.nomineeName}</td>
-                      <td className="p-3 font-bold text-slate-900">{v.voteCount}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          v.voteType === 'free' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {v.voteType.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="p-3 text-slate-600">{v.voterPhoneMasked}</td>
-                      <td className="p-3 text-slate-500 font-sans">{new Date(v.createdAt).toLocaleString('en-GB')}</td>
+                  {auditLogs.slice(0, 100).map((entry) => (
+                    <tr key={entry.id} className="hover:bg-slate-50 align-top">
+                      <td className="p-3 font-bold text-amber-700 whitespace-nowrap">{entry.action}</td>
+                      <td className="p-3 font-sans text-slate-900">{entry.targetTable || '—'}</td>
+                      <td className="p-3 text-slate-600 break-all">{entry.targetId || '—'}</td>
+                      <td className="p-3 font-sans text-slate-700 whitespace-normal break-words max-w-xs">{entry.details ? JSON.stringify(entry.details) : '—'}</td>
+                      <td className="p-3 text-slate-600 break-all">{entry.actorId || 'System'}</td>
+                      <td className="p-3 text-slate-500 font-sans whitespace-nowrap">{new Date(entry.createdAt).toLocaleString('en-GB')}</td>
                     </tr>
-                  ))}
+                  ))}}
                 </tbody>
               </table>
             </div>
