@@ -200,10 +200,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
   const handleManualReconcile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reconcileTxId.trim()) return;
-    const res = store.reconcilePayment(reconcileTxId.trim());
-    setReconcileMsg(res);
-    setReconcileTxId('');
+    setReconcileMsg({
+      success: false,
+      message: 'Automatic reconciliation is unavailable until server-side Paystack reference verification is configured. No votes were credited. Do not mark a payment successful from a reference alone.',
+    });
   };
 
   return (
@@ -1000,22 +1000,23 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <h3 className="text-sm font-bold text-amber-950">Paystack Transaction Reconciliation Tool</h3>
               </div>
               <p className="text-xs text-amber-900 leading-relaxed">
-                If a voter reports a successful Mobile Money payment that failed to credit automatically due to a dropped connection, paste the payment reference ID below to auto-verify and credit votes immediately.
+                If a voter reports a payment issue, reconciliation must verify the reference against Paystack on the server before any votes can be credited. This safeguard remains unavailable until the server-side verification endpoint is configured.
               </p>
 
               <form onSubmit={handleManualReconcile} className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
-                  placeholder="Paste transaction ID or Receipt (e.g. STZ-GH-889312 or tx-101)..."
+                  placeholder="Payment reference (verification currently unavailable)"
                   value={reconcileTxId}
                   onChange={(e) => setReconcileTxId(e.target.value)}
                   className="min-h-[44px] flex-1 px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-amber-500 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="min-h-[44px] px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs inline-flex items-center justify-center active:scale-98"
+                  className="min-h-[44px] px-4 py-2 bg-slate-300 text-slate-600 font-bold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center cursor-not-allowed"
+                  disabled
                 >
-                  Reconcile &amp; Credit Votes
+                  Verification Unavailable
                 </button>
               </form>
 
@@ -1286,7 +1287,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                         onClick={() => handleReleaseEscrow(c.id)}
                         className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow-2xs inline-flex items-center justify-center active:scale-98"
                       >
-                        Release Payout
+                        Mark Escrow Settled
                       </button>
                       <button
                         onClick={() => handleSuspendContest(c.id)}
