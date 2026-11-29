@@ -1316,13 +1316,40 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-bold text-slate-900">{org.organizationName}</h4>
                     <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      {org.verified ? 'KYC Verified' : 'Pending'}
+                      {org.status === 'approved' ? 'Approved' : org.status === 'suspended' ? 'Suspended' : 'Pending Review'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600">Contact: {org.email} • {org.phone}</p>
+                  <p className="text-xs text-slate-600">Contact: {org.email} • {org.contactPhone}</p>
                   <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs font-mono">
                     <span className="text-slate-400 block text-[10px] uppercase">MoMo Payout Wallet</span>
                     <span className="font-bold text-slate-900">{org.momoNetwork} MoMo: {org.momoNumber}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {org.status !== 'approved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try { await store.updateOrganizerStatus(org.id, 'approved'); }
+                          catch (error: any) { window.alert(error?.message || 'Could not approve organizer.'); }
+                        }}
+                        className="min-h-[40px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        {org.status === 'suspended' ? 'Reinstate Organizer' : 'Approve Organizer'}
+                      </button>
+                    )}
+                    {org.status === 'approved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm('Suspend this organizer and prevent further organizer activity?')) return;
+                          try { await store.updateOrganizerStatus(org.id, 'suspended'); }
+                          catch (error: any) { window.alert(error?.message || 'Could not suspend organizer.'); }
+                        }}
+                        className="min-h-[40px] px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold"
+                      >
+                        Suspend Organizer
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
