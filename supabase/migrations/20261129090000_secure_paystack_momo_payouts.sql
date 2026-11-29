@@ -88,3 +88,8 @@ for each row execute function public.guard_paystack_payout_updates();
 create unique index if not exists transactions_paystack_reference_uidx
   on public.transactions(paystack_reference)
   where paystack_reference is not null;
+
+
+-- The RPC is a privileged write path. Only the service-role Edge Function may call it.
+revoke all on function public.confirm_paystack_vote(text, text, uuid, uuid, integer, numeric, numeric, text, public.momo_network) from public, anon, authenticated;
+grant execute on function public.confirm_paystack_vote(text, text, uuid, uuid, integer, numeric, numeric, text, public.momo_network) to service_role;
