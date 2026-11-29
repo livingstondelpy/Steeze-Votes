@@ -65,6 +65,7 @@ export default function App() {
   const [votes, setVotes] = useState(store.votes);
   const [anomalies, setAnomalies] = useState(store.anomalies);
   const [payoutRequests, setPayoutRequests] = useState(store.payoutRequests);
+  const [auditLogs, setAuditLogs] = useState(store.auditLogs);
   const [lowDataMode, setLowDataMode] = useState(store.lowDataMode);
   const [systemSettings, setSystemSettings] = useState(store.systemSettings);
 
@@ -77,6 +78,7 @@ export default function App() {
       setVotes([...store.votes]);
       setAnomalies([...store.anomalies]);
       setPayoutRequests([...store.payoutRequests]);
+      setAuditLogs([...store.auditLogs]);
       setLowDataMode(store.lowDataMode);
       setSystemSettings({ ...store.systemSettings });
     });
@@ -409,6 +411,7 @@ export default function App() {
                   votes={votes}
                   anomalies={anomalies}
                   payoutRequests={payoutRequests}
+                  auditLogs={auditLogs}
                   activeAdminTab={activeAdminTab}
                   onTabChange={setActiveAdminTab}
                   onSelectContestForPreview={handleSelectContest}
