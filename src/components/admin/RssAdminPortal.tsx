@@ -1299,7 +1299,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                       <td className="p-3 text-slate-600 break-all">{entry.actorId || 'System'}</td>
                       <td className="p-3 text-slate-500 font-sans whitespace-nowrap">{new Date(entry.createdAt).toLocaleString('en-GB')}</td>
                     </tr>
-                  ))}}
+                  ))}
                 </tbody>
               </table>
             </div>
