@@ -119,9 +119,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     .filter((t) => t.status === 'success')
     .reduce((sum, t) => sum + t.amountGhs, 0);
 
-  const totalRssCommissionGhs = +(totalPlatformPaidGmv * 0.10).toFixed(2); // 10% platform take
-  const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * 0.90).toFixed(2); // 90% organizer take
-  const totalPlatformVotes = votes.reduce((sum, v) => sum + v.voteCount, 0);
+  const commissionRate = Number(systemSettings.defaultCommissionRate ?? 0.10);
+  const totalRssCommissionGhs = +(totalPlatformPaidGmv * commissionRate).toFixed(2);
+  const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * (1 - commissionRate)).toFixed(2);
+  const totalPlatformVotes = nominees.reduce((sum, nominee) => sum + Number(nominee.voteCount || 0), 0);
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
   const handleResolveAnomaly = async (anomalyId: string) => {
@@ -606,13 +607,13 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Verified Ballots</span>
                 <p className="text-xl sm:text-2xl font-bold text-slate-900">{totalPlatformVotes.toLocaleString()}</p>
-                <p className="text-[11px] text-slate-500 truncate">{votes.length} unique voter records</p>
+                <p className="text-[11px] text-slate-500 truncate">Across {nominees.length} registered nominees</p>
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Active Contests</span>
-                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.length}</p>
-                <p className="text-[11px] text-slate-500 truncate">{organizers.length} registered organizers</p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.filter((contest) => contest.status === 'active').length}</p>
+                <p className="text-[11px] text-slate-500 truncate">{contests.length} total contests • {organizers.length} organizers</p>
               </div>
 
             </div>
@@ -869,6 +870,37 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              {/* Platform Commission Rate */}
+              <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700">
+                    <Percent className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">RSS Platform Commission</h3>
+                    <p className="text-xs text-slate-500">Percentage retained by RSS from completed paid-vote revenue.</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    aria-label="RSS platform commission percentage"
+                    value={(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100).toFixed(1)}
+                    onChange={(e) => {
+                      const percentage = Number(e.target.value);
+                      if (e.target.value !== '' && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
+                        void store.updateSystemSettings({ defaultCommissionRate: percentage / 100 });
+                      }
+                    }}
+                    className="w-28 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-600">Commission (%)</span>
+                </div>
+              </div>
+
               {/* Max Active Contests Cap Setting */}
               <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex items-center gap-2">
@@ -1101,7 +1133,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className="font-mono font-bold text-slate-900 text-sm">GHS {payout.grossRevenueGhs.toFixed(2)}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500 block text-[11px]">RSS Fee (10%):</span>
+                            <span className="text-slate-500 block text-[11px]">RSS Fee ({(commissionRate * 100).toFixed(1)}%):</span>
                             <span className="font-mono font-bold text-slate-700 text-sm">GHS {payout.rssFeeGhs.toFixed(2)}</span>
                           </div>
                           <div>
@@ -1211,7 +1243,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               {contests.map((c) => {
                 const cTxs = transactions.filter((t) => t.contestId === c.id && t.status === 'success');
                 const gmv = cTxs.reduce((sum, t) => sum + t.amountGhs, 0);
-                const organizerPayout = gmv * 0.90;
+                const organizerPayout = gmv * (1 - commissionRate);
 
                 return (
                   <div key={c.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
