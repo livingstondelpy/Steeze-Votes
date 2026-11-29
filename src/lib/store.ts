@@ -569,27 +569,32 @@ class AppStore {
   async fetchPlatformSettings(): Promise<void> {
     if (!isSupabaseConfigured()) return;
     try {
-      const { data, error } = await supabase.from('platform_settings').select('*');
-      if (!error && data) {
+      // The deployed schema uses system_settings (JSONB), not platform_settings.
+      const { data, error } = await supabase.from('system_settings').select('key, value');
+      if (error) throw error;
+      if (data) {
         data.forEach((row: any) => {
-          if (row.key === 'default_commission_rate') {
-            const val = typeof row.value === 'number' ? row.value : parseFloat(row.value);
-            if (!isNaN(val)) {
-              this.systemSettings.defaultCommissionRate = val;
+          const value = row.value;
+          if (row.key === 'rss_fee_percentage' || row.key === 'default_commission_rate') {
+            const parsed = typeof value === 'number' ? value : Number(value);
+            if (Number.isFinite(parsed)) {
+              this.systemSettings.defaultCommissionRate = row.key === 'rss_fee_percentage' && parsed > 1
+                ? parsed / 100
+                : parsed;
             }
           } else if (row.key === 'max_active_contests_per_organizer') {
-            const val = parseInt(row.value, 10);
-            if (!isNaN(val)) {
-              this.systemSettings.maxActiveContestsPerOrganizer = val;
+            const parsed = Number(value);
+            if (Number.isFinite(parsed) && parsed >= 1) {
+              this.systemSettings.maxActiveContestsPerOrganizer = parsed;
             }
           } else if (row.key === 'maintenance_mode') {
-            this.systemSettings.maintenanceMode = Boolean(row.value);
+            this.systemSettings.maintenanceMode = value === true || value === 'true';
           }
         });
         this.notify();
       }
     } catch (err) {
-      console.warn('Failed to load platform_settings from Supabase:', err);
+      console.warn('Failed to load system_settings from Supabase:', err);
     }
   }
 
@@ -1288,26 +1293,23 @@ class AppStore {
 
     if (isSupabaseConfigured()) {
       try {
+        const rows: Array<{ key: string; value: unknown }> = [];
         if (updates.defaultCommissionRate !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'default_commission_rate',
-            value: updates.defaultCommissionRate,
-          });
+          rows.push({ key: 'rss_fee_percentage', value: Number((updates.defaultCommissionRate * 100).toFixed(4)) });
         }
         if (updates.maxActiveContestsPerOrganizer !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'max_active_contests_per_organizer',
-            value: updates.maxActiveContestsPerOrganizer,
-          });
+          rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
         }
         if (updates.maintenanceMode !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'maintenance_mode',
-            value: updates.maintenanceMode,
-          });
+          rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
+        }
+
+        for (const row of rows) {
+          const { error } = await supabase.from('system_settings').upsert(row, { onConflict: 'key' });
+          if (error) throw error;
         }
       } catch (err) {
-        console.warn('Failed to update platform_settings in Supabase:', err);
+        console.warn('Failed to update system_settings in Supabase:', err);
       }
     }
   }
