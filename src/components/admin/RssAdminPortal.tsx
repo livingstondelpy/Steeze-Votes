@@ -327,10 +327,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             onClick={() => setIsAdminDrawerOpen(false)}
           >
             <div 
-              className="w-full max-w-sm bg-slate-950 text-white h-full shadow-2xl p-6 flex flex-col justify-between overflow-y-auto border-l border-slate-800"
+              className="w-full max-w-sm bg-slate-950 text-white h-full min-h-0 shadow-2xl p-6 flex flex-col justify-start gap-6 overflow-y-auto overscroll-contain border-l border-slate-800"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="space-y-6">
+              <div className="space-y-6 shrink-0">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-xs">
@@ -522,7 +522,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               </div>
 
               {/* Bottom Actions */}
-              <div className="pt-4 border-t border-slate-800 space-y-2">
+              <div className="pt-4 border-t border-slate-800 space-y-2 mt-auto shrink-0">
                 {onBackToHome && (
                   <button
                     onClick={() => {
@@ -624,7 +624,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               c.status === 'active'
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : c.status === 'frozen'
+                                : (c.status === 'frozen' || c.status === 'paused')
                                 ? 'bg-red-100 text-red-800'
                                 : 'bg-gray-100 text-gray-800'
                             }`}>
@@ -646,7 +646,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                               >
                                 Freeze
                               </button>
-                            ) : c.status === 'frozen' ? (
+                            ) : (c.status === 'frozen' || c.status === 'paused') ? (
                               <button
                                 onClick={() => handleUnfreezeContest(c.id)}
                                 className="text-emerald-600 hover:text-emerald-700 font-semibold"
