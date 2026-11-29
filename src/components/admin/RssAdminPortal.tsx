@@ -92,7 +92,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     .reduce((sum, p) => sum + p.netPayoutGhs, 0);
   const totalPendingPayoutsGhs = pendingPayouts.reduce((sum, p) => sum + p.netPayoutGhs, 0);
 
-  const handleUpdatePayout = (payoutId: string, status: PayoutStatus) => {
+  const handleUpdatePayout = async (payoutId: string, status: PayoutStatus) => {
     const ref = (payoutRefInputs[payoutId] || '').trim();
     const note = (payoutNoteInputs[payoutId] || '').trim() || undefined;
 
@@ -104,8 +104,12 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
       return;
     }
 
-    store.updatePayoutStatus(payoutId, status, ref || undefined, note);
-    window.alert(`Payout request status updated to "${status.toUpperCase()}".`);
+    try {
+      await store.updatePayoutStatus(payoutId, status, ref || undefined, note);
+      window.alert(`Payout request status saved as "${status.toUpperCase()}".`);
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not save the payout update. Please retry.');
+    }
   };
 
   // Platform wide metrics calculation
@@ -118,15 +122,19 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const totalPlatformVotes = votes.reduce((sum, v) => sum + v.voteCount, 0);
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
-  const handleResolveAnomaly = (anomalyId: string) => {
+  const handleResolveAnomaly = async (anomalyId: string) => {
     const note = selectedAnomalyId === anomalyId ? anomalyResolutionNote.trim() : '';
     if (!note) {
       window.alert('Add an investigation note before resolving this alert.');
       return;
     }
-    store.resolveAnomaly(anomalyId, note);
-    setAnomalyResolutionNote('');
-    setSelectedAnomalyId(null);
+    try {
+      await store.resolveAnomaly(anomalyId, note);
+      setAnomalyResolutionNote('');
+      setSelectedAnomalyId(null);
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not save the alert resolution. Please retry.');
+    }
   };
 
   const handleFreezeContest = (contestId: string) => {
