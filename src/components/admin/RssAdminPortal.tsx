@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -83,6 +83,27 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
   // System settings state from store
   const systemSettings = store.systemSettings;
+  const [commissionRateInput, setCommissionRateInput] = useState(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
+  const [activeLimitInput, setActiveLimitInput] = useState(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+
+  useEffect(() => {
+    setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
+    setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+  }, [systemSettings.defaultCommissionRate, systemSettings.maxActiveContestsPerOrganizer]);
+
+  const saveSystemSetting = async (updates: Parameters<typeof store.updateSystemSettings>[0]) => {
+    try {
+      await store.updateSystemSettings(updates);
+    } catch (error: any) {
+      window.alert(error?.message || 'The setting could not be saved. Please try again.');
+      setCommissionRateInput(String(Number(store.systemSettings.defaultCommissionRate ?? 0.10) * 100));
+      setActiveLimitInput(String(store.systemSettings.maxActiveContestsPerOrganizer ?? 5));
+    }
+  };
+
+  const handleToggleMaintenance = async () => {
+    await saveSystemSetting({ maintenanceMode: !store.systemSettings.maintenanceMode });
+  };
 
   // Pending contests review queue
   const pendingContests = contests.filter((c) => c.status === 'pending_review');
@@ -888,11 +909,14 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                     max="100"
                     step="0.5"
                     aria-label="RSS platform commission percentage"
-                    value={(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100).toFixed(1)}
-                    onChange={(e) => {
-                      const percentage = Number(e.target.value);
-                      if (e.target.value !== '' && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
-                        void store.updateSystemSettings({ defaultCommissionRate: percentage / 100 });
+                    value={commissionRateInput}
+                    onChange={(e) => setCommissionRateInput(e.target.value)}
+                    onBlur={() => {
+                      const percentage = Number(commissionRateInput);
+                      if (commissionRateInput.trim() !== '' && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
+                        void saveSystemSetting({ defaultCommissionRate: percentage / 100 });
+                      } else {
+                        setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
                       }
                     }}
                     className="w-28 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
@@ -918,10 +942,15 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                     type="number"
                     min="1"
                     max="50"
-                    value={systemSettings.maxActiveContestsPerOrganizer}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value) || 1;
-                      store.updateSystemSettings({ maxActiveContestsPerOrganizer: val });
+                    value={activeLimitInput}
+                    onChange={(e) => setActiveLimitInput(e.target.value)}
+                    onBlur={() => {
+                      const val = Number(activeLimitInput);
+                      if (activeLimitInput.trim() !== '' && Number.isInteger(val) && val >= 1 && val <= 50) {
+                        void saveSystemSetting({ maxActiveContestsPerOrganizer: val });
+                      } else {
+                        setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+                      }
                     }}
                     className="w-24 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                   />
@@ -943,7 +972,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   </div>
 
                   <button
-                    onClick={() => store.updateSystemSettings({ maintenanceMode: !systemSettings.maintenanceMode })}
+                    onClick={() => { void handleToggleMaintenance(); }}
                     className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center justify-center active:scale-98 ${
                       systemSettings.maintenanceMode
                         ? 'bg-red-600 text-white hover:bg-red-700'
