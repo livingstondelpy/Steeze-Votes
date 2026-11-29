@@ -87,11 +87,6 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
       return;
     }
 
-    // Never present a simulated approval as a real payment in the connected production app.
-    if (isSupabaseConfigured()) {
-      setError('Live Paystack checkout is not connected in this release. No payment has been initiated and no votes have been credited. Please contact support before retrying.');
-      return;
-    }
     if (isSupabaseConfigured()) {
       if (!voterEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) {
         setError('Enter a valid email address for your Paystack payment receipt.');
@@ -441,9 +436,10 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98"
+                disabled={loading}
+                className="flex-1 py-2 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98 disabled:opacity-60"
               >
-                <Lock className="w-3.5 h-3.5" /> Pay GHC {totalChargedGhs.toFixed(2)}
+                <Lock className="w-3.5 h-3.5" /> {loading ? 'Connecting to Paystack…' : `Continue to Pay GHC ${totalChargedGhs.toFixed(2)}`}
               </button>
             </div>
           </form>
