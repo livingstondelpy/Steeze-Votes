@@ -1095,18 +1095,59 @@ class AppStore {
           message: data?.message || error?.message || 'Payment verification is not available. No votes were credited; please contact support before retrying.',
         };
       }
-      await this.fetchAdminOperationalData();
-      const verifiedTx = (this.transactions as Transaction[]).find((tx) =>
-        tx.paystackReference === paystackReference || tx.reference === paystackReference
-      );
-      if (!verifiedTx) {
+      const row = data.transaction;
+      if (!row?.id || row.status !== 'success') {
         return { success: false, message: 'Payment was verified but the receipt is not yet available. Do not pay again; contact support.' };
       }
+      const verifiedTx: Transaction = {
+        id: row.id,
+        reference: row.reference,
+        contestId: row.contest_id,
+        nomineeId: row.nominee_id,
+        nomineeName: nominee.stageName || nominee.name,
+        voteCount: Number(row.vote_count),
+        amountGhs: Number(row.amount_ghs),
+        feeGhs: Number(row.fee_ghs),
+        totalChargedGhs: Number(row.total_charged_ghs),
+        organizerRevenueGhs: Number(row.organizer_revenue_ghs),
+        rssCommissionGhs: Number(row.rss_commission_ghs),
+        voterPhone: cleanPhone,
+        momoNetwork,
+        status: 'success',
+        receiptCode: row.receipt_code,
+        paystackReference: row.paystack_reference,
+        createdAt: new Date().toISOString(),
+      };
+      const verifiedVote: VoteRecord = {
+        id: `vote-paid-${row.id}`,
+        contestId,
+        contestTitle: contest.title,
+        nomineeId,
+        nomineeName: nominee.stageName || nominee.name,
+        voteType: 'paid',
+        voteCount: verifiedTx.voteCount,
+        voterPhoneHashed: hashPhoneNumber(cleanPhone),
+        voterPhoneMasked: maskPhoneNumber(cleanPhone),
+        voterPhoneRaw: consentedMarketing ? `+233${cleanPhone.slice(-9)}` : undefined,
+        consentedMarketing,
+        receiptCode: verifiedTx.receiptCode,
+        transactionId: verifiedTx.id,
+        amountPaidGhs: verifiedTx.amountGhs,
+        feeGhs: verifiedTx.feeGhs,
+        momoNetwork,
+        createdAt: new Date().toISOString(),
+      };
+      if (!this.transactions.some((tx) => tx.paystackReference === paystackReference)) this.transactions.unshift(verifiedTx);
+      if (!this.votes.some((vote) => vote.transactionId === verifiedTx.id)) this.votes.unshift(verifiedVote);
+      nominee.voteCount = Math.max(nominee.voteCount || 0, Number(row.vote_count));
+      nominee.paidVoteCount = Math.max(nominee.paidVoteCount || 0, Number(row.vote_count));
+      this.saveState();
+      this.notify();
       return {
         success: true,
         message: `${verifiedTx.voteCount} votes successfully verified and credited.`,
         transaction: verifiedTx,
-        receipt: this.votes.find((vote) => vote.transactionId === verifiedTx.id),
+        receipt: verifiedVote,
       };
     }
 
