@@ -54,11 +54,16 @@ Deno.serve(async (req: Request) => {
   }
 
   // Prefer the exact active bundle configured by the organizer; otherwise use the server-side per-vote rate.
-  const { data: tier, error: tierError } = await db.from("bundle_tiers")
-    .select("votes,price_ghs").eq("contest_id", contestId).eq("votes", voteCount).eq("is_active", true)
-    .limit(1).maybeSingle();
-  if (tierError) return reply(503, { error: "Could not validate contest vote pricing." });
+  const customVotes = body?.customVotes === true;
   const unitPrice = Number(contest.price_per_vote);
+  let tier: any = null;
+  if (!customVotes) {
+    const { data, error: tierError } = await db.from("bundle_tiers")
+      .select("votes,price_ghs").eq("contest_id", contestId).eq("votes", voteCount).eq("is_active", true)
+      .limit(1).maybeSingle();
+    if (tierError) return reply(503, { error: "Could not validate contest vote pricing." });
+    tier = data;
+  }
   const amountGhs = tier ? Number(tier.price_ghs) : unitPrice * voteCount;
   if (!Number.isFinite(amountGhs) || amountGhs <= 0 || (!tier && (!Number.isFinite(unitPrice) || unitPrice <= 0))) {
     return reply(409, { error: "This vote bundle does not have a valid server-side price." });
@@ -70,6 +75,7 @@ Deno.serve(async (req: Request) => {
     contestId, nomineeId, voteCount, voterPhone: phoneLocal, momoNetwork,
     amountGhs: Math.round(amountGhs * 100) / 100,
     totalChargedGhs: totalGhs,
+    customVotes,
     platform: "steeze-votes",
   };
 
