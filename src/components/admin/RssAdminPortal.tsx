@@ -93,10 +93,19 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const totalPendingPayoutsGhs = pendingPayouts.reduce((sum, p) => sum + p.netPayoutGhs, 0);
 
   const handleUpdatePayout = (payoutId: string, status: PayoutStatus) => {
-    const ref = payoutRefInputs[payoutId] || undefined;
-    const note = payoutNoteInputs[payoutId] || undefined;
-    store.updatePayoutStatus(payoutId, status, ref, note);
-    alert(`Payout request status updated to "${status.toUpperCase()}".`);
+    const ref = (payoutRefInputs[payoutId] || '').trim();
+    const note = (payoutNoteInputs[payoutId] || '').trim() || undefined;
+
+    if (status === 'paid' && !ref) {
+      window.alert('Enter the actual MoMo/Paystack transfer reference before marking this payout as paid.');
+      return;
+    }
+    if (status === 'paid' && !window.confirm('Confirm that the transfer has actually completed and the reference is correct?')) {
+      return;
+    }
+
+    store.updatePayoutStatus(payoutId, status, ref || undefined, note);
+    window.alert(`Payout request status updated to "${status.toUpperCase()}".`);
   };
 
   // Platform wide metrics calculation
@@ -110,8 +119,12 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
   const handleResolveAnomaly = (anomalyId: string) => {
-    if (!anomalyResolutionNote.trim()) return;
-    store.resolveAnomaly(anomalyId, anomalyResolutionNote);
+    const note = selectedAnomalyId === anomalyId ? anomalyResolutionNote.trim() : '';
+    if (!note) {
+      window.alert('Add an investigation note before resolving this alert.');
+      return;
+    }
+    store.resolveAnomaly(anomalyId, note);
     setAnomalyResolutionNote('');
     setSelectedAnomalyId(null);
   };
@@ -722,8 +735,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                           className="min-h-[44px] flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
                         />
                         <button
+                          type="button"
                           onClick={() => handleResolveAnomaly(a.id)}
-                          className="min-h-[44px] px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center active:scale-98"
+                          disabled={selectedAnomalyId !== a.id || !anomalyResolutionNote.trim()}
+                          className="min-h-[44px] px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center active:scale-98"
                         >
                           Mark Resolved
                         </button>
