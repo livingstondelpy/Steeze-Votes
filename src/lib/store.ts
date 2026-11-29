@@ -1593,60 +1593,31 @@ class AppStore {
   }
 
   // Payout Management Methods
-  requestPayout(contestId: string, organizerId: string): { success: boolean; message: string; payout?: PayoutRequest } {
-    const contest = this.contests.find((c) => c.id === contestId);
-    if (!contest) {
-      return { success: false, message: 'Contest not found.' };
+  async requestPayout(contestId: string, _organizerId: string): Promise<{ success: boolean; message: string; payout?: PayoutRequest }> {
+    if (!isSupabaseConfigured()) {
+      throw new Error('Secure payout requests require the connected Supabase backend. Local-only payout requests are disabled.');
     }
-
-    const org = this.organizers.find((o) => o.id === organizerId);
-    if (!org) {
-      return { success: false, message: 'Organizer record not found.' };
-    }
-
-    // Check if contest has ended
-    const isEnded = new Date(contest.endDate).getTime() <= Date.now() || contest.status === 'ended' || contest.status === 'settled';
-    if (!isEnded) {
-      return { success: false, message: 'Payout requests can only be submitted after the contest voting window has ended.' };
-    }
-
-    // Check if payout already exists
-    const existing = this.payoutRequests.find((p) => p.contestId === contestId && (p.status === 'pending' || p.status === 'processing' || p.status === 'paid'));
-    if (existing) {
-      return { success: false, message: `A payout request is already ${existing.status} for this contest.` };
-    }
-
-    const contestTxs = this.transactions.filter((t) => t.contestId === contestId && t.status === 'success');
-    const grossGmv = contestTxs.reduce((sum, t) => sum + t.amountGhs, 0);
-    const commissionRate = this.systemSettings.defaultCommissionRate || 0.10;
-    const rssFee = +(grossGmv * commissionRate).toFixed(2);
-    const netPayout = +(grossGmv * (1 - commissionRate)).toFixed(2);
-
-    const newPayout: PayoutRequest = {
-      id: `pay-req-${Date.now()}`,
-      contestId: contest.id,
-      contestTitle: contest.title,
-      organizerId: org.id,
-      organizerName: org.organizationName,
-      momoNetwork: org.momoNetwork || 'MTN',
-      momoNumber: org.momoNumber || org.contactPhone,
-      grossRevenueGhs: grossGmv,
-      rssFeeGhs: rssFee,
-      netPayoutGhs: netPayout,
-      status: 'pending',
-      requestedAt: new Date().toISOString(),
-      adminNotes: 'Submitted by organizer for 24-hour review.',
-    };
-
-    this.payoutRequests.unshift(newPayout);
-    this.updateContest(contestId, { payoutStatus: 'pending' });
-    this.saveState();
-
-    return { 
-      success: true, 
-      message: `Payout request of GHS ${netPayout.toFixed(2)} submitted successfully to your ${org.momoNetwork} MoMo wallet.`, 
-      payout: newPayout 
-    };
+    const { data, error } = await supabase.functions.invoke('request-organizer-payout', {
+      body: { contestId },
+    });
+    if (error) throw new Error(error.message || 'Could not submit the payout request.');
+    if (!data?.success || !data?.payout) throw new Error(data?.message || data?.error || 'Payout request was not saved.');
+    await this.fetchAdminOperationalData();
+    return { success: true, message: data.message, payout: {
+      id: data.payout.id,
+      contestId: data.payout.contest_id,
+      contestTitle: this.contests.find((c) => c.id === data.payout.contest_id)?.title || '',
+      organizerId: data.payout.organizer_id,
+      organizerName: this.organizers.find((o) => o.id === data.payout.organizer_id)?.organizationName || '',
+      grossRevenueGhs: Number(data.payout.gross_revenue_ghs),
+      rssFeeGhs: Number(data.payout.rss_fee_ghs),
+      netPayoutGhs: Number(data.payout.net_payout_ghs),
+      status: data.payout.status,
+      momoNetwork: data.payout.momo_network,
+      momoNumber: data.payout.momo_number,
+      requestedAt: data.payout.requested_at,
+      adminNotes: 'Submitted by organizer; awaiting single-admin review and dispute-window checks.',
+    } as PayoutRequest };
   }
 
   async authorizePayout(payoutId: string): Promise<{ success: boolean; status: string; message: string }> {
