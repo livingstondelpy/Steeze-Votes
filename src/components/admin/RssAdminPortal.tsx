@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   ShieldCheck, 
   AlertTriangle, 
@@ -25,7 +25,7 @@ import {
   X,
   LogOut
 } from 'lucide-react';
-import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus } from '../../types';
+import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus, AdminAuditLog } from '../../types';
 import { store } from '../../lib/store';
 
 interface RssAdminPortalProps {
@@ -36,6 +36,7 @@ interface RssAdminPortalProps {
   votes: VoteRecord[];
   anomalies: AnomalyAlert[];
   payoutRequests?: PayoutRequest[];
+  auditLogs: AdminAuditLog[];
   onSelectContestForPreview: (contestId: string) => void;
   onBackToHome?: () => void;
   onLogout?: () => void;
@@ -51,6 +52,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   votes,
   anomalies,
   payoutRequests = [],
+  auditLogs,
   onSelectContestForPreview,
   onBackToHome,
   onLogout,
@@ -81,6 +83,27 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
   // System settings state from store
   const systemSettings = store.systemSettings;
+  const [commissionRateInput, setCommissionRateInput] = useState(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
+  const [activeLimitInput, setActiveLimitInput] = useState(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+
+  useEffect(() => {
+    setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
+    setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+  }, [systemSettings.defaultCommissionRate, systemSettings.maxActiveContestsPerOrganizer]);
+
+  const saveSystemSetting = async (updates: Parameters<typeof store.updateSystemSettings>[0]) => {
+    try {
+      await store.updateSystemSettings(updates);
+    } catch (error: any) {
+      window.alert(error?.message || 'The setting could not be saved. Please try again.');
+      setCommissionRateInput(String(Number(store.systemSettings.defaultCommissionRate ?? 0.10) * 100));
+      setActiveLimitInput(String(store.systemSettings.maxActiveContestsPerOrganizer ?? 5));
+    }
+  };
+
+  const handleToggleMaintenance = async () => {
+    await saveSystemSetting({ maintenanceMode: !store.systemSettings.maintenanceMode });
+  };
 
   // Pending contests review queue
   const pendingContests = contests.filter((c) => c.status === 'pending_review');
@@ -92,11 +115,24 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     .reduce((sum, p) => sum + p.netPayoutGhs, 0);
   const totalPendingPayoutsGhs = pendingPayouts.reduce((sum, p) => sum + p.netPayoutGhs, 0);
 
-  const handleUpdatePayout = (payoutId: string, status: PayoutStatus) => {
-    const ref = payoutRefInputs[payoutId] || undefined;
-    const note = payoutNoteInputs[payoutId] || undefined;
-    store.updatePayoutStatus(payoutId, status, ref, note);
-    alert(`Payout request status updated to "${status.toUpperCase()}".`);
+  const handleUpdatePayout = async (payoutId: string, status: PayoutStatus) => {
+    const ref = (payoutRefInputs[payoutId] || '').trim();
+    const note = (payoutNoteInputs[payoutId] || '').trim() || undefined;
+
+    if (status === 'paid' && !ref) {
+      window.alert('Enter the actual MoMo/Paystack transfer reference before marking this payout as paid.');
+      return;
+    }
+    if (status === 'paid' && !window.confirm('Confirm that the transfer has actually completed and the reference is correct?')) {
+      return;
+    }
+
+    try {
+      await store.updatePayoutStatus(payoutId, status, ref || undefined, note);
+      window.alert(`Payout request status saved as "${status.toUpperCase()}".`);
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not save the payout update. Please retry.');
+    }
   };
 
   // Platform wide metrics calculation
@@ -104,53 +140,70 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     .filter((t) => t.status === 'success')
     .reduce((sum, t) => sum + t.amountGhs, 0);
 
-  const totalRssCommissionGhs = +(totalPlatformPaidGmv * 0.10).toFixed(2); // 10% platform take
-  const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * 0.90).toFixed(2); // 90% organizer take
-  const totalPlatformVotes = votes.reduce((sum, v) => sum + v.voteCount, 0);
+  const commissionRate = Number(systemSettings.defaultCommissionRate ?? 0.10);
+  const totalRssCommissionGhs = +(totalPlatformPaidGmv * commissionRate).toFixed(2);
+  const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * (1 - commissionRate)).toFixed(2);
+  const totalPlatformVotes = nominees.reduce((sum, nominee) => sum + Number(nominee.voteCount || 0), 0);
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
-  const handleResolveAnomaly = (anomalyId: string) => {
-    if (!anomalyResolutionNote.trim()) return;
-    store.resolveAnomaly(anomalyId, anomalyResolutionNote);
-    setAnomalyResolutionNote('');
-    setSelectedAnomalyId(null);
-  };
-
-  const handleFreezeContest = (contestId: string) => {
-    store.freezeContest(contestId);
-  };
-
-  const handleUnfreezeContest = (contestId: string) => {
-    store.unfreezeContest(contestId);
-  };
-
-  const handleReleaseEscrow = (contestId: string) => {
-    if (window.confirm('Are you sure you want to release escrow funds to the organizer?')) {
-      store.releaseEscrow(contestId);
+  const handleResolveAnomaly = async (anomalyId: string) => {
+    const note = selectedAnomalyId === anomalyId ? anomalyResolutionNote.trim() : '';
+    if (!note) {
+      window.alert('Add an investigation note before resolving this alert.');
+      return;
+    }
+    try {
+      await store.resolveAnomaly(anomalyId, note);
+      setAnomalyResolutionNote('');
+      setSelectedAnomalyId(null);
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not save the alert resolution. Please retry.');
     }
   };
 
-  const handleSuspendContest = (contestId: string) => {
+  const reportAdminActionError = (error: any) => {
+    window.alert(error?.message || 'The action could not be saved. Please refresh and try again.');
+  };
+
+  const handleFreezeContest = async (contestId: string) => {
+    try { await store.freezeContest(contestId); } catch (error) { reportAdminActionError(error); }
+  };
+
+  const handleUnfreezeContest = async (contestId: string) => {
+    try { await store.unfreezeContest(contestId); } catch (error) { reportAdminActionError(error); }
+  };
+
+  const handleReleaseEscrow = async (contestId: string) => {
+    if (window.confirm('Are you sure you want to release escrow funds to the organizer? Confirm that all settlement checks are complete.')) {
+      try { await store.releaseEscrow(contestId); } catch (error) { reportAdminActionError(error); }
+    }
+  };
+
+  const handleSuspendContest = async (contestId: string) => {
     if (window.confirm('Are you sure you want to suspend this contest due to confirmed abuse?')) {
-      store.suspendContest(contestId);
+      try { await store.suspendContest(contestId); } catch (error) { reportAdminActionError(error); }
     }
   };
 
-  const handleApproveContest = (contestId: string) => {
-    store.approveContest(contestId);
+  const handleApproveContest = async (contestId: string) => {
+    try { await store.approveContest(contestId); } catch (error) { reportAdminActionError(error); }
   };
 
-  const handleRejectContest = (contestId: string) => {
-    const reason = rejectReasonInput[contestId] || 'Content did not meet platform safety or branding guidelines.';
-    store.rejectContest(contestId, reason);
+  const handleRejectContest = async (contestId: string) => {
+    const reason = (rejectReasonInput[contestId] || '').trim();
+    if (!reason) {
+      window.alert('Enter a reason for rejecting this contest.');
+      return;
+    }
+    try { await store.rejectContest(contestId, reason); } catch (error) { reportAdminActionError(error); }
   };
 
   const handleManualReconcile = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reconcileTxId.trim()) return;
-    const res = store.reconcilePayment(reconcileTxId.trim());
-    setReconcileMsg(res);
-    setReconcileTxId('');
+    setReconcileMsg({
+      success: false,
+      message: 'Automatic reconciliation is unavailable until server-side Paystack reference verification is configured. No votes were credited. Do not mark a payment successful from a reference alone.',
+    });
   };
 
   return (
@@ -327,10 +380,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             onClick={() => setIsAdminDrawerOpen(false)}
           >
             <div 
-              className="w-full max-w-sm bg-slate-950 text-white h-full shadow-2xl p-6 flex flex-col justify-between overflow-y-auto border-l border-slate-800"
+              className="w-full max-w-sm bg-slate-950 text-white h-full min-h-0 shadow-2xl p-6 flex flex-col justify-start gap-6 overflow-y-auto overscroll-contain border-l border-slate-800"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="space-y-6">
+              <div className="space-y-6 shrink-0">
                 <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-xs">
@@ -522,7 +575,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               </div>
 
               {/* Bottom Actions */}
-              <div className="pt-4 border-t border-slate-800 space-y-2">
+              <div className="pt-4 border-t border-slate-800 space-y-2 mt-auto shrink-0">
                 {onBackToHome && (
                   <button
                     onClick={() => {
@@ -575,13 +628,13 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Verified Ballots</span>
                 <p className="text-xl sm:text-2xl font-bold text-slate-900">{totalPlatformVotes.toLocaleString()}</p>
-                <p className="text-[11px] text-slate-500 truncate">{votes.length} unique voter records</p>
+                <p className="text-[11px] text-slate-500 truncate">Across {nominees.length} registered nominees</p>
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Active Contests</span>
-                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.length}</p>
-                <p className="text-[11px] text-slate-500 truncate">{organizers.length} registered organizers</p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.filter((contest) => contest.status === 'active').length}</p>
+                <p className="text-[11px] text-slate-500 truncate">{contests.length} total contests • {organizers.length} organizers</p>
               </div>
 
             </div>
@@ -624,7 +677,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               c.status === 'active'
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : c.status === 'frozen'
+                                : (c.status === 'frozen' || c.status === 'paused')
                                 ? 'bg-red-100 text-red-800'
                                 : 'bg-gray-100 text-gray-800'
                             }`}>
@@ -646,7 +699,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                               >
                                 Freeze
                               </button>
-                            ) : c.status === 'frozen' ? (
+                            ) : (c.status === 'frozen' || c.status === 'paused') ? (
                               <button
                                 onClick={() => handleUnfreezeContest(c.id)}
                                 className="text-emerald-600 hover:text-emerald-700 font-semibold"
@@ -722,8 +775,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                           className="min-h-[44px] flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none"
                         />
                         <button
+                          type="button"
                           onClick={() => handleResolveAnomaly(a.id)}
-                          className="min-h-[44px] px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center active:scale-98"
+                          disabled={selectedAnomalyId !== a.id || !anomalyResolutionNote.trim()}
+                          className="min-h-[44px] px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center active:scale-98"
                         >
                           Mark Resolved
                         </button>
@@ -836,6 +891,40 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              {/* Platform Commission Rate */}
+              <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700">
+                    <Percent className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">RSS Platform Commission</h3>
+                    <p className="text-xs text-slate-500">Percentage retained by RSS from completed paid-vote revenue.</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    aria-label="RSS platform commission percentage"
+                    value={commissionRateInput}
+                    onChange={(e) => setCommissionRateInput(e.target.value)}
+                    onBlur={() => {
+                      const percentage = Number(commissionRateInput);
+                      if (commissionRateInput.trim() !== '' && Number.isFinite(percentage) && percentage >= 0 && percentage <= 100) {
+                        void saveSystemSetting({ defaultCommissionRate: percentage / 100 });
+                      } else {
+                        setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
+                      }
+                    }}
+                    className="w-28 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="text-xs text-slate-600">Commission (%)</span>
+                </div>
+              </div>
+
               {/* Max Active Contests Cap Setting */}
               <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex items-center gap-2">
@@ -853,10 +942,15 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                     type="number"
                     min="1"
                     max="50"
-                    value={systemSettings.maxActiveContestsPerOrganizer}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value) || 1;
-                      store.updateSystemSettings({ maxActiveContestsPerOrganizer: val });
+                    value={activeLimitInput}
+                    onChange={(e) => setActiveLimitInput(e.target.value)}
+                    onBlur={() => {
+                      const val = Number(activeLimitInput);
+                      if (activeLimitInput.trim() !== '' && Number.isInteger(val) && val >= 1 && val <= 50) {
+                        void saveSystemSetting({ maxActiveContestsPerOrganizer: val });
+                      } else {
+                        setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+                      }
                     }}
                     className="w-24 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                   />
@@ -878,7 +972,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   </div>
 
                   <button
-                    onClick={() => store.updateSystemSettings({ maintenanceMode: !systemSettings.maintenanceMode })}
+                    onClick={() => { void handleToggleMaintenance(); }}
                     className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center justify-center active:scale-98 ${
                       systemSettings.maintenanceMode
                         ? 'bg-red-600 text-white hover:bg-red-700'
@@ -906,22 +1000,23 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <h3 className="text-sm font-bold text-amber-950">Paystack Transaction Reconciliation Tool</h3>
               </div>
               <p className="text-xs text-amber-900 leading-relaxed">
-                If a voter reports a successful Mobile Money payment that failed to credit automatically due to a dropped connection, paste the payment reference ID below to auto-verify and credit votes immediately.
+                If a voter reports a payment issue, reconciliation must verify the reference against Paystack on the server before any votes can be credited. This safeguard remains unavailable until the server-side verification endpoint is configured.
               </p>
 
               <form onSubmit={handleManualReconcile} className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
-                  placeholder="Paste transaction ID or Receipt (e.g. STZ-GH-889312 or tx-101)..."
+                  placeholder="Payment reference (verification currently unavailable)"
                   value={reconcileTxId}
                   onChange={(e) => setReconcileTxId(e.target.value)}
                   className="min-h-[44px] flex-1 px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-amber-500 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="min-h-[44px] px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs inline-flex items-center justify-center active:scale-98"
+                  className="min-h-[44px] px-4 py-2 bg-slate-300 text-slate-600 font-bold text-xs rounded-xl shadow-2xs inline-flex items-center justify-center cursor-not-allowed"
+                  disabled
                 >
-                  Reconcile &amp; Credit Votes
+                  Verification Unavailable
                 </button>
               </form>
 
@@ -1068,7 +1163,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className="font-mono font-bold text-slate-900 text-sm">GHS {payout.grossRevenueGhs.toFixed(2)}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500 block text-[11px]">RSS Fee (10%):</span>
+                            <span className="text-slate-500 block text-[11px]">RSS Fee ({(commissionRate * 100).toFixed(1)}%):</span>
                             <span className="font-mono font-bold text-slate-700 text-sm">GHS {payout.rssFeeGhs.toFixed(2)}</span>
                           </div>
                           <div>
@@ -1178,7 +1273,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               {contests.map((c) => {
                 const cTxs = transactions.filter((t) => t.contestId === c.id && t.status === 'success');
                 const gmv = cTxs.reduce((sum, t) => sum + t.amountGhs, 0);
-                const organizerPayout = gmv * 0.90;
+                const organizerPayout = gmv * (1 - commissionRate);
 
                 return (
                   <div key={c.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -1192,7 +1287,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                         onClick={() => handleReleaseEscrow(c.id)}
                         className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow-2xs inline-flex items-center justify-center active:scale-98"
                       >
-                        Release Payout
+                        Mark Escrow Settled
                       </button>
                       <button
                         onClick={() => handleSuspendContest(c.id)}
@@ -1222,13 +1317,40 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-bold text-slate-900">{org.organizationName}</h4>
                     <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      {org.verified ? 'KYC Verified' : 'Pending'}
+                      {org.status === 'approved' ? 'Approved' : org.status === 'suspended' ? 'Suspended' : 'Pending Review'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600">Contact: {org.email} • {org.phone}</p>
+                  <p className="text-xs text-slate-600">Contact: {org.email} • {org.contactPhone}</p>
                   <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs font-mono">
                     <span className="text-slate-400 block text-[10px] uppercase">MoMo Payout Wallet</span>
                     <span className="font-bold text-slate-900">{org.momoNetwork} MoMo: {org.momoNumber}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {org.status !== 'approved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try { await store.updateOrganizerStatus(org.id, 'approved'); }
+                          catch (error: any) { window.alert(error?.message || 'Could not approve organizer.'); }
+                        }}
+                        className="min-h-[40px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        {org.status === 'suspended' ? 'Reinstate Organizer' : 'Approve Organizer'}
+                      </button>
+                    )}
+                    {org.status === 'approved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm('Suspend this organizer and prevent further organizer activity?')) return;
+                          try { await store.updateOrganizerStatus(org.id, 'suspended'); }
+                          catch (error: any) { window.alert(error?.message || 'Could not suspend organizer.'); }
+                        }}
+                        className="min-h-[40px] px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold"
+                      >
+                        Suspend Organizer
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1241,36 +1363,30 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-6">
             <div>
               <h2 className="text-xl font-bold text-slate-900">Master Audit &amp; Verification Log</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Every cast vote with secure phone hash, receipt code, and server timestamp.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Administrative actions recorded in the production audit log, including actor, target, and timestamp.</p>
             </div>
 
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left text-xs min-w-[640px]">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                   <tr>
-                    <th className="p-3">Receipt Code</th>
-                    <th className="p-3">Nominee</th>
-                    <th className="p-3">Votes</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Voter Phone (Masked)</th>
+                    <th className="p-3">Action</th>
+                    <th className="p-3">Target</th>
+                    <th className="p-3">Target ID</th>
+                    <th className="p-3">Details</th>
+                    <th className="p-3">Actor ID</th>
                     <th className="p-3">Timestamp</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                  {votes.slice(0, 50).map((v) => (
-                    <tr key={v.id} className="hover:bg-slate-50">
-                      <td className="p-3 font-bold text-amber-700">{v.receiptCode}</td>
-                      <td className="p-3 font-sans font-medium text-slate-900">{v.nomineeName}</td>
-                      <td className="p-3 font-bold text-slate-900">{v.voteCount}</td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          v.voteType === 'free' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {v.voteType.toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="p-3 text-slate-600">{v.voterPhoneMasked}</td>
-                      <td className="p-3 text-slate-500 font-sans">{new Date(v.createdAt).toLocaleString('en-GB')}</td>
+                  {auditLogs.slice(0, 100).map((entry) => (
+                    <tr key={entry.id} className="hover:bg-slate-50 align-top">
+                      <td className="p-3 font-bold text-amber-700 whitespace-nowrap">{entry.action}</td>
+                      <td className="p-3 font-sans text-slate-900">{entry.targetTable || '—'}</td>
+                      <td className="p-3 text-slate-600 break-all">{entry.targetId || '—'}</td>
+                      <td className="p-3 font-sans text-slate-700 whitespace-normal break-words max-w-xs">{entry.details ? JSON.stringify(entry.details) : '—'}</td>
+                      <td className="p-3 text-slate-600 break-all">{entry.actorId || 'System'}</td>
+                      <td className="p-3 text-slate-500 font-sans whitespace-nowrap">{new Date(entry.createdAt).toLocaleString('en-GB')}</td>
                     </tr>
                   ))}
                 </tbody>

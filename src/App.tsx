@@ -17,7 +17,7 @@ import { TrustBadgeModal } from './components/TrustBadgeModal';
 import { FloatingQuickAction } from './components/voter/FloatingQuickAction';
 import { UserRole, OrganizerAccount } from './types';
 import { store } from './lib/store';
-import { checkCurrentSession } from './lib/auth';
+import { checkCurrentSession, signOutUser } from './lib/auth';
 
 export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('voter');
@@ -65,6 +65,7 @@ export default function App() {
   const [votes, setVotes] = useState(store.votes);
   const [anomalies, setAnomalies] = useState(store.anomalies);
   const [payoutRequests, setPayoutRequests] = useState(store.payoutRequests);
+  const [auditLogs, setAuditLogs] = useState(store.auditLogs);
   const [lowDataMode, setLowDataMode] = useState(store.lowDataMode);
   const [systemSettings, setSystemSettings] = useState(store.systemSettings);
 
@@ -77,6 +78,7 @@ export default function App() {
       setVotes([...store.votes]);
       setAnomalies([...store.anomalies]);
       setPayoutRequests([...store.payoutRequests]);
+      setAuditLogs([...store.auditLogs]);
       setLowDataMode(store.lowDataMode);
       setSystemSettings({ ...store.systemSettings });
     });
@@ -198,6 +200,22 @@ export default function App() {
 
   const currentContest = contests.find((c) => c.id === selectedContestId) || contests[0];
 
+  const handleAdminLogout = async () => {
+    try {
+      await signOutUser();
+    } catch (error) {
+      console.warn('Supabase admin sign-out failed:', error);
+    } finally {
+      setIsAdminAuthenticated(false);
+      try {
+        sessionStorage.removeItem('steeze_admin_auth');
+      } catch {
+        // Session storage may be unavailable in restricted browser contexts.
+      }
+      navigateToView('home', 'voter');
+    }
+  };
+
   return (
     <div className={`min-h-screen flex flex-col font-sans selection:bg-rose-600 selection:text-white ${isDark ? 'dark bg-slate-900 text-white' : 'bg-[#fafafa] text-slate-900'}`}>
       
@@ -227,13 +245,7 @@ export default function App() {
           pendingPayouts: payoutRequests.filter((p) => p.status === 'pending').length,
           unresolvedAnomalies: anomalies.filter((a) => !a.resolved).length,
         }}
-        onAdminLogout={() => {
-          setIsAdminAuthenticated(false);
-          try {
-            sessionStorage.removeItem('steeze_admin_auth');
-          } catch {}
-          navigateToView('home', 'voter');
-        }}
+        onAdminLogout={handleAdminLogout}
         currentOrganizer={currentOrganizer}
         activeOrganizerTab={activeOrganizerTab}
         onSelectOrganizerTab={(tab) => {
@@ -399,16 +411,12 @@ export default function App() {
                   votes={votes}
                   anomalies={anomalies}
                   payoutRequests={payoutRequests}
+                  auditLogs={auditLogs}
                   activeAdminTab={activeAdminTab}
                   onTabChange={setActiveAdminTab}
                   onSelectContestForPreview={handleSelectContest}
                   onBackToHome={() => navigateToView('home', 'voter')}
-                  onLogout={() => {
-                    setIsAdminAuthenticated(false);
-                    try {
-                      sessionStorage.removeItem('steeze_admin_auth');
-                    } catch {}
-                  }}
+                  onLogout={handleAdminLogout}
                 />
               )
             )}

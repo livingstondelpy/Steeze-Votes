@@ -10,7 +10,8 @@ import {
   BundleTier, 
   PlatformSettings, 
   PayoutRequest, 
-  PayoutStatus 
+  PayoutStatus,
+  AdminAuditLog
 } from '../types';
 import { supabase, isSupabaseConfigured } from './supabase';
 import { formatRpcVoteError } from './rpcErrors';
@@ -529,6 +530,7 @@ class AppStore {
   transactions: Transaction[] = [];
   anomalies: Anomaly[] = [];
   payoutRequests: PayoutRequest[] = [];
+  auditLogs: AdminAuditLog[] = [];
   systemSettings: PlatformSettings = {
     maxActiveContestsPerOrganizer: 5,
     maintenanceMode: false,
@@ -561,6 +563,8 @@ class AppStore {
         this.fetchContestsFromSupabase(),
         this.fetchNomineesFromSupabase(),
       ]);
+      // Load operational data after contests/nominees so the admin console reflects production records.
+      await this.fetchAdminOperationalData();
     } catch (err) {
       console.warn('Initial Supabase sync error:', err);
     }
@@ -569,21 +573,26 @@ class AppStore {
   async fetchPlatformSettings(): Promise<void> {
     if (!isSupabaseConfigured()) return;
     try {
-      const { data, error } = await supabase.from('platform_settings').select('*');
-      if (!error && data) {
+      // Production schema uses platform_settings with JSONB values.
+      const { data, error } = await supabase.from('platform_settings').select('key, value');
+      if (error) throw error;
+      if (data) {
         data.forEach((row: any) => {
-          if (row.key === 'default_commission_rate') {
-            const val = typeof row.value === 'number' ? row.value : parseFloat(row.value);
-            if (!isNaN(val)) {
-              this.systemSettings.defaultCommissionRate = val;
+          const value = row.value;
+          if (row.key === 'default_commission_rate' || row.key === 'rss_fee_percentage') {
+            const parsed = typeof value === 'number' ? value : Number(value);
+            if (Number.isFinite(parsed)) {
+              this.systemSettings.defaultCommissionRate =
+                row.key === 'rss_fee_percentage' && parsed > 1 ? parsed / 100 : parsed;
             }
           } else if (row.key === 'max_active_contests_per_organizer') {
-            const val = parseInt(row.value, 10);
-            if (!isNaN(val)) {
-              this.systemSettings.maxActiveContestsPerOrganizer = val;
+            const parsed = Number(value);
+            if (Number.isFinite(parsed) && parsed >= 1) {
+              this.systemSettings.maxActiveContestsPerOrganizer = parsed;
             }
-          } else if (row.key === 'maintenance_mode') {
-            this.systemSettings.maintenanceMode = Boolean(row.value);
+          } else if (row.key === 'maintenance_mode' || row.key === 'platform_live') {
+            const enabled = value === true || value === 'true';
+            this.systemSettings.maintenanceMode = row.key === 'platform_live' ? !enabled : enabled;
           }
         });
         this.notify();
@@ -591,6 +600,116 @@ class AppStore {
     } catch (err) {
       console.warn('Failed to load platform_settings from Supabase:', err);
     }
+  }
+
+  async fetchAdminOperationalData(): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+
+    const results = await Promise.allSettled([
+      supabase.from('organizers').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('transactions').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('payout_requests').select('*, contests(title), organizers(organization_name)').order('requested_at', { ascending: false }).limit(500),
+      supabase.from('anomalies').select('*, contests(title), nominees(name)').order('created_at', { ascending: false }).limit(500),
+      supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
+    ]);
+
+    const [orgResult, txResult, payoutResult, anomalyResult, auditResult] = results;
+    if (orgResult.status === 'fulfilled' && !orgResult.value.error && orgResult.value.data) {
+      this.organizers = orgResult.value.data.map((o: any): OrganizerAccount => ({
+        id: o.id,
+        email: o.email || '',
+        organizationName: o.organization_name || 'Organizer',
+        contactPhone: o.contact_phone || '',
+        momoNumber: o.momo_number || '',
+        momoNetwork: o.momo_network || 'MTN',
+        status: o.status || 'pending',
+        profilePictureUrl: o.profile_picture_url || undefined,
+        bio: o.bio || undefined,
+        createdAt: o.created_at || new Date().toISOString(),
+      }));
+    } else if (orgResult.status === 'rejected' || (orgResult.status === 'fulfilled' && orgResult.value.error)) {
+      console.warn('Admin organizer sync failed:', orgResult.status === 'rejected' ? orgResult.reason : orgResult.value.error);
+    }
+
+    if (txResult.status === 'fulfilled' && !txResult.value.error && txResult.value.data) {
+      this.transactions = txResult.value.data.map((t: any): Transaction => ({
+        id: t.id,
+        reference: t.reference || t.paystack_reference || t.receipt_code || t.id,
+        contestId: t.contest_id,
+        nomineeId: t.nominee_id,
+        nomineeName: t.nominees?.name || undefined,
+        voteCount: Number(t.vote_count || 0),
+        amountGhs: Number(t.amount_ghs || 0),
+        feeGhs: Number(t.fee_ghs || 0),
+        totalChargedGhs: Number(t.total_charged_ghs || 0),
+        organizerRevenueGhs: Number(t.organizer_revenue_ghs || 0),
+        rssCommissionGhs: Number(t.rss_commission_ghs || 0),
+        // Never load or expose encrypted/raw voter phone data in the admin UI model.
+        momoNetwork: t.momo_network || 'MTN',
+        status: t.status || 'pending',
+        receiptCode: t.receipt_code || '',
+        paystackReference: t.paystack_reference || undefined,
+        createdAt: t.created_at || new Date().toISOString(),
+      }));
+    } else if (txResult.status === 'rejected' || (txResult.status === 'fulfilled' && txResult.value.error)) {
+      console.warn('Admin transaction sync failed:', txResult.status === 'rejected' ? txResult.reason : txResult.value.error);
+    }
+
+    if (payoutResult.status === 'fulfilled' && !payoutResult.value.error && payoutResult.value.data) {
+      this.payoutRequests = payoutResult.value.data.map((p: any): PayoutRequest => ({
+        id: p.id,
+        contestId: p.contest_id,
+        contestTitle: p.contests?.title || 'Contest',
+        organizerId: p.organizer_id,
+        organizerName: p.organizers?.organization_name || 'Organizer',
+        momoNetwork: p.momo_network || 'MTN',
+        momoNumber: p.momo_number || '',
+        grossRevenueGhs: Number(p.gross_revenue_ghs || 0),
+        rssFeeGhs: Number(p.rss_fee_ghs || 0),
+        netPayoutGhs: Number(p.net_payout_ghs || 0),
+        status: p.status || 'pending',
+        momoTransactionRef: p.momo_transaction_ref || undefined,
+        requestedAt: p.requested_at || new Date().toISOString(),
+        processedAt: p.processed_at || undefined,
+        adminNotes: p.admin_notes || undefined,
+      }));
+    } else if (payoutResult.status === 'rejected' || (payoutResult.status === 'fulfilled' && payoutResult.value.error)) {
+      console.warn('Admin payout sync failed:', payoutResult.status === 'rejected' ? payoutResult.reason : payoutResult.value.error);
+    }
+
+    if (anomalyResult.status === 'fulfilled' && !anomalyResult.value.error && anomalyResult.value.data) {
+      this.anomalies = anomalyResult.value.data.map((a: any): Anomaly => ({
+        id: a.id,
+        contestId: a.contest_id,
+        contestTitle: a.contests?.title || undefined,
+        nomineeId: a.nominee_id || undefined,
+        nomineeName: a.nominees?.name || undefined,
+        reason: a.reason || 'Flagged for review',
+        severity: a.severity || 'medium',
+        detectedAt: a.created_at || new Date().toISOString(),
+        resolved: Boolean(a.reviewed),
+        actionTaken: a.admin_notes || undefined,
+      }));
+    } else if (anomalyResult.status === 'rejected' || (anomalyResult.status === 'fulfilled' && anomalyResult.value.error)) {
+      console.warn('Admin anomaly sync failed:', anomalyResult.status === 'rejected' ? anomalyResult.reason : anomalyResult.value.error);
+    }
+
+    if (auditResult.status === 'fulfilled' && !auditResult.value.error && auditResult.value.data) {
+      this.auditLogs = auditResult.value.data.map((entry: any): AdminAuditLog => ({
+        id: entry.id,
+        actorId: entry.actor_id || undefined,
+        action: entry.action || 'Admin action',
+        targetTable: entry.target_table || undefined,
+        targetId: entry.target_id || undefined,
+        details: entry.details && typeof entry.details === 'object' ? entry.details : undefined,
+        createdAt: entry.created_at || new Date().toISOString(),
+      }));
+    } else if (auditResult.status === 'rejected' || (auditResult.status === 'fulfilled' && auditResult.value.error)) {
+      console.warn('Admin audit log sync failed:', auditResult.status === 'rejected' ? auditResult.reason : auditResult.value.error);
+    }
+
+    this.saveState();
+    this.notify();
   }
 
   async fetchContestsFromSupabase(): Promise<void> {
@@ -602,7 +721,7 @@ class AppStore {
         .order('banner_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         this.contests = data.map((c: any) => ({
           id: c.id,
           slug: c.slug,
@@ -661,7 +780,7 @@ class AppStore {
         query = query.eq('contest_id', contestId);
       }
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         const mapped = data.map((n: any) => ({
           id: n.id,
           contestId: n.contest_id,
@@ -1194,33 +1313,32 @@ class AppStore {
   }
 
   async updateContest(contestId: string, updates: Partial<Contest>) {
-    this.contests = this.contests.map((c) => {
-      if (c.id === contestId) {
-        return { ...c, ...updates, updatedAt: new Date().toISOString() };
-      }
-      return c;
-    });
-    this.saveState();
-
     if (isSupabaseConfigured()) {
-      try {
-        const dbUpdates: any = {};
-        if (updates.title !== undefined) dbUpdates.title = updates.title;
-        if (updates.description !== undefined) dbUpdates.description = updates.description;
-        if (updates.status !== undefined) dbUpdates.status = updates.status;
-        if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
-        if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
-        if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
-        if (updates.payoutStatus !== undefined) dbUpdates.payout_status = updates.payoutStatus;
-        if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
-        if (updates.bannerOrder !== undefined) dbUpdates.banner_order = updates.bannerOrder;
-        if (updates.featured !== undefined) dbUpdates.featured = updates.featured;
+      const dbUpdates: Record<string, unknown> = {};
+      if (updates.title !== undefined) dbUpdates.title = updates.title;
+      if (updates.description !== undefined) dbUpdates.description = updates.description;
+      if (updates.status !== undefined) dbUpdates.status = updates.status;
+      if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
+      if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
+      if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
+      if (updates.payoutStatus !== undefined) dbUpdates.payout_status = updates.payoutStatus;
+      if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
+      if (updates.bannerOrder !== undefined) dbUpdates.banner_order = updates.bannerOrder;
+      if (updates.featured !== undefined) dbUpdates.featured = updates.featured;
+      if (updates.rejectionReason !== undefined) dbUpdates.rejection_reason = updates.rejectionReason;
 
-        await supabase.from('contests').update(dbUpdates).eq('id', contestId);
-      } catch (err) {
-        console.warn('Failed to update contest in Supabase:', err);
+      if (Object.keys(dbUpdates).length > 0) {
+        const { data, error } = await supabase.from('contests').update(dbUpdates).eq('id', contestId).select('id').maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error('Contest update was not saved. Check admin permissions and refresh the page.');
       }
     }
+
+    this.contests = this.contests.map((c) =>
+      c.id === contestId ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c
+    );
+    this.saveState();
+    this.notify();
   }
 
   async addNominee(
@@ -1282,42 +1400,53 @@ class AppStore {
   }
 
   // Admin Settings & Content Moderation
-  async updateSystemSettings(updates: Partial<PlatformSettings>) {
-    this.systemSettings = { ...this.systemSettings, ...updates };
-    this.saveState();
-
+  async updateSystemSettings(updates: Partial<PlatformSettings>): Promise<void> {
     if (isSupabaseConfigured()) {
-      try {
-        if (updates.defaultCommissionRate !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'default_commission_rate',
-            value: updates.defaultCommissionRate,
-          });
-        }
-        if (updates.maxActiveContestsPerOrganizer !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'max_active_contests_per_organizer',
-            value: updates.maxActiveContestsPerOrganizer,
-          });
-        }
-        if (updates.maintenanceMode !== undefined) {
-          await supabase.from('platform_settings').upsert({
-            key: 'maintenance_mode',
-            value: updates.maintenanceMode,
-          });
-        }
-      } catch (err) {
-        console.warn('Failed to update platform_settings in Supabase:', err);
+      const rows: Array<{ key: string; value: unknown }> = [];
+      if (updates.defaultCommissionRate !== undefined) {
+        rows.push({ key: 'default_commission_rate', value: updates.defaultCommissionRate });
+      }
+      if (updates.maxActiveContestsPerOrganizer !== undefined) {
+        rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
+      }
+      if (updates.maintenanceMode !== undefined) {
+        rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
+        rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
+      }
+
+      for (const row of rows) {
+        const { error } = await supabase.from('platform_settings').upsert(row, { onConflict: 'key' });
+        if (error) throw error;
       }
     }
+
+    this.systemSettings = { ...this.systemSettings, ...updates };
+    this.saveState();
+    this.notify();
   }
 
-  approveContest(contestId: string) {
-    this.updateContest(contestId, { status: 'active', rejectionReason: undefined });
+  async approveContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'active', rejectionReason: undefined });
   }
 
-  rejectContest(contestId: string, reason: string) {
-    this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
+  async rejectContest(contestId: string, reason: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
+  }
+
+  async updateOrganizerStatus(organizerId: string, status: OrganizerAccount['status']): Promise<void> {
+    if (isSupabaseConfigured()) {
+      const { data, error } = await supabase
+        .from('organizers')
+        .update({ status })
+        .eq('id', organizerId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Organizer status was not saved. Check admin permissions and refresh the page.');
+    }
+    this.organizers = this.organizers.map((o) => o.id === organizerId ? { ...o, status } : o);
+    this.saveState();
+    this.notify();
   }
 
   updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }) {
@@ -1340,80 +1469,56 @@ class AppStore {
     this.saveState();
   }
 
-  reconcilePayment(transactionId: string): { success: boolean; message: string } {
-    const tx = this.transactions.find((t) => t.id === transactionId);
-    if (!tx) {
-      return { success: false, message: 'Transaction reference not found.' };
-    }
-
-    if (tx.status === 'success') {
-      return { success: true, message: 'Payment is already reconciled and credited.' };
-    }
-
-    // Auto-reconcile
-    tx.status = 'success';
-    const contest = this.contests.find((c) => c.id === tx.contestId);
-    const nominee = this.nominees.find((n) => n.id === tx.nomineeId);
-
-    if (nominee) {
-      nominee.voteCount += tx.voteCount;
-      nominee.paidVoteCount += tx.voteCount;
-      nominee.totalAmountGhs = (nominee.totalAmountGhs || 0) + tx.amountGhs;
-    }
-
-    const cleanPhone = (tx.voterPhone || '').replace(/[^0-9]/g, '');
-    const phoneHash = hashPhoneNumber(cleanPhone);
-    const phoneMask = maskPhoneNumber(cleanPhone);
-
-    const voteRecord: VoteRecord = {
-      id: `v-rec-${Date.now()}`,
-      contestId: tx.contestId,
-      contestTitle: contest ? contest.title : 'Contest',
-      nomineeId: tx.nomineeId,
-      nomineeName: tx.nomineeName,
-      voteType: 'paid',
-      voteCount: tx.voteCount,
-      voterPhoneHashed: phoneHash,
-      voterPhoneMasked: phoneMask,
-      consentedMarketing: false,
-      receiptCode: tx.receiptCode,
-      transactionId: tx.id,
-      amountPaidGhs: tx.amountGhs,
-      feeGhs: tx.feeGhs,
-      momoNetwork: tx.momoNetwork,
-      createdAt: new Date().toISOString(),
+  reconcilePayment(_transactionId: string): { success: boolean; message: string } {
+    // Never credit votes from a client-supplied reference. A trusted server-side Paystack
+    // verification endpoint must verify the transaction before this operation can be enabled.
+    return {
+      success: false,
+      message: 'Payment reconciliation is disabled until server-side Paystack verification is configured. No votes were credited.',
     };
-
-    this.votes.unshift(voteRecord);
-    this.saveState();
-    return { success: true, message: 'Payment auto-reconciled successfully! Votes credited to receipt ' + tx.receiptCode };
   }
+
 
   // Anomaly & Admin Controls
-  resolveAnomaly(anomalyId: string, actionTaken: string) {
-    this.anomalies = this.anomalies.map((a) => {
-      if (a.id === anomalyId) {
-        return { ...a, resolved: true, actionTaken };
-      }
-      return a;
-    });
+  async resolveAnomaly(anomalyId: string, actionTaken: string): Promise<void> {
+    if (isSupabaseConfigured()) {
+      const { data: userData } = await supabase.auth.getUser();
+      const { data, error } = await supabase
+        .from('anomalies')
+        .update({
+          reviewed: true,
+          reviewed_by: userData.user?.id || null,
+          reviewed_at: new Date().toISOString(),
+          admin_notes: actionTaken,
+        })
+        .eq('id', anomalyId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('The alert was not updated. Check your admin permissions and refresh the page.');
+    }
+
+    this.anomalies = this.anomalies.map((a) =>
+      a.id === anomalyId ? { ...a, resolved: true, actionTaken } : a
+    );
     this.saveState();
+    this.notify();
   }
 
-  freezeContest(contestId: string) {
-    this.updateContest(contestId, { status: 'paused' });
+  async freezeContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'paused' });
   }
 
-  unfreezeContest(contestId: string) {
-    this.updateContest(contestId, { status: 'active' });
+  async unfreezeContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { status: 'active' });
   }
 
-  suspendContest(contestId: string) {
-    this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
+  async suspendContest(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
   }
 
-  releaseEscrow(contestId: string) {
-    this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
+  async releaseEscrow(contestId: string): Promise<void> {
+    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
   }
 
   // Payout Management Methods
@@ -1473,29 +1578,46 @@ class AppStore {
     };
   }
 
-  updatePayoutStatus(
-    payoutId: string, 
-    status: PayoutStatus, 
-    momoTransactionRef?: string, 
+  async updatePayoutStatus(
+    payoutId: string,
+    status: PayoutStatus,
+    momoTransactionRef?: string,
     adminNotes?: string
-  ) {
+  ): Promise<void> {
     const payout = this.payoutRequests.find((p) => p.id === payoutId);
-    if (!payout) return;
+    if (!payout) throw new Error('Payout request not found.');
 
-    payout.status = status;
-    if (momoTransactionRef) {
-      payout.momoTransactionRef = momoTransactionRef;
+    const processedAt = status === 'paid' ? new Date().toISOString() : payout.processedAt;
+    if (isSupabaseConfigured()) {
+      const updates: Record<string, unknown> = {
+        status,
+        momo_transaction_ref: momoTransactionRef ?? payout.momoTransactionRef ?? null,
+        admin_notes: adminNotes ?? payout.adminNotes ?? null,
+        processed_at: processedAt ?? null,
+        held_for_dispute: status === 'held',
+      };
+      const { data, error } = await supabase
+        .from('payout_requests')
+        .update(updates)
+        .eq('id', payoutId)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Payout status was not saved. Check admin permissions and refresh the page.');
     }
-    if (adminNotes) {
-      payout.adminNotes = adminNotes;
-    }
+
+    this.payoutRequests = this.payoutRequests.map((p) => p.id === payoutId
+      ? { ...p, status, momoTransactionRef: momoTransactionRef ?? p.momoTransactionRef, adminNotes: adminNotes ?? p.adminNotes, processedAt }
+      : p
+    );
+
     if (status === 'paid') {
-      payout.processedAt = new Date().toISOString();
-      this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
+      await this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
     } else {
-      this.updateContest(payout.contestId, { payoutStatus: status });
+      await this.updateContest(payout.contestId, { payoutStatus: status });
     }
     this.saveState();
+    this.notify();
   }
 
   toggleDisputeLock(contestId: string): { success: boolean; isLocked: boolean } {
@@ -1511,19 +1633,13 @@ class AppStore {
   }
 
   // Admin & Organizer Authentication Methods
-  loginAdmin(email: string, password: string): { success: boolean; message: string } {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-
-    const validAdminEmails = ['admin@steezevotes.com', 'rssadmin@steezevotes.com', 'events@rootedsteeze.com'];
-    const validAdminPasswords = ['admin123', 'rss2026'];
-
-    if (validAdminEmails.includes(cleanEmail) && validAdminPasswords.includes(cleanPass)) {
-      return { success: true, message: 'Admin authentication successful.' };
-    }
-
-    return { success: false, message: 'Invalid admin email or password. Access denied.' };
+  loginAdmin(_email: string, _password: string): { success: boolean; message: string } {
+    return {
+      success: false,
+      message: 'Admin authentication must use Supabase Auth and the public.user_roles admin role.',
+    };
   }
+
 
   loginOrganizer(email: string, password: string): { success: boolean; message: string; organizer?: OrganizerAccount } {
     const cleanEmail = (email || '').trim().toLowerCase();
