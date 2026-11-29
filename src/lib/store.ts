@@ -1518,7 +1518,7 @@ class AppStore {
   }
 
   async releaseEscrow(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
+    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'pending' });
   }
 
   // Payout Management Methods
@@ -1578,44 +1578,53 @@ class AppStore {
     };
   }
 
+  async authorizePayout(payoutId: string): Promise<{ success: boolean; status: string; message: string }> {
+    if (!isSupabaseConfigured()) throw new Error('Secure payout processing requires the connected Supabase backend.');
+    const { data, error } = await supabase.functions.invoke('authorize-organizer-payout', {
+      body: { payoutRequestId: payoutId },
+    });
+    if (error) throw new Error(error.message || 'Could not contact the payout service.');
+    if (!data?.success) throw new Error(data?.message || data?.error || 'Payout authorization was not completed.');
+    await this.fetchAdminOperationalData();
+    return data as { success: boolean; status: string; message: string };
+  }
+
   async updatePayoutStatus(
     payoutId: string,
     status: PayoutStatus,
-    momoTransactionRef?: string,
+    _momoTransactionRef?: string,
     adminNotes?: string
   ): Promise<void> {
+    if (status === 'paid' || status === 'processing') {
+      throw new Error('Payouts can only enter Processing through the secure Paystack authorization service, and Paid status is set only by a verified Paystack webhook.');
+    }
     const payout = this.payoutRequests.find((p) => p.id === payoutId);
     if (!payout) throw new Error('Payout request not found.');
+    if (!['held', 'pending'].includes(status)) throw new Error('Unsupported manual payout status change.');
 
-    const processedAt = status === 'paid' ? new Date().toISOString() : payout.processedAt;
     if (isSupabaseConfigured()) {
       const updates: Record<string, unknown> = {
         status,
-        momo_transaction_ref: momoTransactionRef ?? payout.momoTransactionRef ?? null,
         admin_notes: adminNotes ?? payout.adminNotes ?? null,
-        processed_at: processedAt ?? null,
         held_for_dispute: status === 'held',
+        processed_at: null,
       };
       const { data, error } = await supabase
         .from('payout_requests')
         .update(updates)
         .eq('id', payoutId)
+        .in('status', ['pending', 'held'])
         .select('id')
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error('Payout status was not saved. Check admin permissions and refresh the page.');
+      if (!data) throw new Error('Payout status was not saved. Only pending/held requests can be manually held or released.');
     }
 
     this.payoutRequests = this.payoutRequests.map((p) => p.id === payoutId
-      ? { ...p, status, momoTransactionRef: momoTransactionRef ?? p.momoTransactionRef, adminNotes: adminNotes ?? p.adminNotes, processedAt }
+      ? { ...p, status, adminNotes: adminNotes ?? p.adminNotes, processedAt: undefined }
       : p
     );
-
-    if (status === 'paid') {
-      await this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
-    } else {
-      await this.updateContest(payout.contestId, { payoutStatus: status });
-    }
+    await this.updateContest(payout.contestId, { payoutStatus: status });
     this.saveState();
     this.notify();
   }
