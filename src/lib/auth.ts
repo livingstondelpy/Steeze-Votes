@@ -171,6 +171,15 @@ export async function signUpOrganizer(params: {
     if (error) return { success: false, message: error.message };
     if (!data.user) return { success: false, message: 'Signup failed to create a user account.' };
 
+    // Supabase may return a user-shaped response for an email that already exists,
+    // without issuing a session. Do not tell the user a new password/account was created.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        success: false,
+        message: 'An account with this email already exists. Sign in with its existing password, or select “Forgot Password?” to set a new one. Registering again does not change an existing password.',
+      };
+    }
+
     // The database trigger creates a pending organizer profile and role. Never auto-approve
     // public registrations or create a local-only organizer record.
     if (!data.session) {
