@@ -106,7 +106,16 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
           },
         });
         if (initError || !data?.success || !data?.authorizationUrl) {
-          throw new Error(data?.error || data?.message || initError?.message || 'Could not start Paystack checkout.');
+          // Supabase FunctionsHttpError keeps the Edge Function response in context.
+          // Read its JSON body so validation failures are visible instead of the generic 400.
+          let serverError: any = null;
+          const responseContext = (initError as any)?.context;
+          if (responseContext && typeof responseContext.clone === 'function') {
+            try { serverError = await responseContext.clone().json(); } catch { /* response may not be JSON */ }
+          }
+          const details = Array.isArray(serverError?.details) ? serverError.details.join(', ') : '';
+          const message = data?.error || data?.message || serverError?.error || serverError?.message;
+          throw new Error([message || initError?.message || 'Could not start Paystack checkout.', details].filter(Boolean).join(' — '));
         }
         window.location.assign(data.authorizationUrl);
         return;
