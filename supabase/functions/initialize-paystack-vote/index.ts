@@ -35,9 +35,19 @@ Deno.serve(async (req: Request) => {
   const voteCount = Number(body?.voteCount);
   const email = String(body?.email ?? "").trim().toLowerCase();
   const phone = String(body?.phone ?? "").replace(/\D/g, "");
-  const networkRaw = String(body?.momoNetwork ?? "");
-  const networkMap: Record<string, string> = { MTN: "MTN", Telecel: "Telecel", AT: "AT" };
-  const momoNetwork = networkMap[networkRaw];
+  const networkRaw = String(body?.momoNetwork ?? "").trim();
+  const networkKey = networkRaw.toLowerCase().replace(/[()\\s_-]/g, "");
+  const networkMap: Record<string, string> = {
+    mtn: "MTN",
+    telecel: "Telecel",
+    vodafone: "Telecel",
+    vod: "Telecel",
+    at: "AT",
+    airteltigo: "AT",
+    airteltigomoney: "AT",
+    tigo: "AT",
+  };
+  const momoNetwork = networkMap[networkKey];
   const phoneLocal = phone.startsWith("233") ? "0" + phone.slice(3) : phone;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(contestId) || !uuid.test(nomineeId) || !Number.isInteger(voteCount) || voteCount < 1 || voteCount > 100000 ||
