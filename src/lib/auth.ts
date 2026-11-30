@@ -200,9 +200,12 @@ export async function signUpOrganizer(params: {
       bio: orgRow.bio || undefined,
       createdAt: orgRow.created_at,
     };
+    // New public organizer profiles require administrator approval; do not leave a
+    // pending account with an active authenticated browser session.
+    await supabase.auth.signOut();
     return {
       success: true,
-      message: 'Organizer account created. Your profile is pending platform review.',
+      message: 'Organizer account created. Your profile is pending platform review. You can sign in after an administrator approves it.',
       organizer,
     };
   } catch (err: any) {
