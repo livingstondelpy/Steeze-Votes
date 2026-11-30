@@ -971,17 +971,14 @@ class AppStore {
     return newNominee;
   }
 
-  async deleteNominee(nomineeId: string) {
+  async deleteNominee(nomineeId: string): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Deleting contestants requires the connected Supabase database.');
+    const { data, error } = await supabase.from('nominees').delete().eq('id', nomineeId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Contestant could not be deleted.');
+    if (!data) throw new Error('Contestant was not deleted. Confirm you manage this contest and try again.');
     this.nominees = this.nominees.filter((n) => n.id !== nomineeId);
     this.saveState();
-
-    if (isSupabaseConfigured()) {
-      try {
-        await supabase.from('nominees').delete().eq('id', nomineeId);
-      } catch (err) {
-        console.warn('Failed to delete nominee from Supabase:', err);
-      }
-    }
+    this.notify();
   }
 
   // Admin Settings & Content Moderation
@@ -1034,24 +1031,44 @@ class AppStore {
     this.notify();
   }
 
-  updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }) {
-    this.organizers = this.organizers.map((o) => {
-      if (o.id === organizerId) {
-        return { ...o, ...updates };
-      }
-      return o;
-    });
+  async updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Profile updates require the connected Supabase database.');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) throw new Error('Please sign in before updating your organizer profile.');
+    if (authData.user.id !== organizerId) throw new Error('You can only update your own organizer profile.');
+
+    const payload: Record<string, unknown> = {};
+    if (updates.profilePictureUrl !== undefined) payload.profile_picture_url = updates.profilePictureUrl || null;
+    if (updates.bio !== undefined) payload.bio = updates.bio || null;
+    const { data, error } = await supabase.from('organizers').update(payload).eq('id', organizerId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Organizer profile could not be saved.');
+    if (!data) throw new Error('Organizer profile was not saved. Check account permissions and try again.');
+
+    this.organizers = this.organizers.map((o) => o.id === organizerId ? { ...o, ...updates } : o);
     this.saveState();
+    this.notify();
   }
 
-  updateNominee(nomineeId: string, updates: Partial<Nominee>) {
-    this.nominees = this.nominees.map((n) => {
-      if (n.id === nomineeId) {
-        return { ...n, ...updates };
-      }
-      return n;
-    });
+  async updateNominee(nomineeId: string, updates: Partial<Nominee>): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Contestant updates require the connected Supabase database.');
+    const nominee = this.nominees.find((n) => n.id === nomineeId);
+    if (!nominee) throw new Error('Contestant not found. Refresh the page and try again.');
+
+    const payload: Record<string, unknown> = {};
+    if (updates.name !== undefined) payload.name = updates.name;
+    if (updates.stageName !== undefined) payload.stage_name = updates.stageName || null;
+    if (updates.bio !== undefined) payload.bio = updates.bio || null;
+    if (updates.photoUrl !== undefined) payload.photo_url = updates.photoUrl || null;
+    if (updates.category !== undefined) payload.category = updates.category;
+    if (updates.status !== undefined) payload.status = updates.status;
+
+    const { data, error } = await supabase.from('nominees').update(payload).eq('id', nomineeId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Contestant information could not be saved.');
+    if (!data) throw new Error('Contestant information was not saved. Confirm you manage this contest and try again.');
+
+    this.nominees = this.nominees.map((n) => n.id === nomineeId ? { ...n, ...updates } : n);
     this.saveState();
+    this.notify();
   }
 
   reconcilePayment(_transactionId: string): { success: boolean; message: string } {
