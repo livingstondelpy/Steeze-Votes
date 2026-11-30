@@ -461,7 +461,23 @@ export default function App() {
             {(activeView === 'admin' || activeView === 'rss-admin') && (
               !isAdminAuthenticated ? (
                 <AdminLogin
-                  onLoginSuccess={() => {
+                  onLoginSuccess={async () => {
+                    // The initial data load may run before an admin session exists and RLS can
+                    // return no organizer rows. Reload privileged operational data after login.
+                    try {
+                      await Promise.all([
+                        store.fetchAdminOperationalData(),
+                        store.fetchPlatformSettings(),
+                      ]);
+                      setOrganizers([...store.organizers]);
+                      setTransactions([...store.transactions]);
+                      setPayoutRequests([...store.payoutRequests]);
+                      setAnomalies([...store.anomalies]);
+                      setAuditLogs([...store.auditLogs]);
+                      setSystemSettings({ ...store.systemSettings });
+                    } catch (error) {
+                      console.error('Admin data refresh after login failed:', error);
+                    }
                     setIsAdminAuthenticated(true);
                     try {
                       sessionStorage.setItem('steeze_admin_auth', 'true');
