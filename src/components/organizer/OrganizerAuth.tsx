@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
-import { store } from '../../lib/store';
+import { signInOrganizer, signUpOrganizer } from '../../lib/auth';
+import { supabase } from '../../lib/supabase';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
 
 interface OrganizerAuthProps {
@@ -38,66 +39,72 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
   const [loading, setLoading] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
     setLoading(true);
-
-    const result = store.loginOrganizer(loginEmail, loginPassword);
-    setLoading(false);
-
-    if (result.success && result.organizer) {
-      onLoginSuccess(result.organizer);
-    } else {
-      setError(result.message);
+    try {
+      const result = await signInOrganizer(loginEmail, loginPassword);
+      if (result.success && result.organizer) onLoginSuccess(result.organizer);
+      else setError(result.message);
+    } catch (err: any) {
+      setError(err?.message || 'Organizer sign-in failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleSignupSubmit = (e: React.FormEvent) => {
+  const handleSignupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
-
     if (!agreedToTerms) {
       setError('You must check the box agreeing to the Organizer Terms & Conditions to create an account.');
       return;
     }
-
+    if (signupPassword.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
     setLoading(true);
-
-    const result = store.registerOrganizer({
-      organizationName: signupOrgName,
-      email: signupEmail,
-      password: signupPassword,
-      contactPhone: signupPhone,
-      momoNumber: signupPhone,
-      momoNetwork: signupMomoNetwork,
-      agreedToTerms,
-    });
-
-    setLoading(false);
-
-    if (result.success && result.organizer) {
-      onLoginSuccess(result.organizer);
-    } else {
-      setError(result.message);
+    try {
+      const result = await signUpOrganizer({
+        organizationName: signupOrgName,
+        email: signupEmail,
+        password: signupPassword,
+        contactPhone: signupPhone,
+        momoNumber: signupPhone,
+        momoNetwork: signupMomoNetwork,
+        agreedToTerms,
+      });
+      if (result.success && result.organizer) {
+        onLoginSuccess(result.organizer);
+      } else {
+        setError(result.message);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Organizer registration failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
     setLoading(true);
-
-    const result = store.resetOrganizerPassword(forgotEmail);
-    setLoading(false);
-
-    if (result.success) {
-      setSuccessMsg(result.message);
-    } else {
-      setError(result.message);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/organizer?reset=1`,
+      });
+      if (error) throw error;
+      setSuccessMsg('If an account exists for that email, a password-reset link has been sent. Check your inbox.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not request a password reset. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -194,7 +201,8 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 required
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••"
+                minLength={8}
+                placeholder="At least 8 characters"
                 className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
               />
             </div>
@@ -214,33 +222,6 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 </>
               )}
             </button>
-
-            {/* Quick Demo Credentials */}
-            <div className="pt-2 border-t border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-400 block mb-2 uppercase tracking-wider">
-                Quick Demo Organizers
-              </span>
-              <div className="grid grid-cols-1 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleDemoFill('events@rootedsteeze.com')}
-                  className="min-h-[44px] text-left p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50/50 border border-slate-200 text-slate-700 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-semibold text-slate-900">Rooted Steeze Studios</span>
-                  <span className="font-mono text-[10px] text-rose-600 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200">Auto-Fill</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoFill('awards@echohousegh.com')}
-                  className="min-h-[44px] text-left p-2.5 rounded-xl bg-slate-50 hover:bg-rose-50/50 border border-slate-200 text-slate-700 transition-colors flex items-center justify-between"
-                >
-                  <span className="font-semibold text-slate-900">Echo House Events</span>
-                  <span className="font-mono text-[10px] text-rose-600 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200">Auto-Fill</span>
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
 
         {/* MODE 2: SIGNUP */}
         {mode === 'signup' && (
