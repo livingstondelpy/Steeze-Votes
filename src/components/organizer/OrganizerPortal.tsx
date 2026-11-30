@@ -131,22 +131,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   ]);
 
   // State for Nominees Form in Creation
-  const [formNominees, setFormNominees] = useState<Array<{ name: string; stageName: string; photoUrl: string; bio: string; nomineeCode: string }>>([
-    {
-      name: 'Kofi Manu',
-      stageName: 'Kofi Jay',
-      photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
-      bio: 'Rising Afrobeats talent taking Ghanaian airwaves by storm.',
-      nomineeCode: 'STZ-01',
-    },
-    {
-      name: 'Yaa Asantewaa',
-      stageName: 'Queen Yaa',
-      photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-      bio: 'Vocal powerhouse bringing soulful highlife melodies.',
-      nomineeCode: 'STZ-02',
-    }
-  ]);
+  // Start with no sample contestants; organizers must enter real participants.
+  const [formNominees, setFormNominees] = useState<Array<{ name: string; stageName: string; photoUrl: string; bio: string; nomineeCode: string }>>([]);
 
   // Nominee quick add inside active contest
   const [quickNomineeName, setQuickNomineeName] = useState('');
@@ -259,55 +245,71 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
       return;
     }
 
-    const slug = newTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const created = await store.createContest({
-      slug,
-      status: 'pending_review',
-      organizerId: currentOrg.id,
-      organizerName: currentOrg.organizationName,
-      title: newTitle,
-      description: newDescription,
-      category: newCategory,
-      contestType: newContestType,
-      codePrefix: newCodePrefix.toUpperCase(),
-      bannerUrl: newBannerUrl,
-      sponsorName: newSponsorName || undefined,
-      sponsorLogoUrl: newSponsorLogo || undefined,
-      startDate: new Date(newStartDate).toISOString(),
-      endDate: new Date(newEndDate).toISOString(),
-      pricePerVote: newContestType === 'free' ? null : newPricePerVote,
-      bundleTiers: newContestType === 'free' ? [] : newBundleTiers,
-      showPublicResults: newShowPublic,
-      showPublic: newShowPublic,
-      collectVoterContacts: false,
-    });
-
-    // Add initial nominees with codePrefix
-    for (let idx = 0; idx < formNominees.length; idx++) {
-      const fn = formNominees[idx];
-      const code = `${newCodePrefix.toUpperCase()}-${String(idx + 1).padStart(2, '0')}`;
-      await store.addNominee(created.id, {
-        name: fn.name,
-        stageName: fn.stageName,
-        photoUrl: fn.photoUrl,
-        bio: fn.bio,
-        votingCode: code,
-        nomineeCode: code,
-      });
+    if (new Date(newEndDate) <= new Date(newStartDate)) {
+      alert('The contest end date and time must be after its start date.');
+      return;
+    }
+    if (!newCodePrefix.trim() || !/^[A-Z0-9]{2,8}$/i.test(newCodePrefix.trim())) {
+      alert('Use a contest code prefix with 2–8 letters or numbers.');
+      return;
     }
 
-    setActiveContestId(created.id);
-    setActiveTab('dashboard');
-    alert(`Contest "${created.title}" submitted successfully! It is now in Pending Review status and will be live once approved by RSS Admin.`);
+    try {
+      const slug = newTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const created = await store.createContest({
+        slug,
+        status: 'pending_review',
+        organizerId: currentOrg.id,
+        organizerName: currentOrg.organizationName,
+        title: newTitle.trim(),
+        description: newDescription,
+        category: newCategory,
+        contestType: newContestType,
+        codePrefix: newCodePrefix.toUpperCase().trim(),
+        bannerUrl: newBannerUrl,
+        sponsorName: newSponsorName || undefined,
+        sponsorLogoUrl: newSponsorLogo || undefined,
+        startDate: new Date(newStartDate).toISOString(),
+        endDate: new Date(newEndDate).toISOString(),
+        pricePerVote: newContestType === 'free' ? null : newPricePerVote,
+        bundleTiers: newContestType === 'free' ? [] : newBundleTiers,
+        showPublicResults: newShowPublic,
+        showPublic: newShowPublic,
+        collectVoterContacts: false,
+      });
+
+      for (let idx = 0; idx < formNominees.length; idx++) {
+        const fn = formNominees[idx];
+        const code = `${newCodePrefix.toUpperCase()}-${String(idx + 1).padStart(2, '0')}`;
+        await store.addNominee(created.id, {
+          name: fn.name,
+          stageName: fn.stageName,
+          photoUrl: fn.photoUrl,
+          bio: fn.bio,
+          votingCode: code,
+          nomineeCode: code,
+        });
+      }
+
+      setActiveContestId(created.id);
+      setActiveTab('dashboard');
+      alert(`Contest "${created.title}" submitted successfully! It is pending RSS Admin review. Only real contestants you entered were saved.`);
+    } catch (error: any) {
+      alert(error?.message || 'Contest could not be saved. Please check your connection and try again.');
+    }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    store.updateOrganizerProfile(currentOrg.id, {
-      profilePictureUrl: profilePic,
-      bio: profileBio,
-    });
-    alert('Organizer profile updated successfully!');
+    try {
+      await store.updateOrganizerProfile(currentOrg.id, {
+        profilePictureUrl: profilePic,
+        bio: profileBio,
+      });
+      alert('Organizer profile saved successfully.');
+    } catch (error: any) {
+      alert(error?.message || 'Profile could not be saved. Please try again.');
+    }
   };
 
   const handleImageUpload = async (
@@ -322,39 +324,45 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
     onSuccess(res.dataUrl);
   };
 
-  const handleSaveNomineeEdit = (e: React.FormEvent) => {
+  const handleSaveNomineeEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingNominee) return;
-
-    store.updateNominee(editingNominee.id, {
-      name: editNomineeName,
-      stageName: editNomineeStage,
-      bio: editNomineeBio,
-      photoUrl: editNomineePhoto,
-    });
-
-    setEditingNominee(null);
-    alert('Contestant information updated successfully!');
+    try {
+      await store.updateNominee(editingNominee.id, {
+        name: editNomineeName.trim(),
+        stageName: editNomineeStage.trim(),
+        bio: editNomineeBio,
+        photoUrl: editNomineePhoto,
+      });
+      setEditingNominee(null);
+      alert('Contestant information saved successfully.');
+    } catch (error: any) {
+      alert(error?.message || 'Contestant changes could not be saved. Please try again.');
+    }
   };
 
   const handleAddNomineeToActive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickNomineeName.trim() || !activeContest) return;
 
-    const code = quickNomineeCode || `NOM-0${activeNominees.length + 1}`;
-    await store.addNominee(activeContest.id, {
-      name: quickNomineeName,
-      stageName: quickNomineeStage || quickNomineeName,
-      photoUrl: quickNomineePhoto,
-      bio: quickNomineeBio,
-      votingCode: code,
-      nomineeCode: code,
-    });
-
-    setQuickNomineeName('');
-    setQuickNomineeStage('');
-    setQuickNomineeBio('');
-    setQuickNomineeCode('');
+    const code = quickNomineeCode.trim() || `NOM-${String(activeNominees.length + 1).padStart(2, '0')}`;
+    try {
+      await store.addNominee(activeContest.id, {
+        name: quickNomineeName.trim(),
+        stageName: quickNomineeStage.trim() || quickNomineeName.trim(),
+        photoUrl: quickNomineePhoto,
+        bio: quickNomineeBio,
+        votingCode: code,
+        nomineeCode: code,
+      });
+      setQuickNomineeName('');
+      setQuickNomineeStage('');
+      setQuickNomineeBio('');
+      setQuickNomineeCode('');
+      alert('Contestant added successfully.');
+    } catch (error: any) {
+      alert(error?.message || 'Contestant could not be added. Please try again.');
+    }
   };
 
   const handleDownloadPdf = () => {
@@ -1448,10 +1456,27 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             </div>
 
             <button
-              onClick={() => alert('Milestone graphic copied to clipboard for WhatsApp status!')}
+              onClick={async () => {
+                const shareUrl = activeContest?.slug
+                  ? `${window.location.origin}/contest/${activeContest.slug}`
+                  : window.location.href;
+                const shareText = `Support the contestants in ${activeContest?.title || 'this voting contest'} on Steeze Votes: ${shareUrl}`;
+                try {
+                  if (navigator.share) {
+                    await navigator.share({ title: activeContest?.title || 'Steeze Votes', text: shareText, url: shareUrl });
+                  } else if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(shareText);
+                    alert('Contest share text copied. Paste it into WhatsApp or your preferred app.');
+                  } else {
+                    window.prompt('Copy this contest share text:', shareText);
+                  }
+                } catch (error: any) {
+                  if (error?.name !== 'AbortError') alert('Sharing was not completed. You can copy the contest link from the address bar.');
+                }
+              }}
               className="w-full min-h-[48px] py-3 bg-gray-900 hover:bg-black text-white font-semibold rounded-xl text-sm transition-colors flex items-center justify-center gap-2 active:scale-98"
             >
-              <Share2 className="w-4 h-4" /> Share Graphic to WhatsApp Status
+              <Share2 className="w-4 h-4" /> Share Contest
             </button>
           </div>
         )}
