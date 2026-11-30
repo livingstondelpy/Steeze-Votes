@@ -23,7 +23,7 @@ import { checkCurrentSession, signOutUser } from './lib/auth';
 export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('voter');
   const [activeView, setActiveView] = useState<string>('home');
-  const [selectedContestId, setSelectedContestId] = useState<string>('contest-gma-uk-2026');
+  const [selectedContestId, setSelectedContestId] = useState<string>('');
   const [isTrustModalOpen, setIsTrustModalOpen] = useState(false);
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -121,6 +121,35 @@ export default function App() {
       setSystemSettings({ ...store.systemSettings });
     });
     return unsub;
+  }, []);
+
+  // Load live platform data from Supabase on startup and restore an authenticated organizer session.
+  useEffect(() => {
+    let active = true;
+    const initializePlatform = async () => {
+      try {
+        await Promise.all([
+          store.fetchContestsFromSupabase(),
+          store.fetchNomineesFromSupabase(),
+          store.fetchAdminOperationalData(),
+        ]);
+        const session = await checkCurrentSession();
+        if (!active) return;
+        if (session.organizer) {
+          setCurrentOrganizer(session.organizer);
+          setCurrentRole('organizer');
+          try { sessionStorage.setItem('steeze_organizer_id', session.organizer.id); } catch {}
+        }
+        if (session.isAdmin) setIsAdminAuthenticated(true);
+        if (store.contests.length && !store.contests.some((c) => c.id === selectedContestId)) {
+          setSelectedContestId(store.contests[0].id);
+        }
+      } catch (err) {
+        console.error('Supabase platform initialization failed:', err);
+      }
+    };
+    void initializePlatform();
+    return () => { active = false; };
   }, []);
 
   // Periodic polling mechanism (12s interval) to update live vote counts on public pages without exhausting Realtime connections
