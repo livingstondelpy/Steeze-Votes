@@ -146,67 +146,63 @@ export async function signUpOrganizer(params: {
   if (!isSupabaseConfigured()) {
     return { success: false, message: 'Supabase credentials not configured in environment.' };
   }
+  if (!params.agreedToTerms) {
+    return { success: false, message: 'Please accept the Organizer Terms & Conditions before creating an account.' };
+  }
 
   try {
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: params.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/organizer`,
+        data: {
+          account_type: 'organizer',
+          organization_name: params.organizationName.trim(),
+          contact_phone: params.contactPhone.trim(),
+          momo_number: params.momoNumber.trim(),
+          momo_network: params.momoNetwork,
+        },
+      },
     });
+    if (error) return { success: false, message: error.message };
+    if (!data.user) return { success: false, message: 'Signup failed to create a user account.' };
 
-    if (error) {
-      return { success: false, message: error.message };
-    }
-
-    if (!data.user) {
-      return { success: false, message: 'Signup failed to create user.' };
-    }
-
-    // Insert organizer profile in public.organizers
-    const newOrgData = {
-      id: data.user.id,
-      email: cleanEmail,
-      organization_name: params.organizationName.trim(),
-      contact_phone: params.contactPhone.trim(),
-      momo_number: params.momoNumber.trim(),
-      momo_network: params.momoNetwork,
-      status: 'approved', // auto-approved or pending based on policy
-    };
-
-    const { error: insertError } = await supabase
-      .from('organizers')
-      .upsert(newOrgData);
-
-    if (insertError) {
-      console.error('Error creating organizer row:', insertError);
+    // The database trigger creates a pending organizer profile and role. Never auto-approve
+    // public registrations or create a local-only organizer record.
+    if (!data.session) {
       return {
-        success: false,
-        message: `Account created but failed to save profile: ${insertError.message}`,
+        success: true,
+        message: 'Your organizer account has been created. Check your email to confirm the address. Your profile will remain pending until the platform administrator reviews it.',
       };
     }
 
-    // Try to register in user_roles table if accessible
-    try {
-      await supabase.from('user_roles').upsert({
-        user_id: data.user.id,
-        role: 'organizer',
-      });
-    } catch {
-      // Non-fatal if table not yet created
-    }
+    const { data: orgRow, error: profileError } = await supabase
+      .from('organizers')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    if (profileError) return { success: false, message: `Account created, but the organizer profile could not be loaded: ${profileError.message}` };
+    if (!orgRow) return { success: false, message: 'Account created, but the organizer profile has not appeared yet. Please sign out and sign in again.' };
 
     const organizer: OrganizerAccount = {
-      id: data.user.id,
-      email: cleanEmail,
-      organizationName: params.organizationName.trim(),
-      contactPhone: params.contactPhone.trim(),
-      momoNumber: params.momoNumber.trim(),
-      momoNetwork: params.momoNetwork,
-      status: 'approved',
-      createdAt: new Date().toISOString(),
+      id: orgRow.id,
+      email: orgRow.email,
+      organizationName: orgRow.organization_name,
+      contactPhone: orgRow.contact_phone,
+      momoNumber: orgRow.momo_number,
+      momoNetwork: orgRow.momo_network,
+      status: orgRow.status,
+      profilePictureUrl: orgRow.profile_picture_url || undefined,
+      bio: orgRow.bio || undefined,
+      createdAt: orgRow.created_at,
     };
-
-    return { success: true, message: 'Organizer registered successfully!', organizer };
+    return {
+      success: true,
+      message: 'Organizer account created. Your profile is pending platform review.',
+      organizer,
+    };
   } catch (err: any) {
     return { success: false, message: err?.message || 'Failed to complete organizer registration.' };
   }
