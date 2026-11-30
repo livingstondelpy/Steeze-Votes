@@ -36,7 +36,7 @@ Deno.serve(async (req: Request) => {
   const email = String(body?.email ?? "").trim().toLowerCase();
   const phone = String(body?.phone ?? "").replace(/\D/g, "");
   const networkRaw = String(body?.momoNetwork ?? "").trim();
-  const networkKey = networkRaw.toLowerCase().replace(/[()\\s_-]/g, "");
+  const networkKey = networkRaw.toLowerCase().replace(/[()\s_-]/g, "");
   const networkMap: Record<string, string> = {
     mtn: "MTN",
     telecel: "Telecel",
@@ -50,9 +50,15 @@ Deno.serve(async (req: Request) => {
   const momoNetwork = networkMap[networkKey];
   const phoneLocal = phone.startsWith("233") ? "0" + phone.slice(3) : phone;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  if (!uuid.test(contestId) || !uuid.test(nomineeId) || !Number.isInteger(voteCount) || voteCount < 1 || voteCount > 100000 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phoneLocal.length < 10 || !momoNetwork) {
-    return reply(400, { error: "Enter a valid email, Ghanaian MoMo number, network, contest and vote quantity." });
+  const invalidFields: string[] = [];
+  if (!uuid.test(contestId)) invalidFields.push("contest");
+  if (!uuid.test(nomineeId)) invalidFields.push("nominee");
+  if (!Number.isInteger(voteCount) || voteCount < 1 || voteCount > 100000) invalidFields.push("vote quantity");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalidFields.push("email");
+  if (!/^0\d{9}$/.test(phoneLocal)) invalidFields.push("Ghanaian MoMo number");
+  if (!momoNetwork) invalidFields.push("mobile money network");
+  if (invalidFields.length) {
+    return reply(400, { error: "Some payment details are missing or invalid.", details: invalidFields });
   }
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
