@@ -104,11 +104,13 @@ export async function signInOrganizer(
       };
     }
 
-    if (orgRow.status === 'suspended') {
+    if (orgRow.status !== 'approved') {
       await supabase.auth.signOut();
       return {
         success: false,
-        message: 'Your organizer account is suspended. Please contact Rooted Steeze Studios support.',
+        message: orgRow.status === 'suspended'
+          ? 'Your organizer account is suspended. Please contact Rooted Steeze Studios support.'
+          : 'Your organizer account is pending administrator approval. You will be able to sign in after it is approved.',
       };
     }
 
