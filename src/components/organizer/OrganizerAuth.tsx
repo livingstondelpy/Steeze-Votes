@@ -108,12 +108,6 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
     }
   };
 
-  const handleDemoFill = (email: string) => {
-    setLoginEmail(email);
-    setLoginPassword('demo123');
-    setMode('login');
-  };
-
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-8 sm:py-12 bg-slate-50">
       <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden p-6 sm:p-8 space-y-6">
@@ -202,7 +196,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 minLength={8}
-                placeholder="At least 8 characters"
+                placeholder="••••••••"
                 className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
               />
             </div>
@@ -222,6 +216,9 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 </>
               )}
             </button>
+
+          </form>
+        )}
 
         {/* MODE 2: SIGNUP */}
         {mode === 'signup' && (
@@ -262,9 +259,10 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 <input
                   type="password"
                   required
+                  minLength={8}
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="At least 8 characters"
                   className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
                 />
               </div>
