@@ -46,8 +46,13 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
     setLoading(true);
     try {
       const result = await signInOrganizer(loginEmail, loginPassword);
-      if (result.success && result.organizer) onLoginSuccess(result.organizer);
-      else setError(result.message);
+      if (result.success && result.organizer && result.organizer.status === 'approved') {
+        onLoginSuccess(result.organizer);
+      } else if (result.success) {
+        setSuccessMsg(result.message || 'Your organizer account is awaiting approval.');
+      } else {
+        setError(result.message);
+      }
     } catch (err: any) {
       setError(err?.message || 'Organizer sign-in failed. Please try again.');
     } finally {
@@ -78,8 +83,11 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         momoNetwork: signupMomoNetwork,
         agreedToTerms,
       });
-      if (result.success && result.organizer) {
+      if (result.success && result.organizer && result.organizer.status === 'approved') {
         onLoginSuccess(result.organizer);
+      } else if (result.success) {
+        setSuccessMsg(result.message || 'Account created. Check your email and await organizer approval.');
+        setMode('login');
       } else {
         setError(result.message);
       }
