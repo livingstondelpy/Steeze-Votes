@@ -16,7 +16,7 @@
 
 The forward-only migration `20261201090000_reconcile_production_security_schema.sql` has been committed to the integration branch and applied to the Steeze Votes Supabase project. The live migration history records it as `20261201022509_reconcile_production_security_schema`.
 
-It reconciles application schema fields and platform defaults, retains a single active payout constraint, removes a duplicate free-vote index, restricts privileged RPC execution, restricts direct execution of the organizer signup trigger function, and guards organizer privileged fields (including approval status, active contest limit, and payout verification metadata). It also aligns the active-contest cap trigger and approved-organizer contest policies. Follow-up migrations attach the organizer guard to both INSERT and UPDATE, and restrict self-registration to pending profiles with default contest limits and no payout verification metadata.
+It reconciles application schema fields and platform defaults, retains a single active payout constraint, removes a duplicate free-vote index, restricts privileged RPC execution, restricts direct execution of the organizer signup trigger function, and guards organizer privileged fields (including approval status, active contest limit, and payout verification metadata). It also aligns the active-contest cap trigger and approved-organizer contest policies. Follow-up migrations attach the organizer guard to both INSERT and UPDATE, restrict self-registration to pending profiles with default contest limits and no payout verification metadata, and require approved status for organizer nominee and bundle mutations.
 
 Post-migration checks confirmed:
 - The migration is recorded in the live Supabase migration history.
@@ -31,7 +31,7 @@ Post-migration checks confirmed:
 - **Free voting:** disabled in production until real server-verified SMS OTP exists. The current local OTP is a development simulation and must not be treated as production verification.
 - **Paid voting:** production must not fall back to simulated/local votes when Supabase is misconfigured. Checkout requires the configured Supabase Edge Function; vote credits require server-side Paystack verification and the database RPC.
 - **Payouts:** automated transfers remain disabled. A passing frontend build does not authorize live payouts. Validate recipient creation, transfer initiation, signed webhook handling, amount/currency matching, idempotency, failure/reversal reconciliation, and audit logs in an approved test setup before enabling transfers.
-- **Organizer access:** pending/suspended organizer sessions must not be restored into the organizer portal; invalid organizer profile lookups sign out rather than leaving an orphan session.
+- **Organizer access:** pending/suspended organizer sessions must not be restored into the organizer portal; invalid organizer profile lookups sign out rather than leaving an orphan session. Database policies now require approved status to mutate nominees and pricing bundles, and browser storage no longer persists operational voter/financial records in production.
 - **Admin password:** no admin recovery UI is to be reintroduced.
 
 ## Remaining release gates
