@@ -408,8 +408,11 @@ class AppStore {
     this.auditLogs = [];
     try {
       this.lowDataMode = localStorage.getItem('steeze_low_data') === 'true';
-      const savedSettings = localStorage.getItem('steeze_settings');
-      if (savedSettings) this.systemSettings = { ...this.systemSettings, ...JSON.parse(savedSettings) };
+      // Production settings and operational records must come from Supabase, never stale browser storage.
+      if (!isProductionRuntime()) {
+        const savedSettings = localStorage.getItem('steeze_settings');
+        if (savedSettings) this.systemSettings = { ...this.systemSettings, ...JSON.parse(savedSettings) };
+      }
       // Remove legacy demo data previously persisted in this browser.
       [
         'steeze_organizers', 'steeze_contests', 'steeze_nominees', 'steeze_votes',
@@ -429,15 +432,19 @@ class AppStore {
 
   private saveState() {
     try {
-      localStorage.setItem('steeze_organizers', JSON.stringify(this.organizers));
-      localStorage.setItem('steeze_contests', JSON.stringify(this.contests));
-      localStorage.setItem('steeze_nominees', JSON.stringify(this.nominees));
-      localStorage.setItem('steeze_votes', JSON.stringify(this.votes));
-      localStorage.setItem('steeze_transactions', JSON.stringify(this.transactions));
-      localStorage.setItem('steeze_anomalies', JSON.stringify(this.anomalies));
-      localStorage.setItem('steeze_payout_requests', JSON.stringify(this.payoutRequests));
+      // Operational data can include voter contact information and financial records.
+      // Persist it only in development/demo mode; production is Supabase-backed.
+      if (!isProductionRuntime()) {
+        localStorage.setItem('steeze_organizers', JSON.stringify(this.organizers));
+        localStorage.setItem('steeze_contests', JSON.stringify(this.contests));
+        localStorage.setItem('steeze_nominees', JSON.stringify(this.nominees));
+        localStorage.setItem('steeze_votes', JSON.stringify(this.votes));
+        localStorage.setItem('steeze_transactions', JSON.stringify(this.transactions));
+        localStorage.setItem('steeze_anomalies', JSON.stringify(this.anomalies));
+        localStorage.setItem('steeze_payout_requests', JSON.stringify(this.payoutRequests));
+        localStorage.setItem('steeze_settings', JSON.stringify(this.systemSettings));
+      }
       localStorage.setItem('steeze_low_data', String(this.lowDataMode));
-      localStorage.setItem('steeze_settings', JSON.stringify(this.systemSettings));
     } catch (e) {
       console.warn('Storage save failed:', e);
     }
