@@ -35,20 +35,8 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
   onOpenTrustModal,
   isDark = true,
 }) => {
-  // Step 1: Bundle selection (preset or custom)
-  const defaultTiers: BundleTier[] = contest.bundleTiers.length > 0 ? contest.bundleTiers : [
-    { votes: 1, priceGhs: 1, popular: false },
-    { votes: 5, priceGhs: 5, popular: false },
-    { votes: 20, priceGhs: 20, popular: false },
-    { votes: 50, priceGhs: 50, popular: false },
-    { votes: 100, priceGhs: 100, popular: true },
-  ];
-
-  const [selectedTier, setSelectedTier] = useState<BundleTier>(
-    defaultTiers.find((t) => t.popular) || defaultTiers[0]
-  );
-  const [isCustomVotes, setIsCustomVotes] = useState(false);
-  const [customVoteCount, setCustomVoteCount] = useState<number>(150);
+  // Simple quantity-first voting: no bulky bundle grid.
+  const [customVoteCount, setCustomVoteCount] = useState<number>(1);
 
   // Step 2: Voter Verification & MoMo provider
   const [momoNetwork, setMomoNetwork] = useState<MomoNetwork>('MTN');
@@ -61,17 +49,17 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Price calculations
-  const unitRate = defaultTiers[0]?.priceGhs ? defaultTiers[0].priceGhs / defaultTiers[0].votes : 1.0;
-  const activeVotes = isCustomVotes ? Math.max(1, customVoteCount) : selectedTier.votes;
-  const priceGhs = isCustomVotes ? +(activeVotes * unitRate).toFixed(2) : selectedTier.priceGhs;
+  // Price is derived from the organizer's server-configured per-vote rate.
+  const unitRate = Number(contest.pricePerVote || 1);
+  const activeVotes = Math.min(100000, Math.max(1, Number(customVoteCount) || 1));
+  const priceGhs = +(activeVotes * unitRate).toFixed(2);
   const paystackFeeGhs = calculatePaystackFee(priceGhs);
   const totalChargedGhs = +(priceGhs + paystackFeeGhs).toFixed(2);
 
   const handleGoToCheckout = () => {
     setError(null);
-    if (isCustomVotes && (!customVoteCount || customVoteCount < 1)) {
-      setError('Please enter at least 1 vote for custom supporter volume.');
+    if (!Number.isInteger(customVoteCount) || customVoteCount < 1 || customVoteCount > 100000) {
+      setError('Choose a vote quantity between 1 and 100,000.');
       return;
     }
     setStep('checkout');
@@ -104,7 +92,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
             contestId: contest.id,
             nomineeId: nominee.id,
             voteCount: activeVotes,
-            customVotes: isCustomVotes,
+            customVotes: true,
             email: voterEmail.trim(),
             phone: clean,
             momoNetwork,
@@ -237,111 +225,48 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
           </div>
         )}
 
-        {/* STEP 1: SELECT VOTE BUNDLE */}
+        {/* STEP 1: CLEAN VOTE QUANTITY SELECTOR */}
         {step === 'bundle' && (
-          <div className="mt-4 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-900">
-                Step 1: Choose Vote Bundle
-              </label>
-              <span className="text-[11px] text-slate-500">
-                GHC 1.00 = 1 Vote
-              </span>
+          <div className="mt-5 space-y-4">
+            <div className="text-center space-y-1">
+              <p className="text-xs font-semibold text-slate-900">How many votes would you like?</p>
+              <p className="text-[11px] text-slate-500">GHS {unitRate.toFixed(2)} per vote</p>
             </div>
 
-            {/* Fast Bundle Pills */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {defaultTiers.map((tier) => {
-                const isSelected = !isCustomVotes && selectedTier.votes === tier.votes;
-                return (
-                  <button
-                    key={tier.votes}
-                    type="button"
-                    onClick={() => {
-                      setIsCustomVotes(false);
-                      setSelectedTier(tier);
-                    }}
-                    className={`relative p-2.5 rounded-xl border text-left transition-colors ${
-                      isSelected
-                        ? 'bg-rose-50/70 border-rose-600 text-slate-900 ring-1 ring-rose-600'
-                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                    }`}
-                  >
-                    {tier.popular && (
-                      <span className="absolute -top-2 right-2 px-1.5 py-0.2 rounded text-[9px] font-semibold uppercase bg-rose-600 text-white shadow-2xs">
-                        Popular
-                      </span>
-                    )}
-                    <p className="text-sm font-semibold text-slate-900 tabular-nums">
-                      {tier.votes} {tier.votes === 1 ? 'Vote' : 'Votes'}
-                    </p>
-                    <p className="text-xs font-medium text-rose-600 mt-0.5">
-                      GHC {tier.priceGhs.toFixed(2)}
-                    </p>
-                  </button>
-                );
-              })}
-
-              {/* Custom Input Option Pill */}
-              <button
-                type="button"
-                onClick={() => setIsCustomVotes(true)}
-                className={`p-2.5 rounded-xl border text-left transition-colors ${
-                  isCustomVotes
-                    ? 'bg-rose-50/70 border-rose-600 ring-1 ring-rose-600'
-                    : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                }`}
-              >
-                <p className="text-xs font-semibold text-slate-900">
-                  Custom Bulk
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Type any votes
-                </p>
-              </button>
+            <div className="mx-auto flex items-center justify-center gap-5 max-w-xs">
+              <button type="button" aria-label="Decrease vote quantity" disabled={customVoteCount <= 1}
+                onClick={() => setCustomVoteCount((count) => Math.max(1, count - 1))}
+                className="h-12 w-12 rounded-full border border-slate-300 bg-white text-slate-800 text-2xl font-semibold disabled:opacity-35 disabled:cursor-not-allowed hover:bg-slate-50">−</button>
+              <input type="number" inputMode="numeric" min="1" max="100000" step="1"
+                value={customVoteCount}
+                onChange={(e) => setCustomVoteCount(Math.min(100000, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+                aria-label="Number of votes"
+                className="w-28 text-center text-3xl font-bold tabular-nums text-slate-900 border-0 border-b-2 border-slate-300 focus:border-rose-600 focus:ring-0 bg-transparent" />
+              <button type="button" aria-label="Increase vote quantity" disabled={customVoteCount >= 100000}
+                onClick={() => setCustomVoteCount((count) => Math.min(100000, count + 1))}
+                className="h-12 w-12 rounded-full bg-rose-600 text-white text-2xl font-semibold disabled:opacity-35 disabled:cursor-not-allowed hover:bg-rose-700">+</button>
             </div>
 
-            {/* Custom Input Field if enabled */}
-            {isCustomVotes && (
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-600 block">
-                  Enter High-Volume Supporter Votes:
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={customVoteCount}
-                    onChange={(e) => setCustomVoteCount(parseInt(e.target.value) || 0)}
-                    className="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 font-semibold text-sm focus:outline-none focus:border-rose-500"
-                    placeholder="e.g. 250"
-                  />
-                  <div className="text-right px-2">
-                    <p className="text-xs font-semibold text-rose-600">
-                      = GHC {priceGhs.toFixed(2)}
-                    </p>
-                  </div>
-                </div>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>{activeVotes.toLocaleString()} {activeVotes === 1 ? 'vote' : 'votes'}</span>
+                <span>GHS {priceGhs.toFixed(2)}</span>
               </div>
-            )}
-
-            {/* Summary & Proceed */}
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-slate-500 uppercase font-medium block">Total Bundle</span>
-                <span className="text-base font-bold text-slate-900 tabular-nums">
-                  GHC {priceGhs.toFixed(2)}
-                </span>
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>Payment processing fee</span>
+                <span>GHS {paystackFeeGhs.toFixed(2)}</span>
               </div>
-
-              <button
-                onClick={handleGoToCheckout}
-                className="py-2 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center gap-1.5 active:scale-98"
-              >
-                Continue to Payment <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="border-t border-slate-200 pt-3 flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-900">Total to pay</span>
+                <span className="text-xl font-bold text-rose-600 tabular-nums">GHS {totalChargedGhs.toFixed(2)}</span>
+              </div>
             </div>
+
+            <button type="button" onClick={handleGoToCheckout}
+              className="w-full min-h-[46px] py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-2xs transition-colors flex items-center justify-center gap-2">
+              Continue to Payment <ArrowRight className="w-4 h-4" />
+            </button>
+            <p className="text-center text-[10px] text-slate-500">Your payment is verified securely before votes are credited.</p>
           </div>
         )}
 
@@ -350,14 +275,14 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
           <form onSubmit={handleInitiatePayment} className="mt-4 space-y-3.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-slate-900">
-                Step 2: Mobile Money &amp; Voter Verification
+                Mobile Money &amp; Voter Details
               </label>
               <button
                 type="button"
                 onClick={() => setStep('bundle')}
                 className="text-xs text-rose-600 hover:underline"
               >
-                Change Bundle
+                Change Vote Quantity
               </button>
             </div>
 
