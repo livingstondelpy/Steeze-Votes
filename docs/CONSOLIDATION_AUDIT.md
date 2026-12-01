@@ -41,7 +41,7 @@ At the time of this audit, the live database has **2 approved organizer profiles
 
 ## Remaining release gates
 
-1. Finish GitHub Actions validation for the frontend TypeScript/build. The five deployed Edge Function sources match the feature branch, but full live payment/payout behavior still requires controlled end-to-end tests.
+1. Finish GitHub Actions validation for the frontend TypeScript/build. The build passed on the latest code-bearing integration commit. The latest Vercel preview check is currently blocked by a Vercel build-rate-limit response; a prior integration preview succeeded. The five deployed Edge Function sources match the feature branch, but full live payment/payout behavior still requires controlled end-to-end tests.
 2. Review and reconcile the production-hardening branch's remaining non-payment code changes; avoid bringing its duplicate Vercel payment routes into the selected Edge Function architecture.
 3. Confirm Vercel production environment variables are set correctly and are server/client scoped appropriately. Never put a Supabase service-role key or Paystack secret in a `VITE_*` variable.
 4. Enable Supabase leaked-password protection in the Auth settings. The current Supabase security advisor reports it disabled.
@@ -53,4 +53,4 @@ At the time of this audit, the live database has **2 approved organizer profiles
 
 ## Supabase advisor follow-up
 
-The live security advisor still flags `is_admin()` and `owns_contest(uuid)` as callable SECURITY DEFINER helpers by authenticated users. These are currently used by row-level security policies, so revoking them blindly could break policy evaluation. Review whether to move them into a non-exposed schema or retain them with documented policy use. The advisor also reports leaked-password protection disabled; that setting requires a dashboard configuration change.
+The live security advisor still flags `is_admin()` and `owns_contest(uuid)` as callable SECURITY DEFINER helpers by authenticated users. These are currently used by row-level security policies, so revoking them blindly could break policy evaluation. Review whether to move them into a non-exposed schema or retain them with documented policy use. The advisor also reports leaked-password protection disabled; that setting requires a dashboard configuration change. The remaining unindexed foreign-key findings have been addressed by `20261201120000_index_remaining_foreign_keys.sql`. The remaining `is_admin()` / `owns_contest(uuid)` warnings are documented: both are fixed-search-path SECURITY DEFINER helpers used by RLS policies, and revoking them without moving the helpers and rewriting every dependent policy would break access checks.
