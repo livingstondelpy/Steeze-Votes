@@ -94,21 +94,25 @@ export async function signInOrganizer(
       .maybeSingle();
 
     if (orgError) {
+      await supabase.auth.signOut();
       return { success: false, message: `Failed to load organizer profile: ${orgError.message}` };
     }
 
     if (!orgRow) {
+      await supabase.auth.signOut();
       return {
         success: false,
         message: 'No organizer profile found matching your authenticated user ID.',
       };
     }
 
-    if (orgRow.status === 'suspended') {
+    if (orgRow.status !== 'approved') {
       await supabase.auth.signOut();
       return {
         success: false,
-        message: 'Your organizer account is suspended. Please contact Rooted Steeze Studios support.',
+        message: orgRow.status === 'suspended'
+          ? 'Your organizer account is suspended. Please contact Rooted Steeze Studios support.'
+          : 'Your organizer account is pending administrator approval. You will be able to sign in after it is approved.',
       };
     }
 
@@ -146,67 +150,81 @@ export async function signUpOrganizer(params: {
   if (!isSupabaseConfigured()) {
     return { success: false, message: 'Supabase credentials not configured in environment.' };
   }
+  if (!params.agreedToTerms) {
+    return { success: false, message: 'Please accept the Organizer Terms & Conditions before creating an account.' };
+  }
 
   try {
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: params.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/organizer`,
+        data: {
+          account_type: 'organizer',
+          organization_name: params.organizationName.trim(),
+          contact_phone: params.contactPhone.trim(),
+          momo_number: params.momoNumber.trim(),
+          momo_network: params.momoNetwork,
+        },
+      },
     });
+    if (error) return { success: false, message: error.message };
+    if (!data.user) return { success: false, message: 'Signup failed to create a user account.' };
 
-    if (error) {
-      return { success: false, message: error.message };
-    }
-
-    if (!data.user) {
-      return { success: false, message: 'Signup failed to create user.' };
-    }
-
-    // Insert organizer profile in public.organizers
-    const newOrgData = {
-      id: data.user.id,
-      email: cleanEmail,
-      organization_name: params.organizationName.trim(),
-      contact_phone: params.contactPhone.trim(),
-      momo_number: params.momoNumber.trim(),
-      momo_network: params.momoNetwork,
-      status: 'approved', // auto-approved or pending based on policy
-    };
-
-    const { error: insertError } = await supabase
-      .from('organizers')
-      .upsert(newOrgData);
-
-    if (insertError) {
-      console.error('Error creating organizer row:', insertError);
+    // Supabase may return a user-shaped response for an email that already exists,
+    // without issuing a session. Do not tell the user a new password/account was created.
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       return {
         success: false,
-        message: `Account created but failed to save profile: ${insertError.message}`,
+        message: 'An account with this email already exists. Sign in with its existing password, or select “Forgot Password?” to set a new one. Registering again does not change an existing password.',
       };
     }
 
-    // Try to register in user_roles table if accessible
-    try {
-      await supabase.from('user_roles').upsert({
-        user_id: data.user.id,
-        role: 'organizer',
-      });
-    } catch {
-      // Non-fatal if table not yet created
+    // The database trigger creates a pending organizer profile and role. Never auto-approve
+    // public registrations or create a local-only organizer record.
+    if (!data.session) {
+      return {
+        success: true,
+        message: 'Your organizer account has been created. Check your email to confirm the address. Your profile will remain pending until the platform administrator reviews it.',
+      };
+    }
+
+    const { data: orgRow, error: profileError } = await supabase
+      .from('organizers')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+    if (profileError) {
+      await supabase.auth.signOut();
+      return { success: false, message: `Account created, but the organizer profile could not be loaded: ${profileError.message}` };
+    }
+    if (!orgRow) {
+      await supabase.auth.signOut();
+      return { success: false, message: 'Account created, but the organizer profile has not appeared yet. Please sign out and sign in again.' };
     }
 
     const organizer: OrganizerAccount = {
-      id: data.user.id,
-      email: cleanEmail,
-      organizationName: params.organizationName.trim(),
-      contactPhone: params.contactPhone.trim(),
-      momoNumber: params.momoNumber.trim(),
-      momoNetwork: params.momoNetwork,
-      status: 'approved',
-      createdAt: new Date().toISOString(),
+      id: orgRow.id,
+      email: orgRow.email,
+      organizationName: orgRow.organization_name,
+      contactPhone: orgRow.contact_phone,
+      momoNumber: orgRow.momo_number,
+      momoNetwork: orgRow.momo_network,
+      status: orgRow.status,
+      profilePictureUrl: orgRow.profile_picture_url || undefined,
+      bio: orgRow.bio || undefined,
+      createdAt: orgRow.created_at,
     };
-
-    return { success: true, message: 'Organizer registered successfully!', organizer };
+    // New public organizer profiles require administrator approval; do not leave a
+    // pending account with an active authenticated browser session.
+    await supabase.auth.signOut();
+    return {
+      success: true,
+      message: 'Organizer account created. Your profile is pending platform review. You can sign in after an administrator approves it.',
+      organizer,
+    };
   } catch (err: any) {
     return { success: false, message: err?.message || 'Failed to complete organizer registration.' };
   }
@@ -261,7 +279,7 @@ export async function checkCurrentSession(): Promise<{
       .eq('id', user.id)
       .maybeSingle();
 
-    if (orgRow) {
+    if (orgRow && orgRow.status === 'approved') {
       organizer = {
         id: orgRow.id,
         email: orgRow.email,
@@ -274,6 +292,13 @@ export async function checkCurrentSession(): Promise<{
         bio: orgRow.bio || undefined,
         createdAt: orgRow.created_at,
       };
+    }
+
+    // Never restore an organizer session to a pending or suspended account.
+    // An administrator may also have an organizer row, but that row does not grant organizer access.
+    if (orgRow && orgRow.status !== 'approved' && !isAdmin) {
+      await supabase.auth.signOut();
+      return { userId: null, isAdmin: false, organizer: null };
     }
 
     return { userId: user.id, isAdmin, organizer };

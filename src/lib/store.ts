@@ -16,6 +16,8 @@ import {
 import { supabase, isSupabaseConfigured } from './supabase';
 import { formatRpcVoteError } from './rpcErrors';
 
+const isProductionRuntime = () => (import.meta as any).env?.PROD === true;
+
 // Simple deterministic hash for phone privacy and 1-free-vote enforcement
 export function hashPhoneNumber(phone?: string): string {
   const clean = (phone || '').replace(/[^0-9]/g, '');
@@ -49,477 +51,7 @@ export function calculatePaystackFee(amountGhs: number): number {
   return Math.max(0.20, fee);
 }
 
-// Initial Ghanaian Event Organizers
-export const INITIAL_ORGANIZERS: OrganizerAccount[] = [
-  {
-    id: 'org-rss-01',
-    email: 'events@rootedsteeze.com',
-    password: 'demo123',
-    organizationName: 'Rooted Steeze Studios (RSS)',
-    contactPhone: '+233244123456',
-    momoNumber: '0244123456',
-    momoNetwork: 'MTN',
-    status: 'approved',
-    createdAt: '2026-01-10T10:00:00Z',
-  },
-  {
-    id: 'org-echohouse-02',
-    email: 'awards@echohousegh.com',
-    password: 'demo123',
-    organizationName: 'Echo House Events Ghana',
-    contactPhone: '+233201987654',
-    momoNumber: '0201987654',
-    momoNetwork: 'Telecel',
-    status: 'approved',
-    createdAt: '2026-02-01T12:30:00Z',
-  },
-  {
-    id: 'org-charter-03',
-    email: 'info@charterhouseghana.com',
-    password: 'demo123',
-    organizationName: 'Charterhouse Live',
-    contactPhone: '+233261112233',
-    momoNumber: '0261112233',
-    momoNetwork: 'AT',
-    status: 'approved',
-    createdAt: '2026-02-15T09:00:00Z',
-  },
-];
-
-// Initial Ghanaian Contests
-export const INITIAL_CONTESTS: Contest[] = [
-  {
-    id: 'contest-gma-uk-2026',
-    slug: 'ghana-music-awards-uk-2026',
-    organizerId: 'org-rss-01',
-    organizerName: 'Rooted Steeze Studios (RSS)',
-    title: 'Ghana Music Awards UK 2026: Artiste of the Year',
-    description: 'The highest honor in Ghanaian music abroad. Cast your free verified vote or support your favorite superstar with official paid vote bundles. Verified by SteezeVotes with MoMo instant processing.',
-    category: 'Music & Entertainment',
-    bannerUrl: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1000&h=1250&q=80',
-    sponsorLogoUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&h=400&q=80',
-    sponsorName: 'Guinness Ghana & Joy Prime',
-    startDate: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
-    endDate: new Date(Date.now() + 4 * 24 * 3600 * 1000 + 14 * 3600 * 1000).toISOString(),
-    contestType: 'paid',
-    codePrefix: 'STZ',
-    pricePerVote: 1.00,
-    bundleTiers: [
-      { id: 'b-1', votes: 1, priceGhs: 1.00, label: 'Single Vote' },
-      { id: 'b-5', votes: 5, priceGhs: 5.00, label: '5 Votes Starter' },
-      { id: 'b-10', votes: 10, priceGhs: 9.00, originalPriceGhs: 10.00, discountPercentage: 10, badge: 'Popular', popular: true },
-      { id: 'b-25', votes: 25, priceGhs: 20.00, originalPriceGhs: 25.00, discountPercentage: 20, badge: '20% OFF' },
-      { id: 'b-50', votes: 50, priceGhs: 38.00, originalPriceGhs: 50.00, discountPercentage: 24, badge: 'Super Fan' },
-      { id: 'b-100', votes: 100, priceGhs: 70.00, originalPriceGhs: 100.00, discountPercentage: 30, badge: '30% MEGA DEAL' },
-    ],
-    showPublic: true,
-    showPublicResults: true,
-    collectVoterContacts: true,
-    status: 'active',
-    escrowReleased: false,
-    disputeDeadline: new Date(Date.now() + 5 * 24 * 3600 * 1000 + 14 * 3600 * 1000).toISOString(),
-    termsAndConditions: 'All votes are final and verified in real-time. Organizers agree to a 24-hour escrow inspection period before funds release.',
-    bannerOrder: 1,
-    featured: true,
-    createdAt: '2026-08-20T10:00:00Z',
-    updatedAt: '2026-08-27T12:00:00Z',
-  },
-  {
-    id: 'contest-accra-dj-2026',
-    slug: 'accra-nightlife-awards-best-dj',
-    organizerId: 'org-echohouse-02',
-    organizerName: 'Echo House Events Ghana',
-    title: 'Accra Nightlife Awards 2026: Best Club DJ of the Year',
-    description: 'Celebrating the sound masters igniting Osu, East Legon, and Labadi nights. 1 free phone-verified vote plus optional bundle voting via MTN MoMo, Telecel and AT Cash.',
-    category: 'Nightlife & Culture',
-    bannerUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=1000&h=1250&q=80',
-    sponsorLogoUrl: '',
-    sponsorName: 'Club Shandy Ghana',
-    startDate: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(),
-    endDate: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString(),
-    contestType: 'paid',
-    codePrefix: 'DJ',
-    pricePerVote: 1.50,
-    bundleTiers: [
-      { id: 'dj-5', votes: 5, priceGhs: 7.50, label: '5 Votes' },
-      { id: 'dj-15', votes: 15, priceGhs: 20.00, originalPriceGhs: 22.50, discountPercentage: 11, popular: true, badge: 'Hype Tier' },
-      { id: 'dj-50', votes: 50, priceGhs: 60.00, originalPriceGhs: 75.00, discountPercentage: 20, badge: 'Club King' },
-    ],
-    showPublic: true,
-    showPublicResults: true,
-    collectVoterContacts: false,
-    status: 'active',
-    escrowReleased: false,
-    termsAndConditions: 'Fair competition rules apply. Any anomalous activity detected by the audit engine will be reviewed.',
-    bannerOrder: 2,
-    featured: true,
-    createdAt: '2026-08-22T08:00:00Z',
-    updatedAt: '2026-08-27T08:00:00Z',
-  },
-  {
-    id: 'contest-campus-free-2026',
-    slug: 'ghana-youth-leadership-free-vote-2026',
-    organizerId: 'org-rss-01',
-    organizerName: 'Rooted Steeze Studios (RSS)',
-    title: 'Ghana National Youth Leadership Awards (100% Free Voting)',
-    description: 'Strictly 1 free OTP-verified SMS vote per Ghanaian voter. Zero paid vote bundles, zero commission. Transparent public community choice award.',
-    category: 'Leadership & Innovation',
-    bannerUrl: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&h=1250&q=80',
-    startDate: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-    endDate: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
-    contestType: 'free',
-    codePrefix: 'YL',
-    pricePerVote: null, // Free contests must store NULL in price_per_vote
-    bundleTiers: [],
-    showPublic: true,
-    showPublicResults: true,
-    collectVoterContacts: true,
-    status: 'active',
-    escrowReleased: true,
-    termsAndConditions: '100% free community award. Exactly 1 verified vote per Ghanaian mobile phone number.',
-    bannerOrder: 3,
-    featured: false,
-    createdAt: '2026-08-25T11:00:00Z',
-    updatedAt: '2026-08-27T10:00:00Z',
-  },
-  {
-    id: 'contest-malaika-2026',
-    slug: 'miss-malaika-university-2026',
-    organizerId: 'org-charter-03',
-    organizerName: 'Charterhouse Live',
-    title: 'Miss Malaika University Edition 2026: People’s Choice Delegate',
-    description: 'Empowering brilliance, culture, and leadership across tertiary campuses in Ghana. Live votes determine 40% of the final coronation score.',
-    category: 'Pageantry & Fashion',
-    bannerUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&h=1250&q=80',
-    startDate: new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString(),
-    endDate: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString(),
-    contestType: 'paid',
-    codePrefix: 'MLK',
-    pricePerVote: 2.00,
-    bundleTiers: [
-      { id: 'm-10', votes: 10, priceGhs: 20.00, label: '10 Votes' },
-      { id: 'm-25', votes: 25, priceGhs: 45.00, originalPriceGhs: 50.00, discountPercentage: 10, badge: 'Popular' },
-      { id: 'm-100', votes: 100, priceGhs: 160.00, originalPriceGhs: 200.00, discountPercentage: 20, badge: 'VIP Crown Patron' },
-    ],
-    showPublic: true,
-    showPublicResults: true,
-    collectVoterContacts: true,
-    status: 'ended', // Backend enum: 'ended', not 'closed'
-    escrowReleased: false,
-    disputeDeadline: new Date(Date.now() + 18 * 3600 * 1000).toISOString(),
-    termsAndConditions: 'Final delegate scores incorporate 40% public verified vote tallies subject to RSS audit clearance.',
-    bannerOrder: 4,
-    featured: false,
-    createdAt: '2026-08-15T14:00:00Z',
-    updatedAt: '2026-08-26T23:59:59Z',
-  }
-];
-
-// Initial Nominees
-export const INITIAL_NOMINEES: Nominee[] = [
-  // GMA UK Nominees
-  {
-    id: 'nom-stonebwoy',
-    contestId: 'contest-gma-uk-2026',
-    name: 'Livingstone Etse Satekla',
-    stageName: 'Stonebwoy',
-    photoUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80',
-    bio: 'Bhim Nation President, Grammy-contender, and reigning global Afrodancehall titan with 5th Dimension.',
-    votingCode: 'STZ-01',
-    nomineeCode: 'STZ-01',
-    category: 'Artiste of the Year',
-    status: 'active',
-    voteCount: 1420,
-    paidVoteCount: 1180,
-    freeVoteCount: 240,
-    totalAmountGhs: 1180.00,
-    createdAt: '2026-08-20T10:05:00Z',
-  },
-  {
-    id: 'nom-blacksherif',
-    contestId: 'contest-gma-uk-2026',
-    name: 'Mohammed Ismail Sherif',
-    stageName: 'Black Sherif (Blacko)',
-    photoUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80',
-    bio: 'The Villain I Never Was sensation, chart-topping storyteller capturing global hearts with Iron Boy energy.',
-    votingCode: 'STZ-02',
-    nomineeCode: 'STZ-02',
-    category: 'Artiste of the Year',
-    status: 'active',
-    voteCount: 1580,
-    paidVoteCount: 1310,
-    freeVoteCount: 270,
-    totalAmountGhs: 1310.00,
-    createdAt: '2026-08-20T10:06:00Z',
-  },
-  {
-    id: 'nom-sarkodie',
-    contestId: 'contest-gma-uk-2026',
-    name: 'Michael Owusu Addo',
-    stageName: 'Sarkodie',
-    photoUrl: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=800&q=80',
-    bio: 'African Rap Royalty, BET International Flow Winner, and continuous pioneer of modern African hiphop.',
-    votingCode: 'STZ-03',
-    nomineeCode: 'STZ-03',
-    category: 'Artiste of the Year',
-    status: 'active',
-    voteCount: 1120,
-    paidVoteCount: 940,
-    freeVoteCount: 180,
-    totalAmountGhs: 940.00,
-    createdAt: '2026-08-20T10:07:00Z',
-  },
-  {
-    id: 'nom-kingpromise',
-    contestId: 'contest-gma-uk-2026',
-    name: 'Gregory Bortey Newman',
-    stageName: 'King Promise',
-    photoUrl: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=800&q=80',
-    bio: '5-Star Voice behind Terminator and Paris, leading the contemporary Ghanaian Highlife-Afrobeats world wave.',
-    votingCode: 'STZ-04',
-    nomineeCode: 'STZ-04',
-    category: 'Artiste of the Year',
-    status: 'active',
-    voteCount: 890,
-    paidVoteCount: 760,
-    freeVoteCount: 130,
-    totalAmountGhs: 760.00,
-    createdAt: '2026-08-20T10:08:00Z',
-  },
-  {
-    id: 'nom-gyakie',
-    contestId: 'contest-gma-uk-2026',
-    name: 'Jackline Acheampong',
-    stageName: 'Gyakie (Song Bird)',
-    photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80',
-    bio: 'Song Bird of Ghana, multi-platinum R&B star bridging Accra to London and Lagos seamlessly.',
-    votingCode: 'STZ-05',
-    nomineeCode: 'STZ-05',
-    category: 'Artiste of the Year',
-    status: 'active',
-    voteCount: 760,
-    paidVoteCount: 610,
-    freeVoteCount: 150,
-    totalAmountGhs: 610.00,
-    createdAt: '2026-08-20T10:09:00Z',
-  },
-
-  // Accra Nightlife DJ Nominees
-  {
-    id: 'nom-dj-vyrusky',
-    contestId: 'contest-accra-dj-2026',
-    name: 'Kofi Amoako',
-    stageName: 'DJ Vyrusky',
-    photoUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=800&q=80',
-    bio: 'Master of the turntable and staple of Accra festival stages.',
-    votingCode: 'DJ-01',
-    nomineeCode: 'DJ-01',
-    category: 'Best Club DJ',
-    status: 'active',
-    voteCount: 640,
-    paidVoteCount: 520,
-    freeVoteCount: 120,
-    totalAmountGhs: 780.00,
-    createdAt: '2026-08-22T08:10:00Z',
-  },
-  {
-    id: 'nom-dj-lord',
-    contestId: 'contest-accra-dj-2026',
-    name: 'Lord Ohene-Ofei',
-    stageName: 'DJ Lord OTB',
-    photoUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=800&q=80',
-    bio: 'Energy god on the deck bringing nonstop amapiano and highlife blends.',
-    votingCode: 'DJ-02',
-    nomineeCode: 'DJ-02',
-    category: 'Best Club DJ',
-    status: 'active',
-    voteCount: 710,
-    paidVoteCount: 600,
-    freeVoteCount: 110,
-    totalAmountGhs: 900.00,
-    createdAt: '2026-08-22T08:11:00Z',
-  },
-
-  // Miss Malaika Nominees
-  {
-    id: 'nom-malaika-1',
-    contestId: 'contest-malaika-2026',
-    name: 'Akua Serwaa Boateng',
-    stageName: 'Akua (Univ. of Ghana, Legon)',
-    photoUrl: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80',
-    bio: 'Biochemistry major promoting maternal health literacy across rural Ghana.',
-    votingCode: 'MAL-01',
-    nomineeCode: 'MAL-01',
-    category: 'Delegate',
-    status: 'active',
-    voteCount: 2310,
-    paidVoteCount: 2150,
-    freeVoteCount: 160,
-    totalAmountGhs: 4300.00,
-    createdAt: '2026-08-15T14:10:00Z',
-  },
-  {
-    id: 'nom-malaika-2',
-    contestId: 'contest-malaika-2026',
-    name: 'Naa Dromo Quaynor',
-    stageName: 'Naa (Ashesi University)',
-    photoUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80',
-    bio: 'Computer Engineering scholar and STEM ambassador for young Ghanaian girls.',
-    votingCode: 'MAL-02',
-    nomineeCode: 'MAL-02',
-    category: 'Delegate',
-    status: 'active',
-    voteCount: 2190,
-    paidVoteCount: 2010,
-    freeVoteCount: 180,
-    totalAmountGhs: 4020.00,
-    createdAt: '2026-08-15T14:12:00Z',
-  }
-];
-
-// Initial Seed Votes and Transactions
-export const INITIAL_VOTES: VoteRecord[] = [
-  {
-    id: 'vote-seed-1',
-    contestId: 'contest-gma-uk-2026',
-    contestTitle: 'Ghana Music Awards UK 2026 - Artiste of the Year',
-    nomineeId: 'nom-stonebwoy',
-    nomineeName: 'Stonebwoy',
-    voteType: 'paid',
-    voteCount: 50,
-    voterPhoneHashed: hashPhoneNumber('0244123892'),
-    voterPhoneMasked: maskPhoneNumber('0244123892'),
-    voterPhoneRaw: '+233244123892',
-    consentedMarketing: true,
-    receiptCode: 'STZ-GH-742911',
-    amountPaidGhs: 38.00,
-    feeGhs: 0.74,
-    momoNetwork: 'MTN',
-    createdAt: '2026-08-27T14:20:00Z',
-  },
-  {
-    id: 'vote-seed-2',
-    contestId: 'contest-gma-uk-2026',
-    contestTitle: 'Ghana Music Awards UK 2026 - Artiste of the Year',
-    nomineeId: 'nom-blacksherif',
-    nomineeName: 'Black Sherif (Blacko)',
-    voteType: 'free',
-    voteCount: 1,
-    voterPhoneHashed: hashPhoneNumber('0208119034'),
-    voterPhoneMasked: maskPhoneNumber('0208119034'),
-    consentedMarketing: false,
-    receiptCode: 'STZ-GH-194022',
-    amountPaidGhs: 0.00,
-    feeGhs: 0.00,
-    createdAt: '2026-08-27T15:10:00Z',
-  },
-  {
-    id: 'vote-seed-3',
-    contestId: 'contest-gma-uk-2026',
-    contestTitle: 'Ghana Music Awards UK 2026 - Artiste of the Year',
-    nomineeId: 'nom-blacksherif',
-    nomineeName: 'Black Sherif (Blacko)',
-    voteType: 'paid',
-    voteCount: 100,
-    voterPhoneHashed: hashPhoneNumber('0559988776'),
-    voterPhoneMasked: maskPhoneNumber('0559988776'),
-    voterPhoneRaw: '+233559988776',
-    consentedMarketing: true,
-    receiptCode: 'STZ-GH-889312',
-    amountPaidGhs: 70.00,
-    feeGhs: 1.37,
-    momoNetwork: 'MTN',
-    createdAt: '2026-08-27T16:05:00Z',
-  }
-];
-
-export const INITIAL_TRANSACTIONS: Transaction[] = [
-  {
-    id: 'tx-1',
-    reference: 'PAYSTACK-STZ-742911',
-    contestId: 'contest-gma-uk-2026',
-    nomineeId: 'nom-stonebwoy',
-    nomineeName: 'Stonebwoy',
-    voteCount: 50,
-    amountGhs: 38.00,
-    feeGhs: 0.74,
-    totalChargedGhs: 38.74,
-    organizerRevenueGhs: 34.20,
-    rssCommissionGhs: 3.80,
-    voterPhone: '0244123892',
-    momoNetwork: 'MTN',
-    status: 'success',
-    receiptCode: 'STZ-GH-742911',
-    createdAt: '2026-08-27T14:20:00Z',
-  },
-  {
-    id: 'tx-2',
-    reference: 'PAYSTACK-STZ-889312',
-    contestId: 'contest-gma-uk-2026',
-    nomineeId: 'nom-blacksherif',
-    nomineeName: 'Black Sherif (Blacko)',
-    voteCount: 100,
-    amountGhs: 70.00,
-    feeGhs: 1.37,
-    totalChargedGhs: 71.37,
-    organizerRevenueGhs: 63.00,
-    rssCommissionGhs: 7.00,
-    voterPhone: '0559988776',
-    momoNetwork: 'MTN',
-    status: 'success',
-    receiptCode: 'STZ-GH-889312',
-    createdAt: '2026-08-27T16:05:00Z',
-  }
-];
-
-export const INITIAL_ANOMALIES: Anomaly[] = [
-  {
-    id: 'anom-1',
-    contestId: 'contest-malaika-2026',
-    contestTitle: 'Miss Malaika University Edition 2026 - People’s Choice Delegate',
-    nomineeId: 'nom-malaika-1',
-    nomineeName: 'Akua Serwaa Boateng',
-    reason: 'Surge of 8 bundle payments (800 votes) within 90 seconds from same MoMo subnet.',
-    severity: 'medium',
-    detectedAt: '2026-08-26T22:30:00Z',
-    resolved: false,
-  }
-];
-
-export const INITIAL_PAYOUT_REQUESTS: PayoutRequest[] = [
-  {
-    id: 'pay-req-01',
-    contestId: 'contest-campus-free-2026',
-    contestTitle: 'Ghana National Youth Leadership Awards (100% Free Voting)',
-    organizerId: 'org-rss-01',
-    organizerName: 'Rooted Steeze Studios (RSS)',
-    momoNetwork: 'MTN',
-    momoNumber: '0244123456',
-    grossRevenueGhs: 0.00,
-    rssFeeGhs: 0.00,
-    netPayoutGhs: 0.00,
-    status: 'paid',
-    momoTransactionRef: 'MM-MTN-GH-991204',
-    requestedAt: '2026-08-25T14:30:00Z',
-    processedAt: '2026-08-25T15:10:00Z',
-    adminNotes: 'Free contest audited and settled.',
-  },
-  {
-    id: 'pay-req-02',
-    contestId: 'contest-malaika-2026',
-    contestTitle: 'Miss Malaika University Edition 2026 - People’s Choice Delegate',
-    organizerId: 'org-charter-03',
-    organizerName: 'Charterhouse Live',
-    momoNetwork: 'AT',
-    momoNumber: '0261112233',
-    grossRevenueGhs: 1250.00,
-    rssFeeGhs: 125.00,
-    netPayoutGhs: 1125.00,
-    status: 'pending',
-    requestedAt: '2026-08-27T09:15:00Z',
-    adminNotes: 'Contest ended. Pending 24-hour escrow dispute clearance.',
-  }
-];
+// No demo or seed records are bundled. Operational data is loaded from Supabase only.
 
 // Local state container with localStorage persistence
 class AppStore {
@@ -865,36 +397,33 @@ class AppStore {
   }
 
   private loadState() {
+    // Operational records are never restored from browser storage or seed fixtures.
+    this.organizers = [];
+    this.contests = [];
+    this.nominees = [];
+    this.votes = [];
+    this.transactions = [];
+    this.anomalies = [];
+    this.payoutRequests = [];
+    this.auditLogs = [];
     try {
-      const savedOrganizers = localStorage.getItem('steeze_organizers');
-      const savedContests = localStorage.getItem('steeze_contests');
-      const savedNominees = localStorage.getItem('steeze_nominees');
-      const savedVotes = localStorage.getItem('steeze_votes');
-      const savedTxs = localStorage.getItem('steeze_transactions');
-      const savedAnoms = localStorage.getItem('steeze_anomalies');
-      const savedPayouts = localStorage.getItem('steeze_payout_requests');
-      const savedLowData = localStorage.getItem('steeze_low_data');
+      this.lowDataMode = localStorage.getItem('steeze_low_data') === 'true';
       const savedSettings = localStorage.getItem('steeze_settings');
-
-      this.organizers = savedOrganizers ? JSON.parse(savedOrganizers) : INITIAL_ORGANIZERS;
-      this.contests = savedContests ? JSON.parse(savedContests) : INITIAL_CONTESTS;
-      this.nominees = savedNominees ? JSON.parse(savedNominees) : INITIAL_NOMINEES;
-      this.votes = savedVotes ? JSON.parse(savedVotes) : INITIAL_VOTES;
-      this.transactions = savedTxs ? JSON.parse(savedTxs) : INITIAL_TRANSACTIONS;
-      this.anomalies = savedAnoms ? JSON.parse(savedAnoms) : INITIAL_ANOMALIES;
-      this.payoutRequests = savedPayouts ? JSON.parse(savedPayouts) : INITIAL_PAYOUT_REQUESTS;
-      this.lowDataMode = savedLowData === 'true';
-      if (savedSettings) {
-        this.systemSettings = { ...this.systemSettings, ...JSON.parse(savedSettings) };
-      }
+      if (savedSettings) this.systemSettings = { ...this.systemSettings, ...JSON.parse(savedSettings) };
+      // Remove legacy demo data previously persisted in this browser.
+      [
+        'steeze_organizers', 'steeze_contests', 'steeze_nominees', 'steeze_votes',
+        'steeze_transactions', 'steeze_anomalies', 'steeze_payout_requests'
+      ].forEach((key) => localStorage.removeItem(key));
     } catch {
-      this.organizers = INITIAL_ORGANIZERS;
-      this.contests = INITIAL_CONTESTS;
-      this.nominees = INITIAL_NOMINEES;
-      this.votes = INITIAL_VOTES;
-      this.transactions = INITIAL_TRANSACTIONS;
-      this.anomalies = INITIAL_ANOMALIES;
-      this.payoutRequests = INITIAL_PAYOUT_REQUESTS;
+      this.organizers = [];
+      this.contests = [];
+      this.nominees = [];
+      this.votes = [];
+      this.transactions = [];
+      this.anomalies = [];
+      this.payoutRequests = [];
+      this.auditLogs = [];
     }
   }
 
@@ -931,6 +460,9 @@ class AppStore {
 
   // OTP Handling (Rate limited, 6-digit SMS simulation)
   sendOtp(phone: string, contestId: string): { success: boolean; message: string; simulatedOtp?: string } {
+    if (isProductionRuntime()) {
+      return { success: false, message: 'Free voting is temporarily unavailable until real SMS verification is connected. Please use paid voting if available.' };
+    }
     const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     if (cleanPhone.length < 9) {
       return { success: false, message: 'Please enter a valid 9 or 10 digit Ghanaian phone number.' };
@@ -978,6 +510,9 @@ class AppStore {
     otpCode: string,
     consentedMarketing: boolean
   ): Promise<{ success: boolean; message: string; receipt?: VoteRecord }> {
+    if (isProductionRuntime()) {
+      return { success: false, message: 'Free voting is disabled until real SMS OTP verification is connected. No vote was recorded.' };
+    }
     const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     const key = `${cleanPhone}_${contestId}`;
     const stored = this.otpStore.get(key);
@@ -1067,6 +602,9 @@ class AppStore {
     paystackReference?: string;
   }): Promise<{ success: boolean; message: string; receipt?: VoteRecord; transaction?: Transaction }> {
     const { contestId, nomineeId, voteCount, amountGhs, voterPhone, momoNetwork, consentedMarketing, paystackReference } = params;
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      return { success: false, message: 'Secure payment verification is unavailable. No votes were credited; please try again later and do not retry a payment that may already have completed.' };
+    }
     const cleanPhone = (voterPhone || '').replace(/[^0-9]/g, '');
 
     const contest = this.contests.find((c) => c.id === contestId);
@@ -1078,6 +616,77 @@ class AppStore {
 
     if (contest.status !== 'active') {
       return { success: false, message: 'Voting is currently paused or has ended for this contest.' };
+    }
+
+    // Production paid votes must only be recorded after server-side Paystack verification.
+    // Never create a successful transaction or increment tallies from browser-supplied values.
+    if (isSupabaseConfigured()) {
+      if (!paystackReference) {
+        return { success: false, message: 'Payment reference is missing. No votes were credited.' };
+      }
+      const { data, error } = await supabase.functions.invoke('verify-paystack-vote', {
+        body: { reference: paystackReference },
+      });
+      if (error || !data?.success) {
+        return {
+          success: false,
+          message: data?.message || error?.message || 'Payment verification is not available. No votes were credited; please contact support before retrying.',
+        };
+      }
+      const row = data.transaction;
+      if (!row?.id || row.status !== 'success') {
+        return { success: false, message: 'Payment was verified but the receipt is not yet available. Do not pay again; contact support.' };
+      }
+      const verifiedTx: Transaction = {
+        id: row.id,
+        reference: row.reference,
+        contestId: row.contest_id,
+        nomineeId: row.nominee_id,
+        nomineeName: nominee.stageName || nominee.name,
+        voteCount: Number(row.vote_count),
+        amountGhs: Number(row.amount_ghs),
+        feeGhs: Number(row.fee_ghs),
+        totalChargedGhs: Number(row.total_charged_ghs),
+        organizerRevenueGhs: Number(row.organizer_revenue_ghs),
+        rssCommissionGhs: Number(row.rss_commission_ghs),
+        voterPhone: cleanPhone,
+        momoNetwork,
+        status: 'success',
+        receiptCode: row.receipt_code,
+        paystackReference: row.paystack_reference,
+        createdAt: new Date().toISOString(),
+      };
+      const verifiedVote: VoteRecord = {
+        id: `vote-paid-${row.id}`,
+        contestId,
+        contestTitle: contest.title,
+        nomineeId,
+        nomineeName: nominee.stageName || nominee.name,
+        voteType: 'paid',
+        voteCount: verifiedTx.voteCount,
+        voterPhoneHashed: hashPhoneNumber(cleanPhone),
+        voterPhoneMasked: maskPhoneNumber(cleanPhone),
+        voterPhoneRaw: consentedMarketing ? `+233${cleanPhone.slice(-9)}` : undefined,
+        consentedMarketing,
+        receiptCode: verifiedTx.receiptCode,
+        transactionId: verifiedTx.id,
+        amountPaidGhs: verifiedTx.amountGhs,
+        feeGhs: verifiedTx.feeGhs,
+        momoNetwork,
+        createdAt: new Date().toISOString(),
+      };
+      if (!this.transactions.some((tx) => tx.paystackReference === paystackReference)) this.transactions.unshift(verifiedTx);
+      if (!this.votes.some((vote) => vote.transactionId === verifiedTx.id)) this.votes.unshift(verifiedVote);
+      nominee.voteCount = Math.max(nominee.voteCount || 0, Number(row.vote_count));
+      nominee.paidVoteCount = Math.max(nominee.paidVoteCount || 0, Number(row.vote_count));
+      this.saveState();
+      this.notify();
+      return {
+        success: true,
+        message: `${verifiedTx.voteCount} votes successfully verified and credited.`,
+        transaction: verifiedTx,
+        receipt: verifiedVote,
+      };
     }
 
     const feeGhs = calculatePaystackFee(amountGhs);
@@ -1238,77 +847,79 @@ class AppStore {
 
   // Organizer contest creation & management
   async createContest(contestData: Omit<Contest, 'id' | 'createdAt' | 'updatedAt' | 'escrowReleased'>): Promise<Contest> {
-    const id = `contest-${Date.now()}`;
-    // Free contests must store NULL in price_per_vote
+    if (!isSupabaseConfigured()) throw new Error('Contest creation requires the connected Supabase database.');
+
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user) throw new Error('Please sign in with your organizer account before creating a contest.');
+    if (authData.user.id !== contestData.organizerId) throw new Error('The signed-in organizer does not match this contest owner.');
+
     const safePricePerVote = contestData.contestType === 'free' ? null : contestData.pricePerVote;
+    const { data: row, error: contestError } = await supabase.from('contests').insert({
+      slug: contestData.slug || undefined,
+      organizer_id: authData.user.id,
+      title: contestData.title,
+      description: contestData.description || null,
+      category: contestData.category || 'General',
+      banner_url: contestData.bannerUrl || null,
+      sponsor_logo_url: contestData.sponsorLogoUrl || null,
+      sponsor_name: contestData.sponsorName || null,
+      start_date: contestData.startDate,
+      end_date: contestData.endDate,
+      contest_type: contestData.contestType,
+      code_prefix: contestData.codePrefix || 'STZ',
+      price_per_vote: safePricePerVote,
+      show_public: contestData.showPublic ?? true,
+      show_public_results: contestData.showPublicResults ?? true,
+      collect_voter_contacts: contestData.collectVoterContacts ?? false,
+      status: contestData.status || 'pending_review',
+      escrow_released: false,
+      terms_and_conditions: contestData.termsAndConditions || null,
+      banner_order: contestData.bannerOrder || 1,
+      featured: contestData.featured || false,
+    }).select('*').single();
 
-    const newContest: Contest = {
-      ...contestData,
-      id,
-      pricePerVote: safePricePerVote,
-      showPublic: contestData.showPublic ?? true,
-      showPublicResults: contestData.showPublic ?? true,
-      escrowReleased: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    // If Supabase is connected, write contest and bundle tiers to separate tables
-    if (isSupabaseConfigured()) {
-      try {
-        const { error: contestError } = await supabase.from('contests').insert({
-          id,
-          slug: contestData.slug || id,
-          organizer_id: contestData.organizerId,
-          title: contestData.title,
-          description: contestData.description,
-          category: contestData.category,
-          banner_url: contestData.bannerUrl,
-          sponsor_logo_url: contestData.sponsorLogoUrl || null,
-          sponsor_name: contestData.sponsorName || null,
-          start_date: contestData.startDate,
-          end_date: contestData.endDate,
-          contest_type: contestData.contestType,
-          code_prefix: contestData.codePrefix || 'STZ',
-          price_per_vote: safePricePerVote,
-          show_public: contestData.showPublic ?? true,
-          collect_voter_contacts: contestData.collectVoterContacts ?? false,
-          status: contestData.status || 'pending_review',
-          escrow_released: false,
-          terms_and_conditions: contestData.termsAndConditions || null,
-          banner_order: contestData.bannerOrder || 1,
-          featured: contestData.featured || false,
-        });
-
-        if (contestError) {
-          console.error('Failed to insert contest into Supabase:', contestError);
-        }
-
-        // Insert bundle tiers into public.bundle_tiers separate table
-        if (contestData.contestType === 'paid' && contestData.bundleTiers && contestData.bundleTiers.length > 0) {
-          const bundleRows = contestData.bundleTiers.map((b) => ({
-            contest_id: id,
-            votes: b.votes,
-            price_ghs: b.priceGhs,
-            original_price_ghs: b.originalPriceGhs || null,
-            discount_percentage: b.discountPercentage || null,
-            badge: b.badge || null,
-            popular: b.popular || false,
-            label: b.label || `${b.votes} Votes`,
-          }));
-
-          const { error: bundleError } = await supabase.from('bundle_tiers').insert(bundleRows);
-          if (bundleError) {
-            console.error('Failed to insert bundle tiers into Supabase:', bundleError);
-          }
-        }
-      } catch (err) {
-        console.error('Supabase contest creation error:', err);
-      }
+    if (contestError || !row) {
+      console.error('Failed to insert contest into Supabase:', contestError);
+      throw new Error(contestError?.message || 'Contest could not be saved to the database.');
     }
 
-    this.contests.unshift(newContest);
+    let savedBundles: any[] = [];
+    if (contestData.contestType === 'paid' && contestData.bundleTiers?.length) {
+      const bundleRows = contestData.bundleTiers.map((b) => ({
+        contest_id: row.id, votes: b.votes, price_ghs: b.priceGhs,
+        original_price_ghs: b.originalPriceGhs ?? null,
+        discount_percentage: b.discountPercentage ?? 0, badge: b.badge || null,
+        popular: b.popular || false, label: b.label || `${b.votes} Votes`,
+      }));
+      const { data, error } = await supabase.from('bundle_tiers').insert(bundleRows).select('*');
+      if (error) {
+        console.error('Failed to save vote bundles:', error);
+        throw new Error(`Contest was saved, but its vote bundles could not be saved: ${error.message}`);
+      }
+      savedBundles = data || [];
+    }
+
+    const newContest: Contest = {
+      ...contestData, id: row.id, slug: row.slug || contestData.slug,
+      organizerId: row.organizer_id, title: row.title, description: row.description || '',
+      category: row.category, bannerUrl: row.banner_url || '',
+      sponsorLogoUrl: row.sponsor_logo_url || '', sponsorName: row.sponsor_name || '',
+      startDate: row.start_date, endDate: row.end_date, contestType: row.contest_type,
+      codePrefix: row.code_prefix,
+      pricePerVote: row.contest_type === 'free' || row.price_per_vote == null ? null : Number(row.price_per_vote),
+      bundleTiers: savedBundles.map((b: any) => ({
+        id: b.id, contestId: b.contest_id, votes: b.votes, priceGhs: Number(b.price_ghs),
+        originalPriceGhs: b.original_price_ghs == null ? undefined : Number(b.original_price_ghs),
+        discountPercentage: b.discount_percentage, badge: b.badge, popular: b.popular,
+        label: b.label || `${b.votes} Votes`, createdAt: b.created_at,
+      })),
+      showPublic: row.show_public, showPublicResults: row.show_public_results,
+      collectVoterContacts: row.collect_voter_contacts, status: row.status,
+      escrowReleased: row.escrow_released, createdAt: row.created_at, updatedAt: row.updated_at,
+    };
+    this.contests = [newContest, ...this.contests.filter((c) => c.id !== newContest.id)];
     this.saveState();
+    this.notify();
     return newContest;
   }
 
@@ -1342,61 +953,43 @@ class AppStore {
   }
 
   async addNominee(
-    contestId: string, 
+    contestId: string,
     nomineeData: Omit<Nominee, 'id' | 'contestId' | 'voteCount' | 'paidVoteCount' | 'freeVoteCount' | 'createdAt'>
   ): Promise<Nominee> {
-    const id = `nom-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+    if (!isSupabaseConfigured()) throw new Error('Adding nominees requires the connected Supabase database.');
     const votingCode = nomineeData.votingCode || nomineeData.nomineeCode || `NOM-${Math.floor(100 + Math.random() * 900)}`;
-
-    const newNominee: Nominee = {
-      ...nomineeData,
-      id,
-      contestId,
-      votingCode,
-      nomineeCode: votingCode,
-      category: nomineeData.category || 'General',
+    const { data: row, error } = await supabase.from('nominees').insert({
+      contest_id: contestId, name: nomineeData.name, stage_name: nomineeData.stageName || null,
+      photo_url: nomineeData.photoUrl || null, bio: nomineeData.bio || null,
+      voting_code: votingCode, category: nomineeData.category || 'General',
       status: nomineeData.status || 'active',
-      voteCount: 0,
-      paidVoteCount: 0,
-      freeVoteCount: 0,
-      totalAmountGhs: 0,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (isSupabaseConfigured()) {
-      try {
-        await supabase.from('nominees').insert({
-          id,
-          contest_id: contestId,
-          name: nomineeData.name,
-          stage_name: nomineeData.stageName || null,
-          photo_url: nomineeData.photoUrl,
-          bio: nomineeData.bio,
-          voting_code: votingCode,
-          category: nomineeData.category || 'General',
-          status: nomineeData.status || 'active',
-        });
-      } catch (err) {
-        console.error('Failed to insert nominee into Supabase:', err);
-      }
+    }).select('*').single();
+    if (error || !row) {
+      console.error('Failed to save nominee to Supabase:', error);
+      throw new Error(error?.message || 'Nominee could not be saved to the database.');
     }
-
-    this.nominees.push(newNominee);
+    const newNominee: Nominee = {
+      ...nomineeData, id: row.id, contestId: row.contest_id,
+      votingCode: row.voting_code, nomineeCode: row.voting_code,
+      category: row.category || 'General', status: row.status || 'active',
+      voteCount: Number(row.vote_count || 0), paidVoteCount: Number(row.paid_vote_count || 0),
+      freeVoteCount: Number(row.free_vote_count || 0), totalAmountGhs: Number(row.total_amount_ghs || 0),
+      createdAt: row.created_at,
+    };
+    this.nominees = [...this.nominees.filter((n) => n.id !== newNominee.id), newNominee];
     this.saveState();
+    this.notify();
     return newNominee;
   }
 
-  async deleteNominee(nomineeId: string) {
+  async deleteNominee(nomineeId: string): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Deleting contestants requires the connected Supabase database.');
+    const { data, error } = await supabase.from('nominees').delete().eq('id', nomineeId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Contestant could not be deleted.');
+    if (!data) throw new Error('Contestant was not deleted. Confirm you manage this contest and try again.');
     this.nominees = this.nominees.filter((n) => n.id !== nomineeId);
     this.saveState();
-
-    if (isSupabaseConfigured()) {
-      try {
-        await supabase.from('nominees').delete().eq('id', nomineeId);
-      } catch (err) {
-        console.warn('Failed to delete nominee from Supabase:', err);
-      }
-    }
+    this.notify();
   }
 
   // Admin Settings & Content Moderation
@@ -1449,24 +1042,44 @@ class AppStore {
     this.notify();
   }
 
-  updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }) {
-    this.organizers = this.organizers.map((o) => {
-      if (o.id === organizerId) {
-        return { ...o, ...updates };
-      }
-      return o;
-    });
+  async updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Profile updates require the connected Supabase database.');
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) throw new Error('Please sign in before updating your organizer profile.');
+    if (authData.user.id !== organizerId) throw new Error('You can only update your own organizer profile.');
+
+    const payload: Record<string, unknown> = {};
+    if (updates.profilePictureUrl !== undefined) payload.profile_picture_url = updates.profilePictureUrl || null;
+    if (updates.bio !== undefined) payload.bio = updates.bio || null;
+    const { data, error } = await supabase.from('organizers').update(payload).eq('id', organizerId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Organizer profile could not be saved.');
+    if (!data) throw new Error('Organizer profile was not saved. Check account permissions and try again.');
+
+    this.organizers = this.organizers.map((o) => o.id === organizerId ? { ...o, ...updates } : o);
     this.saveState();
+    this.notify();
   }
 
-  updateNominee(nomineeId: string, updates: Partial<Nominee>) {
-    this.nominees = this.nominees.map((n) => {
-      if (n.id === nomineeId) {
-        return { ...n, ...updates };
-      }
-      return n;
-    });
+  async updateNominee(nomineeId: string, updates: Partial<Nominee>): Promise<void> {
+    if (!isSupabaseConfigured()) throw new Error('Contestant updates require the connected Supabase database.');
+    const nominee = this.nominees.find((n) => n.id === nomineeId);
+    if (!nominee) throw new Error('Contestant not found. Refresh the page and try again.');
+
+    const payload: Record<string, unknown> = {};
+    if (updates.name !== undefined) payload.name = updates.name;
+    if (updates.stageName !== undefined) payload.stage_name = updates.stageName || null;
+    if (updates.bio !== undefined) payload.bio = updates.bio || null;
+    if (updates.photoUrl !== undefined) payload.photo_url = updates.photoUrl || null;
+    if (updates.category !== undefined) payload.category = updates.category;
+    if (updates.status !== undefined) payload.status = updates.status;
+
+    const { data, error } = await supabase.from('nominees').update(payload).eq('id', nomineeId).select('id').maybeSingle();
+    if (error) throw new Error(error.message || 'Contestant information could not be saved.');
+    if (!data) throw new Error('Contestant information was not saved. Confirm you manage this contest and try again.');
+
+    this.nominees = this.nominees.map((n) => n.id === nomineeId ? { ...n, ...updates } : n);
     this.saveState();
+    this.notify();
   }
 
   reconcilePayment(_transactionId: string): { success: boolean; message: string } {
@@ -1518,104 +1131,84 @@ class AppStore {
   }
 
   async releaseEscrow(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'paid' });
+    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'pending' });
   }
 
   // Payout Management Methods
-  requestPayout(contestId: string, organizerId: string): { success: boolean; message: string; payout?: PayoutRequest } {
-    const contest = this.contests.find((c) => c.id === contestId);
-    if (!contest) {
-      return { success: false, message: 'Contest not found.' };
+  async requestPayout(contestId: string, _organizerId: string): Promise<{ success: boolean; message: string; payout?: PayoutRequest }> {
+    if (!isSupabaseConfigured()) {
+      throw new Error('Secure payout requests require the connected Supabase backend. Local-only payout requests are disabled.');
     }
+    const { data, error } = await supabase.functions.invoke('request-organizer-payout', {
+      body: { contestId },
+    });
+    if (error) throw new Error(error.message || 'Could not submit the payout request.');
+    if (!data?.success || !data?.payout) throw new Error(data?.message || data?.error || 'Payout request was not saved.');
+    await this.fetchAdminOperationalData();
+    return { success: true, message: data.message, payout: {
+      id: data.payout.id,
+      contestId: data.payout.contest_id,
+      contestTitle: this.contests.find((c) => c.id === data.payout.contest_id)?.title || '',
+      organizerId: data.payout.organizer_id,
+      organizerName: this.organizers.find((o) => o.id === data.payout.organizer_id)?.organizationName || '',
+      grossRevenueGhs: Number(data.payout.gross_revenue_ghs),
+      rssFeeGhs: Number(data.payout.rss_fee_ghs),
+      netPayoutGhs: Number(data.payout.net_payout_ghs),
+      status: data.payout.status,
+      momoNetwork: data.payout.momo_network,
+      momoNumber: data.payout.momo_number,
+      requestedAt: data.payout.requested_at,
+      adminNotes: 'Submitted by organizer; awaiting single-admin review and dispute-window checks.',
+    } as PayoutRequest };
+  }
 
-    const org = this.organizers.find((o) => o.id === organizerId);
-    if (!org) {
-      return { success: false, message: 'Organizer record not found.' };
-    }
-
-    // Check if contest has ended
-    const isEnded = new Date(contest.endDate).getTime() <= Date.now() || contest.status === 'ended' || contest.status === 'settled';
-    if (!isEnded) {
-      return { success: false, message: 'Payout requests can only be submitted after the contest voting window has ended.' };
-    }
-
-    // Check if payout already exists
-    const existing = this.payoutRequests.find((p) => p.contestId === contestId && (p.status === 'pending' || p.status === 'processing' || p.status === 'paid'));
-    if (existing) {
-      return { success: false, message: `A payout request is already ${existing.status} for this contest.` };
-    }
-
-    const contestTxs = this.transactions.filter((t) => t.contestId === contestId && t.status === 'success');
-    const grossGmv = contestTxs.reduce((sum, t) => sum + t.amountGhs, 0);
-    const commissionRate = this.systemSettings.defaultCommissionRate || 0.10;
-    const rssFee = +(grossGmv * commissionRate).toFixed(2);
-    const netPayout = +(grossGmv * (1 - commissionRate)).toFixed(2);
-
-    const newPayout: PayoutRequest = {
-      id: `pay-req-${Date.now()}`,
-      contestId: contest.id,
-      contestTitle: contest.title,
-      organizerId: org.id,
-      organizerName: org.organizationName,
-      momoNetwork: org.momoNetwork || 'MTN',
-      momoNumber: org.momoNumber || org.contactPhone,
-      grossRevenueGhs: grossGmv,
-      rssFeeGhs: rssFee,
-      netPayoutGhs: netPayout,
-      status: 'pending',
-      requestedAt: new Date().toISOString(),
-      adminNotes: 'Submitted by organizer for 24-hour review.',
-    };
-
-    this.payoutRequests.unshift(newPayout);
-    this.updateContest(contestId, { payoutStatus: 'pending' });
-    this.saveState();
-
-    return { 
-      success: true, 
-      message: `Payout request of GHS ${netPayout.toFixed(2)} submitted successfully to your ${org.momoNetwork} MoMo wallet.`, 
-      payout: newPayout 
-    };
+  async authorizePayout(payoutId: string): Promise<{ success: boolean; status: string; message: string }> {
+    if (!isSupabaseConfigured()) throw new Error('Secure payout processing requires the connected Supabase backend.');
+    const { data, error } = await supabase.functions.invoke('authorize-organizer-payout', {
+      body: { payoutRequestId: payoutId },
+    });
+    if (error) throw new Error(error.message || 'Could not contact the payout service.');
+    if (!data?.success) throw new Error(data?.message || data?.error || 'Payout authorization was not completed.');
+    await this.fetchAdminOperationalData();
+    return data as { success: boolean; status: string; message: string };
   }
 
   async updatePayoutStatus(
     payoutId: string,
     status: PayoutStatus,
-    momoTransactionRef?: string,
+    _momoTransactionRef?: string,
     adminNotes?: string
   ): Promise<void> {
+    if (status === 'paid' || status === 'processing') {
+      throw new Error('Payouts can only enter Processing through the secure Paystack authorization service, and Paid status is set only by a verified Paystack webhook.');
+    }
     const payout = this.payoutRequests.find((p) => p.id === payoutId);
     if (!payout) throw new Error('Payout request not found.');
+    if (!['held', 'pending'].includes(status)) throw new Error('Unsupported manual payout status change.');
 
-    const processedAt = status === 'paid' ? new Date().toISOString() : payout.processedAt;
     if (isSupabaseConfigured()) {
       const updates: Record<string, unknown> = {
         status,
-        momo_transaction_ref: momoTransactionRef ?? payout.momoTransactionRef ?? null,
         admin_notes: adminNotes ?? payout.adminNotes ?? null,
-        processed_at: processedAt ?? null,
         held_for_dispute: status === 'held',
+        processed_at: null,
       };
       const { data, error } = await supabase
         .from('payout_requests')
         .update(updates)
         .eq('id', payoutId)
+        .in('status', ['pending', 'held'])
         .select('id')
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error('Payout status was not saved. Check admin permissions and refresh the page.');
+      if (!data) throw new Error('Payout status was not saved. Only pending/held requests can be manually held or released.');
     }
 
     this.payoutRequests = this.payoutRequests.map((p) => p.id === payoutId
-      ? { ...p, status, momoTransactionRef: momoTransactionRef ?? p.momoTransactionRef, adminNotes: adminNotes ?? p.adminNotes, processedAt }
+      ? { ...p, status, adminNotes: adminNotes ?? p.adminNotes, processedAt: undefined }
       : p
     );
-
-    if (status === 'paid') {
-      await this.updateContest(payout.contestId, { escrowReleased: true, payoutStatus: 'paid', status: 'settled' });
-    } else {
-      await this.updateContest(payout.contestId, { payoutStatus: status });
-    }
+    await this.updateContest(payout.contestId, { payoutStatus: status });
     this.saveState();
     this.notify();
   }
@@ -1732,15 +1325,22 @@ class AppStore {
     };
   }
 
-  // Reset to default seed data if needed
+  // Clear the browser cache only; Supabase records are not deleted.
   resetToDefaults() {
-    this.organizers = INITIAL_ORGANIZERS;
-    this.contests = INITIAL_CONTESTS;
-    this.nominees = INITIAL_NOMINEES;
-    this.votes = INITIAL_VOTES;
-    this.transactions = INITIAL_TRANSACTIONS;
-    this.anomalies = INITIAL_ANOMALIES;
+    this.organizers = [];
+    this.contests = [];
+    this.nominees = [];
+    this.votes = [];
+    this.transactions = [];
+    this.anomalies = [];
+    this.payoutRequests = [];
+    this.auditLogs = [];
+    try {
+      ['steeze_organizers','steeze_contests','steeze_nominees','steeze_votes','steeze_transactions','steeze_anomalies','steeze_payout_requests']
+        .forEach((key) => localStorage.removeItem(key));
+    } catch {}
     this.saveState();
+    this.notify();
   }
 }
 

@@ -1,0 +1,22 @@
+name: Build and validate Steeze Votes
+
+on:
+  pull_request:
+    branches: [main, "integration/steeze-votes-consolidation"]
+  push:
+    branches: [main, "feature/secure-paystack-payouts", "integration/steeze-votes-consolidation"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript and production build
+        run: npm run build

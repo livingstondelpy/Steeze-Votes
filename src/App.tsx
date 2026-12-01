@@ -17,12 +17,13 @@ import { TrustBadgeModal } from './components/TrustBadgeModal';
 import { FloatingQuickAction } from './components/voter/FloatingQuickAction';
 import { UserRole, OrganizerAccount } from './types';
 import { store } from './lib/store';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { checkCurrentSession, signOutUser } from './lib/auth';
 
 export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('voter');
   const [activeView, setActiveView] = useState<string>('home');
-  const [selectedContestId, setSelectedContestId] = useState<string>('contest-gma-uk-2026');
+  const [selectedContestId, setSelectedContestId] = useState<string>('');
   const [isTrustModalOpen, setIsTrustModalOpen] = useState(false);
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(false);
@@ -33,6 +34,43 @@ export default function App() {
 
   // Authentication States (Blocked until logged in)
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+
+  // Paystack redirects back with a transaction reference. The server verifies it before any success is shown.
+  useEffect(() => {
+    const current = new URL(window.location.href);
+    if (current.searchParams.get('paystack') !== 'verify') return;
+    const reference = current.searchParams.get('reference') || current.searchParams.get('trxref');
+    current.searchParams.delete('paystack');
+    current.searchParams.delete('reference');
+    current.searchParams.delete('trxref');
+    window.history.replaceState({}, '', current.pathname + current.search + current.hash);
+
+    if (!reference) {
+      window.alert('Paystack returned without a payment reference. No vote confirmation was shown. Check your payment status before trying again.');
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      window.alert('Payment verification is unavailable. Do not retry the payment until support confirms its status.');
+      return;
+    }
+    let active = true;
+    supabase.functions.invoke('verify-paystack-vote', { body: { reference } })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data?.success || data?.transaction?.status !== 'success') {
+          window.alert(data?.error || data?.message || error?.message || 'Payment has not been confirmed. Do not pay again; contact support to check the reference.');
+          return;
+        }
+        window.alert(data.alreadyProcessed
+          ? 'This payment was already verified. Your vote credit is recorded.'
+          : 'Payment verified successfully. Your votes have been credited.');
+        window.location.reload();
+      })
+      .catch(() => {
+        if (active) window.alert('We could not confirm the payment status. Do not pay again; contact support with your Paystack reference.');
+      });
+    return () => { active = false; };
+  }, []);
 
   // Restore administrator access only after validating the Supabase session and admin role.
   useEffect(() => {
@@ -83,6 +121,35 @@ export default function App() {
       setSystemSettings({ ...store.systemSettings });
     });
     return unsub;
+  }, []);
+
+  // Load live platform data from Supabase on startup and restore an authenticated organizer session.
+  useEffect(() => {
+    let active = true;
+    const initializePlatform = async () => {
+      try {
+        await Promise.all([
+          store.fetchContestsFromSupabase(),
+          store.fetchNomineesFromSupabase(),
+          store.fetchAdminOperationalData(),
+        ]);
+        const session = await checkCurrentSession();
+        if (!active) return;
+        if (session.organizer) {
+          setCurrentOrganizer(session.organizer);
+          setCurrentRole('organizer');
+          try { sessionStorage.setItem('steeze_organizer_id', session.organizer.id); } catch {}
+        }
+        if (session.isAdmin) setIsAdminAuthenticated(true);
+        if (store.contests.length && !store.contests.some((c) => c.id === selectedContestId)) {
+          setSelectedContestId(store.contests[0].id);
+        }
+      } catch (err) {
+        console.error('Supabase platform initialization failed:', err);
+      }
+    };
+    void initializePlatform();
+    return () => { active = false; };
   }, []);
 
   // Periodic polling mechanism (12s interval) to update live vote counts on public pages without exhausting Realtime connections
@@ -394,7 +461,23 @@ export default function App() {
             {(activeView === 'admin' || activeView === 'rss-admin') && (
               !isAdminAuthenticated ? (
                 <AdminLogin
-                  onLoginSuccess={() => {
+                  onLoginSuccess={async () => {
+                    // The initial data load may run before an admin session exists and RLS can
+                    // return no organizer rows. Reload privileged operational data after login.
+                    try {
+                      await Promise.all([
+                        store.fetchAdminOperationalData(),
+                        store.fetchPlatformSettings(),
+                      ]);
+                      setOrganizers([...store.organizers]);
+                      setTransactions([...store.transactions]);
+                      setPayoutRequests([...store.payoutRequests]);
+                      setAnomalies([...store.anomalies]);
+                      setAuditLogs([...store.auditLogs]);
+                      setSystemSettings({ ...store.systemSettings });
+                    } catch (error) {
+                      console.error('Admin data refresh after login failed:', error);
+                    }
                     setIsAdminAuthenticated(true);
                     try {
                       sessionStorage.setItem('steeze_admin_auth', 'true');

@@ -16,6 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { Nominee, Contest, BundleTier, MomoNetwork, VoteRecord, Transaction } from '../../types';
 import { store, calculatePaystackFee } from '../../lib/store';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
 interface PaidVoteModalProps {
   nominee: Nominee;
@@ -52,6 +53,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
   // Step 2: Voter Verification & MoMo provider
   const [momoNetwork, setMomoNetwork] = useState<MomoNetwork>('MTN');
   const [voterPhone, setVoterPhone] = useState('');
+  const [voterEmail, setVoterEmail] = useState('');
   const [consentedMarketing, setConsentedMarketing] = useState(false);
   
   // Checkout flow state: 1: bundle, 2: momo details, 3: ussd prompt / approval
@@ -75,7 +77,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
     setStep('checkout');
   };
 
-  const handleInitiatePayment = (e: React.FormEvent) => {
+  const handleInitiatePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -83,6 +85,51 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
     if (clean.length < 9) {
       setError('Please enter a valid 9 or 10-digit Ghanaian mobile number (e.g., 0244123456).');
       return;
+    }
+
+    if (!isSupabaseConfigured() && (import.meta as any).env?.PROD === true) {
+      setError('Secure Paystack checkout is unavailable because the platform connection is not configured. No payment was started.');
+      return;
+    }
+
+    if (isSupabaseConfigured()) {
+      if (!voterEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) {
+        setError('Enter a valid email address for your Paystack payment receipt.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const { data, error: initError } = await supabase.functions.invoke('initialize-paystack-vote', {
+          body: {
+            contestId: contest.id,
+            nomineeId: nominee.id,
+            voteCount: activeVotes,
+            customVotes: isCustomVotes,
+            email: voterEmail.trim(),
+            phone: clean,
+            momoNetwork,
+          },
+        });
+        if (initError || !data?.success || !data?.authorizationUrl) {
+          // Supabase FunctionsHttpError keeps the Edge Function response in context.
+          // Read its JSON body so validation failures are visible instead of the generic 400.
+          let serverError: any = null;
+          const responseContext = (initError as any)?.context;
+          if (responseContext && typeof responseContext.clone === 'function') {
+            try { serverError = await responseContext.clone().json(); } catch { /* response may not be JSON */ }
+          }
+          const details = Array.isArray(serverError?.details) ? serverError.details.join(', ') : '';
+          const message = data?.error || data?.message || serverError?.error || serverError?.message;
+          throw new Error([message || initError?.message || 'Could not start Paystack checkout.', details].filter(Boolean).join(' — '));
+        }
+        window.location.assign(data.authorizationUrl);
+        return;
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Could not start secure checkout.';
+        setError(message);
+        setLoading(false);
+        return;
+      }
     }
 
     setStep('processing');
@@ -335,6 +382,19 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
               </div>
             </div>
 
+            {/* Email required by Paystack for transaction initialization */}
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-600 block">Email Address (for payment receipt):</label>
+              <input
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={voterEmail}
+                onChange={(e) => setVoterEmail(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 text-xs sm:text-sm focus:outline-none focus:border-rose-500 focus:bg-white"
+              />
+            </div>
+
             {/* Voter Phone Input */}
             <div className="space-y-1">
               <label className="text-[11px] text-slate-600 block">
@@ -391,9 +451,10 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98"
+                disabled={loading}
+                className="flex-1 py-2 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98 disabled:opacity-60"
               >
-                <Lock className="w-3.5 h-3.5" /> Pay GHC {totalChargedGhs.toFixed(2)}
+                <Lock className="w-3.5 h-3.5" /> {loading ? 'Connecting to Paystack…' : `Continue to Pay GHC ${totalChargedGhs.toFixed(2)}`}
               </button>
             </div>
           </form>
