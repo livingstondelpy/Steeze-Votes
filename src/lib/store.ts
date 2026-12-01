@@ -931,6 +931,9 @@ class AppStore {
   }
 
   async updateContest(contestId: string, updates: Partial<Contest>) {
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      throw new Error('Database configuration is required to update contests.');
+    }
     if (isSupabaseConfigured()) {
       const dbUpdates: Record<string, unknown> = {};
       if (updates.title !== undefined) dbUpdates.title = updates.title;
@@ -1001,6 +1004,9 @@ class AppStore {
 
   // Admin Settings & Content Moderation
   async updateSystemSettings(updates: Partial<PlatformSettings>): Promise<void> {
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      throw new Error('Database configuration is required to save platform settings.');
+    }
     if (isSupabaseConfigured()) {
       const rows: Array<{ key: string; value: unknown }> = [];
       if (updates.defaultCommissionRate !== undefined) {
@@ -1034,6 +1040,9 @@ class AppStore {
   }
 
   async updateOrganizerStatus(organizerId: string, status: OrganizerAccount['status']): Promise<void> {
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      throw new Error('Database configuration is required to update organizer status.');
+    }
     if (isSupabaseConfigured()) {
       const { data, error } = await supabase
         .from('organizers')
@@ -1101,6 +1110,9 @@ class AppStore {
 
   // Anomaly & Admin Controls
   async resolveAnomaly(anomalyId: string, actionTaken: string): Promise<void> {
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      throw new Error('Database configuration is required to resolve anomalies.');
+    }
     if (isSupabaseConfigured()) {
       const { data: userData } = await supabase.auth.getUser();
       const { data, error } = await supabase
@@ -1186,6 +1198,9 @@ class AppStore {
     _momoTransactionRef?: string,
     adminNotes?: string
   ): Promise<void> {
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      throw new Error('Database configuration is required to update payouts.');
+    }
     if (status === 'paid' || status === 'processing') {
       throw new Error('Payouts can only enter Processing through the secure Paystack authorization service, and Paid status is set only by a verified Paystack webhook.');
     }
