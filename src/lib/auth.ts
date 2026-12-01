@@ -94,10 +94,12 @@ export async function signInOrganizer(
       .maybeSingle();
 
     if (orgError) {
+      await supabase.auth.signOut();
       return { success: false, message: `Failed to load organizer profile: ${orgError.message}` };
     }
 
     if (!orgRow) {
+      await supabase.auth.signOut();
       return {
         success: false,
         message: 'No organizer profile found matching your authenticated user ID.',
@@ -194,8 +196,14 @@ export async function signUpOrganizer(params: {
       .select('*')
       .eq('id', data.user.id)
       .maybeSingle();
-    if (profileError) return { success: false, message: `Account created, but the organizer profile could not be loaded: ${profileError.message}` };
-    if (!orgRow) return { success: false, message: 'Account created, but the organizer profile has not appeared yet. Please sign out and sign in again.' };
+    if (profileError) {
+      await supabase.auth.signOut();
+      return { success: false, message: `Account created, but the organizer profile could not be loaded: ${profileError.message}` };
+    }
+    if (!orgRow) {
+      await supabase.auth.signOut();
+      return { success: false, message: 'Account created, but the organizer profile has not appeared yet. Please sign out and sign in again.' };
+    }
 
     const organizer: OrganizerAccount = {
       id: orgRow.id,
@@ -271,7 +279,7 @@ export async function checkCurrentSession(): Promise<{
       .eq('id', user.id)
       .maybeSingle();
 
-    if (orgRow) {
+    if (orgRow && orgRow.status === 'approved') {
       organizer = {
         id: orgRow.id,
         email: orgRow.email,
@@ -284,6 +292,13 @@ export async function checkCurrentSession(): Promise<{
         bio: orgRow.bio || undefined,
         createdAt: orgRow.created_at,
       };
+    }
+
+    // Never restore an organizer session to a pending or suspended account.
+    // An administrator may also have an organizer row, but that row does not grant organizer access.
+    if (orgRow && orgRow.status !== 'approved' && !isAdmin) {
+      await supabase.auth.signOut();
+      return { userId: null, isAdmin: false, organizer: null };
     }
 
     return { userId: user.id, isAdmin, organizer };
