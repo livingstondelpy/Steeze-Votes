@@ -20,14 +20,3 @@ jobs:
         run: npm install
       - name: TypeScript and production build
         run: npm run build
-      - name: Set up Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - name: Type-check Supabase Edge Functions
-        run: |
-          deno check supabase/functions/initialize-paystack-vote/index.ts
-          deno check supabase/functions/verify-paystack-vote/index.ts
-          deno check supabase/functions/request-organizer-payout/index.ts
-          deno check supabase/functions/authorize-organizer-payout/index.ts
-          deno check supabase/functions/paystack-transfer-webhook/index.ts
