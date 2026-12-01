@@ -87,6 +87,11 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
       return;
     }
 
+    if (!isSupabaseConfigured() && (import.meta as any).env?.PROD === true) {
+      setError('Secure Paystack checkout is unavailable because the platform connection is not configured. No payment was started.');
+      return;
+    }
+
     if (isSupabaseConfigured()) {
       if (!voterEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voterEmail.trim())) {
         setError('Enter a valid email address for your Paystack payment receipt.');
