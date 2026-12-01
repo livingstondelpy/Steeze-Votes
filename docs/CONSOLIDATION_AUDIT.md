@@ -16,7 +16,7 @@
 
 The forward-only migration `20261201090000_reconcile_production_security_schema.sql` has been committed to the integration branch and applied to the Steeze Votes Supabase project. The live migration history records it as `20261201022509_reconcile_production_security_schema`.
 
-It reconciles application schema fields and platform defaults, retains a single active payout constraint, removes a duplicate free-vote index, restricts privileged RPC execution, restricts direct execution of the organizer signup trigger function, and guards organizer privileged fields (including approval status, active contest limit, and payout verification metadata). It also aligns the active-contest cap trigger and approved-organizer contest policies.
+It reconciles application schema fields and platform defaults, retains a single active payout constraint, removes a duplicate free-vote index, restricts privileged RPC execution, restricts direct execution of the organizer signup trigger function, and guards organizer privileged fields (including approval status, active contest limit, and payout verification metadata). It also aligns the active-contest cap trigger and approved-organizer contest policies. Follow-up migrations attach the organizer guard to both INSERT and UPDATE, and restrict self-registration to pending profiles with default contest limits and no payout verification metadata.
 
 Post-migration checks confirmed:
 - The migration is recorded in the live Supabase migration history.
@@ -36,7 +36,7 @@ Post-migration checks confirmed:
 
 ## Remaining release gates
 
-1. Finish GitHub Actions validation: frontend TypeScript/build and Deno type checks for all five Edge Functions.
+1. Finish GitHub Actions validation for the frontend TypeScript/build. The five deployed Edge Function sources match the feature branch, but full live payment/payout behavior still requires controlled end-to-end tests.
 2. Review and reconcile the production-hardening branch's remaining non-payment code changes; avoid bringing its duplicate Vercel payment routes into the selected Edge Function architecture.
 3. Confirm Vercel production environment variables are set correctly and are server/client scoped appropriately. Never put a Supabase service-role key or Paystack secret in a `VITE_*` variable.
 4. Enable Supabase leaked-password protection in the Auth settings. The current Supabase security advisor reports it disabled.
