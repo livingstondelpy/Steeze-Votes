@@ -9,12 +9,10 @@ import {
   ArrowRight,
   RefreshCw,
   Lock,
-  Tag,
-  Zap,
-  CreditCard
+  Tag
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { Nominee, Contest, BundleTier, MomoNetwork, VoteRecord, Transaction } from '../../types';
+import { Nominee, Contest, MomoNetwork, VoteRecord, Transaction } from '../../types';
 import { store, calculatePaystackFee } from '../../lib/store';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 
