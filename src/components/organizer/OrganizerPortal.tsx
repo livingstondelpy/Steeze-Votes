@@ -39,6 +39,14 @@ import { generateResultsCertificatePdf } from '../../lib/pdfCertificate';
 import { processAndCompressImage } from '../../lib/imageUtils';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
 
+const createTitleCardImage = (title: string, subtitle = 'STE EZE VOTES') => {
+  const safe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const lines = (safe(title.trim() || 'New Contest').match(/.{1,24}(?:\\s|$)|.{1,24}/g) || ['New Contest']).slice(0, 3);
+  const titleMarkup = lines.map((line, index) => `<text x="80" y="${270 + index * 62}" font-family="Arial,sans-serif" font-size="48" font-weight="800" fill="#ffffff">${line.trim()}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs><rect width="1200" height="1500" fill="url(#g)"/><circle cx="1080" cy="180" r="300" fill="#f59e0b" opacity=".2"/><circle cx="80" cy="1380" r="360" fill="#fbbf24" opacity=".12"/><text x="80" y="130" font-family="Arial,sans-serif" font-size="28" font-weight="700" letter-spacing="6" fill="#fbbf24">${safe(subtitle)}</text><rect x="80" y="190" width="120" height="8" rx="4" fill="#fbbf24"/>${titleMarkup}<text x="80" y="1370" font-family="Arial,sans-serif" font-size="24" fill="#e5e7eb">Vote. Support. Celebrate.</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+};
+
 interface OrganizerPortalProps {
   contests: Contest[];
   nominees: Nominee[];
@@ -114,7 +122,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const [newCategory, setNewCategory] = useState('Music & Entertainment');
   const [newContestType, setNewContestType] = useState<ContestType>('paid');
   const [newCodePrefix, setNewCodePrefix] = useState('STZ');
-  const [newBannerUrl, setNewBannerUrl] = useState('https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=80');
+  const [newBannerUrl, setNewBannerUrl] = useState('');
   const [newPricePerVote, setNewPricePerVote] = useState<number>(1.00);
   const [newStartDate, setNewStartDate] = useState(new Date().toISOString().slice(0, 16));
   const [newEndDate, setNewEndDate] = useState(new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString().slice(0, 16));
@@ -139,7 +147,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const [quickNomineeStage, setQuickNomineeStage] = useState('');
   const [quickNomineeBio, setQuickNomineeBio] = useState('');
   const [quickNomineeCode, setQuickNomineeCode] = useState('');
-  const [quickNomineePhoto, setQuickNomineePhoto] = useState('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80');
+  const [quickNomineePhoto, setQuickNomineePhoto] = useState('');
 
   // Milestone generator state
   const [milestoneType, setMilestoneType] = useState<'votes' | 'winner' | 'countdown'>('votes');
@@ -266,7 +274,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
         category: newCategory,
         contestType: newContestType,
         codePrefix: newCodePrefix.toUpperCase().trim(),
-        bannerUrl: newBannerUrl,
+        bannerUrl: newBannerUrl || createTitleCardImage(newTitle.trim(), newCategory),
         sponsorName: newSponsorName || undefined,
         sponsorLogoUrl: newSponsorLogo || undefined,
         startDate: new Date(newStartDate).toISOString(),
@@ -350,7 +358,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
       await store.addNominee(activeContest.id, {
         name: quickNomineeName.trim(),
         stageName: quickNomineeStage.trim() || quickNomineeName.trim(),
-        photoUrl: quickNomineePhoto,
+        photoUrl: quickNomineePhoto || createTitleCardImage(quickNomineeStage.trim() || quickNomineeName.trim(), 'CONTESTANT'),
         bio: quickNomineeBio,
         votingCode: code,
         nomineeCode: code,
@@ -359,6 +367,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
       setQuickNomineeStage('');
       setQuickNomineeBio('');
       setQuickNomineeCode('');
+      setQuickNomineePhoto('');
       alert('Contestant added successfully.');
     } catch (error: any) {
       alert(error?.message || 'Contestant could not be added. Please try again.');
@@ -982,6 +991,26 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     />
                   </div>
 
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Contestant Photo</label>
+                    <div className="flex items-center gap-3">
+                      {quickNomineePhoto ? (
+                        <img src={quickNomineePhoto} alt="Contestant preview" className="w-14 h-14 rounded-xl object-cover border border-gray-200" />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center text-[10px] text-gray-400 text-center p-1">No photo yet</div>
+                      )}
+                      <label className="flex-1 min-h-[44px] px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-semibold text-gray-800 text-center cursor-pointer inline-flex items-center justify-center gap-2">
+                        <Upload className="w-4 h-4" /> Upload photo
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleImageUpload(file, setQuickNomineePhoto);
+                          e.currentTarget.value = '';
+                        }} />
+                      </label>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mt-1">If no photo is uploaded, a branded name card will be used instead of a random image.</p>
+                  </div>
+
                   <button
                     type="submit"
                     className="w-full min-h-[44px] py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
@@ -1145,6 +1174,12 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     />
                   </label>
                 </div>
+                {!newBannerUrl && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
+                    <p className="text-xs text-amber-900 flex-1">No flyer uploaded. You can generate a branded title card using your contest name.</p>
+                    <button type="button" onClick={() => setNewBannerUrl(createTitleCardImage(newTitle, newCategory))} className="min-h-[40px] px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold">Generate title card</button>
+                  </div>
+                )}
                 {newBannerUrl && (
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="w-20 aspect-[4/5] rounded-lg overflow-hidden border border-slate-300 bg-slate-200 shrink-0">
