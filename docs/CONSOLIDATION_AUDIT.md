@@ -25,6 +25,11 @@ Post-migration checks confirmed:
 - The signup trigger function is no longer directly executable by anonymous or authenticated API roles.
 - `paystack_payouts_enabled` remains **false** and the payout policy remains `single_admin`.
 - The five deployed Paystack/payment/payout Edge Function sources match the corresponding feature-branch source at the time of audit.
+- Remaining foreign-key indexes flagged by the Supabase performance advisor have been added; the advisor no longer reports unindexed foreign keys or the duplicate free-vote index.
+
+## Live data snapshot
+
+At the time of this audit, the live database has **2 approved organizer profiles, 0 contests, 0 nominees, and 0 transactions**. The live payment-initialization logs include HTTP 400 responses, and no eligible contest/nominee records currently exist to complete a paid-voting journey. This means the organizer and voting flows still need a controlled test with a test organizer, contest, and nominees. No test records were seeded into production.
 
 ## Functional safeguards
 
