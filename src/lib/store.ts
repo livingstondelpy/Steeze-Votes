@@ -16,6 +16,8 @@ import {
 import { supabase, isSupabaseConfigured } from './supabase';
 import { formatRpcVoteError } from './rpcErrors';
 
+const isProductionRuntime = () => (import.meta as any).env?.PROD === true;
+
 // Simple deterministic hash for phone privacy and 1-free-vote enforcement
 export function hashPhoneNumber(phone?: string): string {
   const clean = (phone || '').replace(/[^0-9]/g, '');
@@ -458,6 +460,9 @@ class AppStore {
 
   // OTP Handling (Rate limited, 6-digit SMS simulation)
   sendOtp(phone: string, contestId: string): { success: boolean; message: string; simulatedOtp?: string } {
+    if (isProductionRuntime()) {
+      return { success: false, message: 'Free voting is temporarily unavailable until real SMS verification is connected. Please use paid voting if available.' };
+    }
     const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     if (cleanPhone.length < 9) {
       return { success: false, message: 'Please enter a valid 9 or 10 digit Ghanaian phone number.' };
@@ -505,6 +510,9 @@ class AppStore {
     otpCode: string,
     consentedMarketing: boolean
   ): Promise<{ success: boolean; message: string; receipt?: VoteRecord }> {
+    if (isProductionRuntime()) {
+      return { success: false, message: 'Free voting is disabled until real SMS OTP verification is connected. No vote was recorded.' };
+    }
     const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     const key = `${cleanPhone}_${contestId}`;
     const stored = this.otpStore.get(key);
@@ -594,6 +602,9 @@ class AppStore {
     paystackReference?: string;
   }): Promise<{ success: boolean; message: string; receipt?: VoteRecord; transaction?: Transaction }> {
     const { contestId, nomineeId, voteCount, amountGhs, voterPhone, momoNetwork, consentedMarketing, paystackReference } = params;
+    if (isProductionRuntime() && !isSupabaseConfigured()) {
+      return { success: false, message: 'Secure payment verification is unavailable. No votes were credited; please try again later and do not retry a payment that may already have completed.' };
+    }
     const cleanPhone = (voterPhone || '').replace(/[^0-9]/g, '');
 
     const contest = this.contests.find((c) => c.id === contestId);
