@@ -94,6 +94,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
             email: voterEmail.trim(),
             phone: clean,
             momoNetwork,
+            returnOrigin: window.location.origin,
           },
         });
         if (initError || !data?.success || !data?.authorizationUrl) {
@@ -106,7 +107,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
           }
           const details = Array.isArray(serverError?.details) ? serverError.details.join(', ') : '';
           const message = data?.error || data?.message || serverError?.error || serverError?.message;
-          throw new Error([message || initError?.message || 'Could not start Paystack checkout.', details].filter(Boolean).join(' — '));
+          throw new Error([message || initError?.message || 'Could not start Paystack checkout.', details].filter(Boolean).join(': '));
         }
         window.location.assign(data.authorizationUrl);
         return;
