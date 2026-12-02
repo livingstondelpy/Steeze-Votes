@@ -71,35 +71,41 @@ class AppStore {
   otpStore: Map<string, { otp: string; expires: number; attempts: number }> = new Map();
   lowDataMode: boolean = false;
   listeners: Set<() => void> = new Set();
-  socialProofCount: number = 347;
+  loadState: 'loading' | 'ready' | 'error' = 'loading';
+  loadError: string | null = null;
 
   constructor() {
-    this.loadState();
-    // Simulate real-time social proof activity ticker
-    setInterval(() => {
-      this.socialProofCount += Math.floor(Math.random() * 3) + 1;
-      this.notify();
-    }, 45000);
-
-    // If Supabase is connected, synchronize data from live backend
-    if (typeof window !== 'undefined') {
-      this.initSupabaseSync();
-    }
+    this.loadLocalPreferences();
   }
 
   async initSupabaseSync() {
-    if (!isSupabaseConfigured()) return;
+    await this.retryLoad();
+    if (this.loadState === 'error') return;
+    await Promise.all([this.fetchPlatformSettings(), this.fetchAdminOperationalData()]);
+  }
+
+  async retryLoad(): Promise<void> {
+    this.loadState = 'loading';
+    this.loadError = null;
+    this.contests = [];
+    this.nominees = [];
+    this.notify();
     try {
-      await Promise.allSettled([
-        this.fetchPlatformSettings(),
+      const results = await Promise.allSettled([
         this.fetchContestsFromSupabase(),
         this.fetchNomineesFromSupabase(),
       ]);
-      // Load operational data after contests/nominees so the admin console reflects production records.
-      await this.fetchAdminOperationalData();
+      const failedResult = results.find((result) => result.status === 'rejected');
+      if (failedResult?.status === 'rejected') throw failedResult.reason;
+      this.loadState = 'ready';
+      this.loadError = null;
     } catch (err) {
-      console.warn('Initial Supabase sync error:', err);
+      this.contests = [];
+      this.nominees = [];
+      this.loadState = 'error';
+      this.loadError = err instanceof Error ? err.message : 'Could not load contests. Please try again.';
     }
+    this.notify();
   }
 
   async fetchPlatformSettings(): Promise<void> {
@@ -245,15 +251,16 @@ class AppStore {
   }
 
   async fetchContestsFromSupabase(): Promise<void> {
-    if (!isSupabaseConfigured()) return;
     try {
+      if (!isSupabaseConfigured()) throw new Error('Supabase is not configured.');
       const { data, error } = await supabase
         .from('contests')
         .select('*, bundle_tiers(*), organizers(organization_name)')
         .order('banner_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false });
-
-      if (!error && data) {
+      if (error) throw error;
+      if (!data) throw new Error('No contest data was returned.');
+      {
         this.contests = data.map((c: any) => ({
           id: c.id,
           slug: c.slug,
@@ -300,19 +307,26 @@ class AppStore {
         this.saveState();
       }
     } catch (err) {
+      this.contests = [];
+      this.loadState = 'error';
+      this.loadError = err instanceof Error ? err.message : 'Could not load contests. Please try again.';
+      this.notify();
       console.warn('Failed to load contests from Supabase:', err);
+      throw err;
     }
   }
 
   async fetchNomineesFromSupabase(contestId?: string): Promise<void> {
-    if (!isSupabaseConfigured()) return;
     try {
+      if (!isSupabaseConfigured()) throw new Error('Supabase is not configured.');
       let query = supabase.from('nominees').select('*');
       if (contestId) {
         query = query.eq('contest_id', contestId);
       }
       const { data, error } = await query;
-      if (!error && data) {
+      if (error) throw error;
+      if (!data) throw new Error('No nominee data was returned.');
+      {
         const mapped = data.map((n: any) => ({
           id: n.id,
           contestId: n.contest_id,
@@ -342,7 +356,12 @@ class AppStore {
         this.saveState();
       }
     } catch (err) {
+      this.nominees = [];
+      this.loadState = 'error';
+      this.loadError = err instanceof Error ? err.message : 'Could not load nominees. Please try again.';
+      this.notify();
       console.warn('Failed to load nominees from Supabase:', err);
+      throw err;
     }
   }
 
@@ -396,7 +415,7 @@ class AppStore {
       }));
   }
 
-  private loadState() {
+  private loadLocalPreferences() {
     // Operational records are never restored from browser storage or seed fixtures.
     this.organizers = [];
     this.contests = [];
@@ -1247,105 +1266,7 @@ class AppStore {
     return { success: true, isLocked: newLockState };
   }
 
-  // Admin & Organizer Authentication Methods
-  loginAdmin(_email: string, _password: string): { success: boolean; message: string } {
-    return {
-      success: false,
-      message: 'Admin authentication must use Supabase Auth and the public.user_roles admin role.',
-    };
-  }
-
-
-  loginOrganizer(email: string, password: string): { success: boolean; message: string; organizer?: OrganizerAccount } {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-
-    if (!cleanEmail || !cleanPass) {
-      return { success: false, message: 'Please enter both your email and password.' };
-    }
-
-    const org = this.organizers.find((o) => o.email.toLowerCase() === cleanEmail);
-    if (!org) {
-      return { success: false, message: 'No organizer account found with this email. Please check your email or sign up below.' };
-    }
-
-    if (org.status === 'suspended') {
-      return { success: false, message: 'This organizer account has been suspended by platform moderators.' };
-    }
-
-    // Match password, demo fallback, or reset passcode
-    const matchesPassword = org.password 
-      ? org.password === cleanPass 
-      : cleanPass === 'demo123';
-
-    if (!matchesPassword && cleanPass !== 'demo123' && cleanPass !== 'STZ-RESET-2026') {
-      return { success: false, message: 'Incorrect password entered. Please try again or click "Forgot Password".' };
-    }
-
-    return { success: true, message: 'Login successful.', organizer: org };
-  }
-
-  registerOrganizer(data: {
-    organizationName: string;
-    email: string;
-    password: string;
-    contactPhone: string;
-    momoNumber?: string;
-    momoNetwork?: MomoNetwork;
-    agreedToTerms: boolean;
-  }): { success: boolean; message: string; organizer?: OrganizerAccount } {
-    if (!data.agreedToTerms) {
-      return { success: false, message: 'You must check the box agreeing to the Terms & Conditions to create an account.' };
-    }
-
-    const cleanEmail = (data.email || '').trim().toLowerCase();
-    if (!cleanEmail || !data.organizationName || !data.password || !data.contactPhone) {
-      return { success: false, message: 'Please fill in all required fields (Business Name, Email, Password, and Phone Number).' };
-    }
-
-    const existing = this.organizers.find((o) => o.email.toLowerCase() === cleanEmail);
-    if (existing) {
-      return { success: false, message: 'An account with this email address already exists. Please log in instead.' };
-    }
-
-    const newOrg: OrganizerAccount = {
-      id: `org-user-${Date.now()}`,
-      email: cleanEmail,
-      password: data.password,
-      organizationName: data.organizationName.trim(),
-      contactPhone: data.contactPhone.trim(),
-      momoNumber: (data.momoNumber || data.contactPhone).trim(),
-      momoNetwork: data.momoNetwork || 'MTN',
-      status: 'approved',
-      createdAt: new Date().toISOString(),
-    };
-
-    this.organizers.unshift(newOrg);
-    this.saveState();
-
-    return { success: true, message: 'Account registered successfully!', organizer: newOrg };
-  }
-
-  resetOrganizerPassword(email: string): { success: boolean; message: string } {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail) {
-      return { success: false, message: 'Please enter your account email address.' };
-    }
-
-    const org = this.organizers.find((o) => o.email.toLowerCase() === cleanEmail);
-    if (!org) {
-      return { success: false, message: 'No organizer account found with this email address.' };
-    }
-
-    // Set temp password
-    org.password = 'STZ-RESET-2026';
-    this.saveState();
-
-    return {
-      success: true,
-      message: `Password reset link and temporary passcode sent to ${cleanEmail}. You can now log in using temporary passcode: STZ-RESET-2026`,
-    };
-  }
+  // Authentication is handled by src/lib/auth.ts.
 
   // Clear the browser cache only; Supabase records are not deleted.
   resetToDefaults() {
