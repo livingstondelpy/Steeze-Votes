@@ -347,7 +347,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                   className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4"
                 />
                 <span className="text-xs text-slate-700 leading-snug">
-                  I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 24-hour payout hold and fraud policies.
+                  I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.
                 </span>
               </label>
               <div className="pl-7">
@@ -424,7 +424,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 </>
               ) : (
                 <>
-                  Send Reset Link &amp; Temporary Passcode <ArrowRight className="w-4 h-4" />
+                  Send Reset Link <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
