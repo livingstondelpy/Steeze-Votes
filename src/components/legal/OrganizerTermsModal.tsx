@@ -58,7 +58,7 @@ export const OrganizerTermsModal: React.FC<OrganizerTermsModalProps> = ({
             <p>
               All paid votes are processed through Paystack. A small Paystack processing fee (about 1.95%) is added to the voter&apos;s payment automatically, it is not deducted from your earnings.<br />
               You receive 90% of all paid vote revenue. RSS keeps 10% as a platform fee.<br />
-              Your earnings are held safely until your contest&apos;s voting window closes, then for a further 24 hours before payout, to allow time to check for any problems. After that, your payout is sent to your registered Mobile Money number.
+              Your earnings are held safely until your contest&apos;s voting window closes, then there is a further 48-hour dispute window before payout, to allow time to check for any problems. After that, your payout is sent to your registered Mobile Money number.
             </p>
           </div>
 
