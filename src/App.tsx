@@ -72,7 +72,7 @@ export default function App() {
           const shouldRetry = status === 503 || data?.retry === true;
 
           if (data?.success && data?.transaction?.status === 'success') {
-            setPaymentReceiptCode(data?.transaction?.receipt_code || data?.transaction?.receiptCode || data?.receiptCode || '');
+            setPaymentReceiptCode(data?.transaction?.receipt_code || data?.transaction?.receiptCode || data?.receipt_code || data?.receiptCode || '');
             setPaymentVoteCount(Number(data?.transaction?.vote_count ?? data?.transaction?.voteCount ?? 0) || null);
             setPaymentContestId(data?.transaction?.contest_id || data?.transaction?.contestId || '');
             await store.retryLoad();
@@ -98,11 +98,7 @@ export default function App() {
           return;
         } catch {
           if (!active) return;
-          if (retry < 3) {
-            await wait(3000);
-            continue;
-          }
-          setPaymentResult('pending');
+          setPaymentResult('error');
           return;
         }
       }
