@@ -69,6 +69,14 @@ export default function App() {
           const { data, error } = await supabase.functions.invoke('verify-paystack-vote', { body: { reference } });
           if (!active) return;
           const status = (error as any)?.context?.status ?? (error as any)?.status;
+          if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) {
+            setPaymentResult('failed');
+            return;
+          }
+          if (status === 429) {
+            setPaymentResult('pending');
+            return;
+          }
           const shouldRetry = status === 503 || data?.retry === true;
 
           if (data?.success && data?.transaction?.status === 'success') {
