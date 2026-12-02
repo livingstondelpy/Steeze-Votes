@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Smartphone, UserCheck, ShieldCheck, ArrowRight, Lock, AlertCircle } from 'lucide-react';
-import { store } from '../lib/store';
+import { signInOrganizer } from '../lib/auth';
 import { OrganizerAccount } from '../types';
 
 interface SignInModalProps {
@@ -20,8 +20,9 @@ export const SignInModal: React.FC<SignInModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'voter' | 'organizer'>('voter');
   const [phone, setPhone] = useState('');
-  const [orgEmail, setOrgEmail] = useState('events@rootedsteeze.com');
-  const [orgPassword, setOrgPassword] = useState('demo123');
+  const [orgEmail, setOrgEmail] = useState('');
+  const [orgPassword, setOrgPassword] = useState('');
+  const [orgLoading, setOrgLoading] = useState(false);
   const [orgError, setOrgError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -32,19 +33,23 @@ export const SignInModal: React.FC<SignInModalProps> = ({
     onNavigateToMyVotes(phone);
   };
 
-  const handleOrgSubmit = (e: React.FormEvent) => {
+  const handleOrgSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setOrgError(null);
-
-    const res = store.loginOrganizer(orgEmail, orgPassword);
-    if (res.success && res.organizer) {
-      if (onOrganizerLogin) {
-        onOrganizerLogin(res.organizer);
+    setOrgLoading(true);
+    try {
+      const res = await signInOrganizer(orgEmail, orgPassword);
+      if (res.success && res.organizer) {
+        if (onOrganizerLogin) onOrganizerLogin(res.organizer);
+        onClose();
+        onNavigateToOrganizer();
+      } else {
+        setOrgError(res.message);
       }
-      onClose();
-      onNavigateToOrganizer();
-    } else {
-      setOrgError(res.message);
+    } catch {
+      setOrgError('We could not sign you in. Please try again.');
+    } finally {
+      setOrgLoading(false);
     }
   };
 
@@ -170,9 +175,10 @@ export const SignInModal: React.FC<SignInModalProps> = ({
 
               <button
                 type="submit"
-                className="w-full min-h-[44px] py-3 bg-slate-900 hover:bg-black text-white font-semibold rounded-xl text-xs transition-colors shadow-2xs flex items-center justify-center gap-2 active:scale-98"
+                disabled={orgLoading}
+                className="w-full min-h-[44px] py-3 bg-slate-900 hover:bg-black text-white font-semibold rounded-xl text-xs transition-colors shadow-2xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-60"
               >
-                Log In to Organizer Studio
+                {orgLoading ? 'Signing in...' : 'Log In to Organizer Studio'}
                 <ArrowRight className="w-4 h-4" />
               </button>
 
