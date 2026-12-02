@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, LoaderCircle, MessageCircle, ArrowLeft, X } from 'lucide-react';
 
-export type PaymentResultState = 'checking' | 'success' | 'pending' | 'error';
+export type PaymentResultState = 'checking' | 'success' | 'pending' | 'failed' | 'error';
 
 interface PaymentResultModalProps {
   state: PaymentResultState;
@@ -72,6 +72,24 @@ export const PaymentResultModal: React.FC<PaymentResultModalProps> = ({
               <p className="mt-1 break-all text-sm font-bold">{reference || 'Not available'}</p>
             </div>
             <a href={supportUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700">
+              <MessageCircle className="h-4 w-4" /> Chat with support on WhatsApp
+            </a>
+          </div>
+        )}
+
+        {state === 'failed' && (
+          <div className="py-3 text-center">
+            <AlertCircle className="mx-auto h-11 w-11 text-rose-600" />
+            <h2 id="payment-result-title" className="mt-4 text-xl font-bold">Payment not confirmed</h2>
+            <p className="mt-2 text-sm text-slate-600">Paystack did not confirm this payment, so no votes were added. If money left your account, contact support and share this reference.</p>
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left">
+              <p className="text-xs text-slate-500">Payment reference</p>
+              <p className="mt-1 break-all text-sm font-bold">{reference || 'Not available'}</p>
+            </div>
+            <button type="button" onClick={onBackToContest} className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white hover:bg-rose-700">
+              <ArrowLeft className="h-4 w-4" /> Back to contest
+            </button>
+            <a href={supportUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700">
               <MessageCircle className="h-4 w-4" /> Chat with support on WhatsApp
             </a>
           </div>
