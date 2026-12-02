@@ -199,11 +199,27 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
             {/* 4:5 Portrait Event Flyer */}
             {!lowDataMode && (
               <div className="w-full sm:w-72 md:w-80 lg:w-84 aspect-[4/5] mx-auto md:mx-0 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 relative shadow-2xs group">
-                <img
-                  src={contest.bannerUrl}
-                  alt={contest.title}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
-                />
+                {contest.bannerUrl ? (
+                  <img
+                    src={contest.bannerUrl}
+                    alt={contest.title}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-5 bg-gradient-to-br from-slate-950 via-slate-900 to-rose-950 p-6 text-center text-white">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/30 bg-white/10">
+                      <Trophy className="h-9 w-9 text-amber-300" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-200">SteezeVotes Contest</p>
+                      <h2 className="mt-3 text-2xl font-bold leading-tight">{contest.title}</h2>
+                    </div>
+                    <div className="mt-2">
+                      <p className="text-xs text-slate-300">Organized by</p>
+                      <p className="mt-1 text-sm font-semibold">{contest.organizerName}</p>
+                    </div>
+                  </div>
+                )}
                 
                 {/* Floating Category & Format Badges */}
                 <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 z-10 pointer-events-none">
@@ -423,7 +439,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
             <span>
-              All votes on SteezeVotes are secured by Ghanaian phone verification, instant USSD confirmation, and SHA-256 digital audit hashes.
+              Every paid vote is confirmed with Paystack before it is counted.
             </span>
           </div>
 
