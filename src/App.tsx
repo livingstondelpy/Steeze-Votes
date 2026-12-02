@@ -19,6 +19,8 @@ import { UserRole, OrganizerAccount } from './types';
 import { store } from './lib/store';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { checkCurrentSession, signOutUser } from './lib/auth';
+import { PaymentResultModal } from './components/PaymentResultModal';
+import type { PaymentResultState } from './components/PaymentResultModal';
 
 export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('voter');
@@ -34,41 +36,79 @@ export default function App() {
 
   // Authentication States (Blocked until logged in)
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(false);
+  const [loadState, setLoadState] = useState(store.loadState);
+  const [loadError, setLoadError] = useState<string | null>(store.loadError);
+  const [paymentResult, setPaymentResult] = useState<PaymentResultState | null>(null);
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentReceiptCode, setPaymentReceiptCode] = useState('');
+  const [paymentVoteCount, setPaymentVoteCount] = useState<number | null>(null);
+  const [paymentContestId, setPaymentContestId] = useState('');
 
-  // Paystack redirects back with a transaction reference. The server verifies it before any success is shown.
+  // Paystack redirects back with a transaction reference. Verify it before showing a result.
   useEffect(() => {
     const current = new URL(window.location.href);
     if (current.searchParams.get('paystack') !== 'verify') return;
-    const reference = current.searchParams.get('reference') || current.searchParams.get('trxref');
+    const reference = current.searchParams.get('reference') || current.searchParams.get('trxref') || '';
     current.searchParams.delete('paystack');
     current.searchParams.delete('reference');
     current.searchParams.delete('trxref');
     window.history.replaceState({}, '', current.pathname + current.search + current.hash);
+    setPaymentReference(reference);
+    setPaymentResult('checking');
 
-    if (!reference) {
-      window.alert('Paystack returned without a payment reference. No vote confirmation was shown. Check your payment status before trying again.');
-      return;
-    }
-    if (!isSupabaseConfigured()) {
-      window.alert('Payment verification is unavailable. Do not retry the payment until support confirms its status.');
-      return;
-    }
     let active = true;
-    supabase.functions.invoke('verify-paystack-vote', { body: { reference } })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error || !data?.success || data?.transaction?.status !== 'success') {
-          window.alert(data?.error || data?.message || error?.message || 'Payment has not been confirmed. Do not pay again; contact support to check the reference.');
+    const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    const verifyPayment = async () => {
+      if (!reference || !isSupabaseConfigured()) {
+        setPaymentResult('error');
+        return;
+      }
+
+      for (let retry = 0; retry <= 3; retry += 1) {
+        try {
+          const { data, error } = await supabase.functions.invoke('verify-paystack-vote', { body: { reference } });
+          if (!active) return;
+          const status = (error as any)?.context?.status ?? (error as any)?.status;
+          const shouldRetry = status === 503 || data?.retry === true;
+
+          if (data?.success && data?.transaction?.status === 'success') {
+            setPaymentReceiptCode(data?.transaction?.receipt_code || data?.transaction?.receiptCode || data?.receiptCode || '');
+            setPaymentVoteCount(Number(data?.transaction?.vote_count ?? data?.transaction?.voteCount ?? 0) || null);
+            setPaymentContestId(data?.transaction?.contest_id || data?.transaction?.contestId || '');
+            await store.retryLoad();
+            if (active) setPaymentResult('success');
+            return;
+          }
+
+          if (shouldRetry) {
+            if (retry < 3) {
+              await wait(3000);
+              continue;
+            }
+            setPaymentResult('pending');
+            return;
+          }
+
+          if (error) {
+            setPaymentResult('error');
+            return;
+          }
+
+          setPaymentResult('pending');
+          return;
+        } catch {
+          if (!active) return;
+          if (retry < 3) {
+            await wait(3000);
+            continue;
+          }
+          setPaymentResult('pending');
           return;
         }
-        window.alert(data.alreadyProcessed
-          ? 'This payment was already verified. Your vote credit is recorded.'
-          : 'Payment verified successfully. Your votes have been credited.');
-        window.location.reload();
-      })
-      .catch(() => {
-        if (active) window.alert('We could not confirm the payment status. Do not pay again; contact support with your Paystack reference.');
-      });
+      }
+    };
+
+    void verifyPayment();
     return () => { active = false; };
   }, []);
 
@@ -119,6 +159,8 @@ export default function App() {
       setAuditLogs([...store.auditLogs]);
       setLowDataMode(store.lowDataMode);
       setSystemSettings({ ...store.systemSettings });
+      setLoadState(store.loadState);
+      setLoadError(store.loadError);
     });
     return unsub;
   }, []);
@@ -128,11 +170,7 @@ export default function App() {
     let active = true;
     const initializePlatform = async () => {
       try {
-        await Promise.all([
-          store.fetchContestsFromSupabase(),
-          store.fetchNomineesFromSupabase(),
-          store.fetchAdminOperationalData(),
-        ]);
+        await store.initSupabaseSync();
         const session = await checkCurrentSession();
         if (!active) return;
         if (session.organizer) {
@@ -266,6 +304,7 @@ export default function App() {
   };
 
   const currentContest = contests.find((c) => c.id === selectedContestId) || contests[0];
+  const isPublicContestView = ['home', 'contests', 'contest-detail', 'live-results'].includes(activeView);
 
   const handleAdminLogout = async () => {
     try {
@@ -332,7 +371,30 @@ export default function App() {
 
       {/* Main View Container with top padding to prevent fixed navbar from hiding content */}
       <main className="flex-1 pt-16">
-        {systemSettings.maintenanceMode && activeView !== 'admin' && activeView !== 'rss-admin' ? (
+        {isPublicContestView && loadState === 'loading' ? (
+          <div className="max-w-7xl mx-auto px-4 py-10 space-y-5" role="status" aria-label="Loading contests">
+            <div className="h-8 w-48 rounded-lg bg-slate-200 animate-pulse" />
+            <div className="h-4 w-72 max-w-full rounded bg-slate-100 animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 pt-4">
+              {[0, 1, 2].map((item) => <div key={item} className="h-64 rounded-2xl border border-slate-200 bg-white animate-pulse" />)}
+            </div>
+          </div>
+        ) : isPublicContestView && loadState === 'error' ? (
+          <div className="min-h-[55vh] flex items-center justify-center p-6">
+            <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+              <h2 className="text-lg font-bold text-slate-900">We could not load contests</h2>
+              <p className="mt-2 text-sm text-slate-600">{loadError || 'Please check your connection and try again.'}</p>
+              <button type="button" onClick={() => void store.retryLoad()} className="mt-5 min-h-[44px] rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700">Retry</button>
+            </div>
+          </div>
+        ) : isPublicContestView && loadState === 'ready' && contests.length === 0 ? (
+          <div className="min-h-[55vh] flex items-center justify-center p-6 text-center">
+            <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8">
+              <h2 className="text-xl font-bold text-slate-900">No contests yet</h2>
+              <p className="mt-2 text-sm text-slate-600">There are no contests to show right now. Please check again later.</p>
+            </div>
+          </div>
+        ) : systemSettings.maintenanceMode && activeView !== 'admin' && activeView !== 'rss-admin' ? (
           <div className="min-h-[70vh] flex items-center justify-center p-6 text-center">
             <div className="max-w-md bg-white rounded-2xl border border-slate-200 p-8 shadow-sm space-y-4 text-slate-900">
               <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
@@ -522,6 +584,28 @@ export default function App() {
         onOpenTrustModal={() => setIsTrustModalOpen(true)}
         isDark={isDark}
       />
+
+      {paymentResult && (
+        <PaymentResultModal
+          state={paymentResult}
+          reference={paymentReference}
+          receiptCode={paymentReceiptCode}
+          voteCount={paymentVoteCount}
+          onBackToContest={() => {
+            setPaymentResult(null);
+            const target = contests.find((contest) => contest.id === (paymentContestId || selectedContestId)) || contests[0];
+            if (target) {
+              setSelectedContestId(target.id);
+              setActiveView('contest-detail');
+              setCurrentRole('voter');
+              window.history.pushState({}, '', `/contest/${target.slug || target.id}`);
+            } else {
+              navigateToView('contests', 'voter');
+            }
+          }}
+          onClose={() => setPaymentResult(null)}
+        />
+      )}
 
       {/* Global Trust & Verification Modal */}
       <TrustBadgeModal
