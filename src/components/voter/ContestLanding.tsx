@@ -29,7 +29,7 @@ import { ReceiptModal } from './ReceiptModal';
 import { ShareQrModal } from './ShareQrModal';
 import { OrganizerProfileModal } from './OrganizerProfileModal';
 import { LeaderboardView } from './LeaderboardView';
-import { store } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
 
 interface ContestLandingProps {
   contest: Contest;
@@ -66,14 +66,33 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
   const [showOrganizerModal, setShowOrganizerModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'ballot' | 'leaderboard'>('ballot');
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: false });
-  const [socialProof, setSocialProof] = useState(store.socialProofCount);
+  const [recentPaidVotes, setRecentPaidVotes] = useState<number | null>(null);
 
   useEffect(() => {
-    const unsub = store.subscribe(() => {
-      setSocialProof(store.socialProofCount);
-    });
-    return unsub;
-  }, []);
+    let active = true;
+    const loadRecentPaidVotes = async () => {
+      if (contest.contestType === 'free') {
+        setRecentPaidVotes(null);
+        return;
+      }
+      try {
+        const { data, error } = await supabase.rpc('recent_paid_votes', { p_contest_id: contest.id });
+        if (error) throw error;
+        const rawCount = Array.isArray(data) ? data[0]?.count ?? data[0]?.recent_paid_votes : data;
+        const count = Number(rawCount);
+        if (active) setRecentPaidVotes(Number.isFinite(count) && count >= 1 ? count : null);
+      } catch {
+        if (active) setRecentPaidVotes(null);
+      }
+    };
+
+    void loadRecentPaidVotes();
+    const interval = window.setInterval(() => { void loadRecentPaidVotes(); }, 60000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [contest.id, contest.contestType]);
 
   // Countdown timer
   useEffect(() => {
@@ -253,15 +272,14 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
                   </span>
                 </div>
 
-                <div>
-                  <span className="text-[11px] text-slate-500 block">
-                    Audit Status
-                  </span>
-                  <span className="text-xs sm:text-sm font-medium text-emerald-700 mt-0.5 flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    {socialProof} ballots verified
-                  </span>
-                </div>
+                {contest.contestType !== 'free' && recentPaidVotes !== null && recentPaidVotes >= 1 && (
+                  <div>
+                    <span className="text-xs sm:text-sm font-medium text-emerald-700 mt-0.5 flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      {recentPaidVotes} votes in the last hour
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
