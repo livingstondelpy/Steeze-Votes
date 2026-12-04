@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { UserRole, OrganizerAccount } from '../types';
 
-export type AdminTab = 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit';
+export type AdminTab = 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical';
 export type OrganizerTab = 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile';
 
 interface NavbarProps {
