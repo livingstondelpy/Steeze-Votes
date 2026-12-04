@@ -58,8 +58,8 @@ interface OrganizerPortalProps {
   onBackToHome?: () => void;
   currentOrganizer?: OrganizerAccount | null;
   onLogout?: () => void;
-  activeTab?: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile';
-  onTabChange?: (tab: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile') => void;
+  activeTab?: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls';
+  onTabChange?: (tab: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls') => void;
 }
 
 export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
@@ -81,10 +81,10 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const currentOrg = currentOrganizer || organizers.find((o) => o.id === selectedOrgId) || organizers[0];
 
   // Active Tab state (controlled or uncontrolled)
-  const [localActiveTab, setLocalActiveTab] = useState<'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile'>('dashboard');
+  const [localActiveTab, setLocalActiveTab] = useState<'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls'>('dashboard');
   const activeTab = propActiveTab || localActiveTab;
 
-  const setActiveTab = (tab: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile') => {
+  const setActiveTab = (tab: 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls') => {
     setLocalActiveTab(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -379,6 +379,19 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
     generateResultsCertificatePdf(activeContest, nominees);
   };
 
+  const handlePauseResumeContest = async () => {
+    if (!activeContest || currentOrg.id !== activeContest.organizerId || isContestEnded) return;
+    const pausing = activeContest.status !== 'paused';
+    const action = pausing ? 'pause' : 'resume';
+    if (!window.confirm(`${pausing ? 'Pause' : 'Resume'} voting for "${activeContest.title}"? ${pausing ? 'New votes should be blocked while paused.' : 'Voting will reopen if the contest schedule is still valid.'}`)) return;
+    try {
+      await store.updateContest(activeContest.id, { status: pausing ? 'paused' : 'active' });
+      window.alert(pausing ? 'Contest paused.' : 'Contest resumed.');
+    } catch (error: any) {
+      window.alert(error?.message || `Could not ${action} this contest. Please refresh and try again.`);
+    }
+  };
+
   const handleEndContest = async () => {
     if (!activeContest || isContestEnded) return;
     if (!window.confirm(`End "${activeContest.title}" now? This closes voting for this contest. Existing votes and payment records will be preserved, and this action should only be used when you are ready to close voting.`)) return;
@@ -515,6 +528,16 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             >
               <Sparkles className="w-4 h-4" />
               Social Milestone Graphics
+            </button>
+
+            <button
+              onClick={() => setActiveTab('controls')}
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors inline-flex items-center justify-center gap-1.5 ${
+                activeTab === 'controls' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+              Contest Controls
             </button>
 
             <button
@@ -767,6 +790,93 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             <div className="text-xs text-slate-500">
               Ends: <strong className="text-slate-800">{new Date(activeContest?.endDate || '').toLocaleDateString('en-GB')}</strong>
             </div>
+          </div>
+        )}
+
+        {/* CONTEST CONTROLS, RESULTS AND FINANCE */}
+        {activeTab === 'controls' && activeContest && (
+          <div className="space-y-6 max-w-5xl mx-auto">
+            <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Contest controls</p>
+                  <h2 className="text-xl font-bold text-slate-900">{activeContest.title}</h2>
+                  <p className="text-sm text-slate-500 mt-1">Status: <strong className="capitalize">{activeContest.status.replace('_', ' ')}</strong> · Scheduled end: {new Date(activeContest.endDate).toLocaleString()}</p>
+                </div>
+                <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${isContestEnded ? 'bg-slate-100 text-slate-600' : activeContest.status === 'paused' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  {isContestEnded ? 'Voting closed' : activeContest.status === 'paused' ? 'Voting paused' : activeContest.status === 'active' ? 'Voting active' : 'Not live'}
+                </span>
+              </div>
+              <p className="text-sm text-slate-600">Pause voting temporarily without deleting records. Resume only when you are ready to reopen voting. Ending a contest is a separate action and should be treated as final.</p>
+              {currentOrg.id === activeContest.organizerId && (
+                <div className="flex flex-wrap gap-3">
+                  {!isContestEnded && (activeContest.status === 'active' || activeContest.status === 'paused') && (
+                    <button onClick={handlePauseResumeContest} className={`min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold text-white ${activeContest.status === 'paused' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700'}`}>
+                      {activeContest.status === 'paused' ? 'Resume Voting' : 'Pause Voting'}
+                    </button>
+                  )}
+                  {!isContestEnded && (
+                    <button onClick={handleEndContest} className="min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">End Contest</button>
+                  )}
+                </div>
+              )}
+            </section>
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'Total votes', value: totalVotesInContest.toLocaleString() },
+                { label: 'Paid votes', value: totalPaidVotesInContest.toLocaleString() },
+                { label: 'Free votes', value: totalFreeVotesInContest.toLocaleString() },
+                { label: 'Successful revenue', value: `GHS ${totalRevenueGross.toFixed(2)}` },
+              ].map((metric) => (
+                <div key={metric.label} className="bg-white rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs text-slate-500">{metric.label}</p>
+                  <p className="text-xl font-bold text-slate-900 mt-1">{metric.value}</p>
+                </div>
+              ))}
+            </section>
+            <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 space-y-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Results and finance report</h3>
+                <p className="text-sm text-slate-500">Based on successful transactions and the nominee vote totals currently loaded for this contest.</p>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Gross revenue</p><p className="text-lg font-bold">GHS {totalRevenueGross.toFixed(2)}</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Platform fee estimate (10%)</p><p className="text-lg font-bold">GHS {rssPlatformCommission.toFixed(2)}</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Estimated organizer share</p><p className="text-lg font-bold">GHS {organizerNetPayout.toFixed(2)}</p></div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button onClick={handleDownloadPdf} className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center gap-2"><Download className="w-4 h-4"/> Download results PDF</button>
+                <button onClick={() => setActiveTab('analytics')} className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-semibold">Open detailed analytics</button>
+              </div>
+              <div className="border-t border-slate-100 pt-4">
+                <h4 className="font-semibold text-slate-900">Payout status</h4>
+                {activeContestPayout ? (
+                  <div className="mt-2 rounded-xl bg-slate-50 p-4 grid sm:grid-cols-2 gap-2 text-sm">
+                    <p>Status: <strong className="capitalize">{activeContestPayout.status}</strong></p>
+                    <p>Requested: <strong>{activeContestPayout.requestedAt ? new Date(activeContestPayout.requestedAt).toLocaleString() : 'Not recorded'}</strong></p>
+                    <p>Gross: <strong>GHS {Number(activeContestPayout.grossRevenueGhs || 0).toFixed(2)}</strong></p>
+                    <p>Net payout: <strong>GHS {Number(activeContestPayout.netPayoutGhs || 0).toFixed(2)}</strong></p>
+                  </div>
+                ) : <p className="text-sm text-slate-500 mt-2">No payout request is recorded for this contest yet. Available payout actions remain subject to platform eligibility checks.</p>}
+                {activeContestPayout?.status !== 'paid' && !isContestEnded && (
+                  <button onClick={handleRequestPayout} className="mt-3 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold">Request payout review</button>
+                )}
+              </div>
+            </section>
+            <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7">
+              <h3 className="text-lg font-bold text-slate-900 mb-3">Nominee leaderboard</h3>
+              <div className="space-y-3">
+                {activeNominees.map((nominee, index) => {
+                  const pct = totalVotesInContest > 0 ? Math.round((nominee.voteCount / totalVotesInContest) * 100) : 0;
+                  return <div key={nominee.id} className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                    <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center text-sm">{index + 1}</span>
+                    <div className="min-w-0"><p className="font-semibold text-sm truncate">{nominee.stageName || nominee.name}</p><div className="h-2 bg-slate-100 rounded-full mt-1 overflow-hidden"><div className="h-full bg-amber-500 rounded-full" style={{ width: `${pct}%` }} /></div></div>
+                    <span className="text-sm font-bold">{nominee.voteCount.toLocaleString()} ({pct}%)</span>
+                  </div>;
+                })}
+                {activeNominees.length === 0 && <p className="text-sm text-slate-500">No nominees are configured for this contest yet.</p>}
+              </div>
+            </section>
           </div>
         )}
 
