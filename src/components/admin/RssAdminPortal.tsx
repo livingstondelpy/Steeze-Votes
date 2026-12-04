@@ -75,6 +75,24 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const [rejectReasonInput, setRejectReasonInput] = useState<{ [key: string]: string }>({});
   const [reconcileTxId, setReconcileTxId] = useState('');
   const [reconcileMsg, setReconcileMsg] = useState<{ success: boolean; message: string } | null>(null);
+  // Isolated, in-browser payout simulation. This never calls Supabase or Paystack.
+  const [payoutSimulationScenario, setPayoutSimulationScenario] = useState<'success' | 'failure' | 'reversal' | 'delay' | 'duplicate'>('success');
+  const [payoutSimulationLog, setPayoutSimulationLog] = useState<string[]>([]);
+  const runPayoutSimulation = () => {
+    const now = new Date().toLocaleString();
+    const scenarioMessages: Record<typeof payoutSimulationScenario, string[]> = {
+      success: ['SIMULATED: provider success event received.', 'Expected control: mark paid only after a verified provider webhook. This simulation did not mark any real payout paid.'],
+      failure: ['SIMULATED: provider transfer.failed event received.', 'Expected control: payout remains held/needs review; no paid status.'],
+      reversal: ['SIMULATED: provider transfer.reversed event received.', 'Expected control: payout is held for investigation; do not count it as a completed disbursement.'],
+      delay: ['SIMULATED: provider response delayed / no final event received.', 'Expected control: payout remains processing or pending reconciliation; never infer success from a timeout.'],
+      duplicate: ['SIMULATED: the same provider event was delivered twice.', 'Expected control: idempotency prevents duplicate processing and a second balance/status mutation.'],
+    };
+    setPayoutSimulationLog((previous) => [
+      ...scenarioMessages[payoutSimulationScenario].map((message) => now + ' | ' + message),
+      ...previous,
+    ].slice(0, 10));
+  };
+
 
   // Payout management state
   const [payoutFilter, setPayoutFilter] = useState<'all' | 'pending' | 'processing' | 'paid' | 'held'>('all');
@@ -643,6 +661,39 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <span className="inline-flex px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">NOT CONNECTED</span>
                 <p className="text-sm text-slate-600 mt-3">Build failures, Vercel deployment states and runtime exceptions are not yet streamed into this panel. A secure server-side GitHub/Vercel integration is required before these can be reported reliably.</p>
               </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-amber-300 space-y-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-bold text-slate-900">Payout Workflow Simulation</h3>
+                  <span className="inline-flex px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">SIMULATION ONLY</span>
+                </div>
+                <p className="text-sm text-slate-600 mt-2">Exercise expected payout safeguards without calling Paystack, changing payout records, or moving money. Results below are instructional checks, not proof that the live provider integration passed.</p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <label className="flex-1 text-xs font-semibold text-slate-700">
+                  Scenario
+                  <select value={payoutSimulationScenario} onChange={(event) => setPayoutSimulationScenario(event.target.value as typeof payoutSimulationScenario)} className="mt-1 block w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <option value="success">Provider success event</option>
+                    <option value="failure">Provider failure</option>
+                    <option value="reversal">Transfer reversal</option>
+                    <option value="delay">Delayed / missing response</option>
+                    <option value="duplicate">Duplicate webhook delivery</option>
+                  </select>
+                </label>
+                <div className="flex items-end">
+                  <button type="button" onClick={runPayoutSimulation} className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Run scenario</button>
+                </div>
+                <div className="flex items-end">
+                  <button type="button" onClick={() => setPayoutSimulationLog([])} className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold">Clear log</button>
+                </div>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+                <p className="text-xs font-bold text-slate-800">Simulation log (session only)</p>
+                {payoutSimulationLog.length === 0 ? <p className="text-xs text-slate-500">No scenarios run yet.</p> : payoutSimulationLog.map((entry, index) => <p key={index} className="text-xs text-slate-700 break-words">{entry}</p>)}
+              </div>
+              <p className="text-[11px] text-slate-500">Important: this panel demonstrates expected outcomes only. It does not execute or verify the production payout functions.</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-200">
               <h3 className="font-bold text-slate-900 mb-3">Recent audit activity</h3>
