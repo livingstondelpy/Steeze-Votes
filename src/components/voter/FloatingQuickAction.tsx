@@ -13,10 +13,20 @@ export const FloatingQuickAction: React.FC<FloatingQuickActionProps> = ({
   isDark = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [showSupportTemplates, setShowSupportTemplates] = useState(false);
 
-  const handleWhatsAppSupport = () => {
-    const text = encodeURIComponent("Hello SteezeVotes Support, I have an inquiry regarding voting / payment on SteezeVotes Ghana.");
-    window.open(`https://wa.me/233240000000?text=${text}`, '_blank');
+  const supportCases = [
+    { id: 'missing_votes', label: 'Payment made, votes missing', template: 'Payment made but votes are missing' },
+    { id: 'payment_pending', label: 'Payment pending or deducted', template: 'My MoMo payment is pending or money was deducted' },
+    { id: 'receipt', label: 'Receipt or vote lookup issue', template: 'I need help checking my votes or receipt' },
+    { id: 'wrong_nominee', label: 'Votes credited to wrong nominee', template: 'I believe my votes were credited to the wrong nominee' },
+    { id: 'technical', label: 'Website or technical problem', template: 'I am experiencing a technical problem on SteezeVotes' },
+    { id: 'other', label: 'Other support request', template: 'I need assistance with SteezeVotes' },
+  ];
+
+  const handleWhatsAppSupport = (issue: string) => {
+    const text = encodeURIComponent(`Hello Rooted Steeze Studios / SteezeVotes Support,\n\nIssue: ${issue}\n\nContest name/link: [Enter contest]\nNominee name/code: [Enter nominee if applicable]\nReceipt/reference code: [Enter code if available]\nPhone number used for voting: [Enter last 4 digits or number if requested by support]\nPayment amount and approximate time: [If applicable]\n\nWhat happened: [Briefly explain the issue]\n\nPlease help me investigate. I understand I should not share my MoMo PIN, OTP, or bank password.`);
+    window.open(`https://wa.me/233507853143?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -54,18 +64,26 @@ export const FloatingQuickAction: React.FC<FloatingQuickActionProps> = ({
           </button>
 
           <button
-            onClick={() => {
-              setIsOpen(false);
-              handleWhatsAppSupport();
-            }}
+            onClick={() => setShowSupportTemplates((value) => !value)}
             className="w-full px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors text-left hover:bg-slate-50 text-slate-700"
           >
             <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-            <div>
-              <p className="font-semibold text-slate-900">WhatsApp Support</p>
-              <p className="text-[10px] text-slate-500">Mobile Money payment assist</p>
+            <div className="flex-1">
+              <p className="font-semibold text-slate-900">WhatsApp Support Centre</p>
+              <p className="text-[10px] text-slate-500">Choose an issue to prepare your message</p>
             </div>
           </button>
+          {showSupportTemplates && (
+            <div className="ml-2 pl-3 border-l-2 border-emerald-200 space-y-1">
+              {supportCases.map((item) => (
+                <button key={item.id} onClick={() => { setIsOpen(false); setShowSupportTemplates(false); handleWhatsAppSupport(item.template); }}
+                  className="w-full text-left rounded-lg px-2.5 py-2 text-[11px] text-slate-700 hover:bg-emerald-50">
+                  {item.label}
+                </button>
+              ))}
+              <p className="px-2.5 py-1 text-[10px] text-slate-500">Never send your MoMo PIN or OTP.</p>
+            </div>
+          )}
 
           <button
             onClick={() => {
