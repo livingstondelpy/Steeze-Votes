@@ -29,7 +29,7 @@ import {
 import { UserRole, OrganizerAccount } from '../types';
 
 export type AdminTab = 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical';
-export type OrganizerTab = 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile';
+export type OrganizerTab = 'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls';
 
 interface NavbarProps {
   currentRole: UserRole;
