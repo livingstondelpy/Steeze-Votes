@@ -379,6 +379,17 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
     generateResultsCertificatePdf(activeContest, nominees);
   };
 
+  const handleEndContest = async () => {
+    if (!activeContest || isContestEnded) return;
+    if (!window.confirm(`End "${activeContest.title}" now? This closes voting for this contest. Existing votes and payment records will be preserved, and this action should only be used when you are ready to close voting.`)) return;
+    try {
+      await store.updateContest(activeContest.id, { status: 'ended' });
+      window.alert('Contest ended. Existing votes and payment records have been preserved.');
+    } catch (error: any) {
+      window.alert(error?.message || 'Could not end this contest. Please refresh and try again.');
+    }
+  };
+
   return (
     <div className="bg-gray-50 text-gray-900 min-h-screen py-6 sm:py-8 pb-28 sm:pb-32">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -433,6 +444,14 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               >
                 <Eye className="w-4 h-4" />
                 Preview Public Page
+              </button>
+            )}
+            {activeContest && currentOrg.id === activeContest.organizerId && !isContestEnded && (
+              <button
+                onClick={handleEndContest}
+                className="min-h-[44px] px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-xs transition-colors shadow-2xs inline-flex items-center justify-center gap-1.5"
+              >
+                <Lock className="w-4 h-4" /> End Contest
               </button>
             )}
 
