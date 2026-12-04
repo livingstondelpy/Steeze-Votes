@@ -106,8 +106,17 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
                 <AlertCircle className="w-8 h-8 text-gray-400 mx-auto" />
                 <h3 className="text-base font-bold text-gray-900">No vote records found</h3>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  We could not find any votes linked to "{query}". Please check the phone number or receipt code and try again.
+                  We could not find any votes linked to "{query}". Please check the phone number or receipt code and try again. If you completed payment or believe your votes are missing, contact official SteezeVotes support with the details below.
                 </p>
+                <button
+                  onClick={() => {
+                    const text = encodeURIComponent(`Hello Rooted Steeze Studios / SteezeVotes Support, I checked My Votes but no records appeared.\n\nSearch value used: ${query}\nContest: [Enter contest]\nNominee: [Enter nominee]\nPayment reference or receipt code: [Enter if available]\nApproximate payment time and amount: [If applicable]\nWhat happened: [Explain briefly]\n\nPlease help me verify the record. I will not share my MoMo PIN or OTP.`);
+                    window.open(`https://wa.me/233507853143?text=${text}`, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                >
+                  <MessageCircle className="w-4 h-4" /> Contact WhatsApp Support
+                </button>
               </div>
             ) : (
               <div>
