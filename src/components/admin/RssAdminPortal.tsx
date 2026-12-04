@@ -40,8 +40,8 @@ interface RssAdminPortalProps {
   onSelectContestForPreview: (contestId: string) => void;
   onBackToHome?: () => void;
   onLogout?: () => void;
-  activeAdminTab?: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit';
-  onTabChange?: (tab: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit') => void;
+  activeAdminTab?: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical';
+  onTabChange?: (tab: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical') => void;
 }
 
 export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
@@ -59,10 +59,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   activeAdminTab: propActiveAdminTab,
   onTabChange,
 }) => {
-  const [localActiveAdminTab, setLocalActiveAdminTab] = useState<'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit'>('overview');
+  const [localActiveAdminTab, setLocalActiveAdminTab] = useState<'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical'>('overview');
   const activeAdminTab = propActiveAdminTab || localActiveAdminTab;
 
-  const setActiveAdminTab = (tab: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit') => {
+  const setActiveAdminTab = (tab: 'overview' | 'review' | 'payouts' | 'anomalies' | 'disputes' | 'organizers' | 'settings' | 'audit' | 'technical') => {
     setLocalActiveAdminTab(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -354,6 +354,16 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             >
               <ShieldCheck className="w-4 h-4" /> Audit &amp; Logs
             </button>
+            <button
+              onClick={() => setActiveAdminTab('technical')}
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors inline-flex items-center justify-center gap-1.5 ${
+                activeAdminTab === 'technical'
+                  ? 'bg-rose-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              }`}
+            >
+              <AlertTriangle className="w-4 h-4" /> Technical Setup
+            </button>
           </div>
 
           {/* Dedicated In-Portal Admin Hamburger Menu Button */}
@@ -603,6 +613,42 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 )}
               </div>
             </div>
+          </div>
+        )}
+
+        {activeAdminTab === 'technical' && (
+          <div className="space-y-6">
+            <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">Technical Setup &amp; System Health</h2>
+                  <p className="text-sm text-slate-500 mt-1">Operational signals available to this admin session. This page does not claim to detect build or deployment failures unless a deployment monitor is connected.</p>
+                </div>
+                <button onClick={() => window.location.reload()} className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4" /> Refresh checks</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="flex items-center gap-2 mb-3"><RefreshCw className="w-5 h-5 text-slate-500" /><h3 className="font-bold text-slate-900">Database / app data</h3></div>
+                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${store.loadState === 'ready' ? 'bg-emerald-100 text-emerald-800' : store.loadState === 'error' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{store.loadState.toUpperCase()}</span>
+                <p className="text-sm text-slate-600 mt-3">{store.loadState === 'ready' ? 'Contest and nominee data finished loading in this session.' : store.loadState === 'error' ? (store.loadError || 'Data loading failed. Check Supabase connectivity and policies.') : 'Data loading is still in progress.'}</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="flex items-center gap-2 mb-3"><ShieldCheck className="w-5 h-5 text-slate-500" /><h3 className="font-bold text-slate-900">Admin operational signals</h3></div>
+                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${unresolvedAnomalies.length ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{unresolvedAnomalies.length ? 'ATTENTION' : 'NO OPEN ANOMALIES'}</span>
+                <p className="text-sm text-slate-600 mt-3">{unresolvedAnomalies.length} unresolved voting anomaly alert(s); {pendingContests.length} contest(s) awaiting review; {pendingPayouts.length} payout(s) awaiting action.</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="flex items-center gap-2 mb-3"><AlertTriangle className="w-5 h-5 text-amber-600" /><h3 className="font-bold text-slate-900">Deployment / build monitoring</h3></div>
+                <span className="inline-flex px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">NOT CONNECTED</span>
+                <p className="text-sm text-slate-600 mt-3">Build failures, Vercel deployment states and runtime exceptions are not yet streamed into this panel. A secure server-side GitHub/Vercel integration is required before these can be reported reliably.</p>
+              </div>
+            </div>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200">
+              <h3 className="font-bold text-slate-900 mb-3">Recent audit activity</h3>
+              {auditLogs.length === 0 ? <p className="text-sm text-slate-500">No audit records are currently available to display.</p> : <div className="space-y-2">{auditLogs.slice(0, 10).map((entry) => <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b border-slate-100 pb-2"><div><p className="text-sm font-semibold text-slate-800">{entry.action}</p><p className="text-xs text-slate-500">{entry.targetTable || 'Platform'}{entry.targetId ? ` • ${entry.targetId}` : ''}</p></div><time className="text-xs text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time unavailable'}</time></div>)}</div>}
+            </div>
+            {store.loadState === 'error' && <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800"><strong>Action required:</strong> {store.loadError || 'App data failed to load.'} Review the Supabase project status, environment variables and database policies before relying on the platform.</div>}
           </div>
         )}
 
