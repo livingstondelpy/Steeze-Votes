@@ -38,9 +38,9 @@ Deno.serve(async (req: Request) => {
   const endedByTime = contest.end_date && Date.parse(contest.end_date) <= Date.now();
   if (!endedByTime && !["ended", "settled"].includes(String(contest.status))) return reply(409, { error: "Payouts can only be requested after voting has ended." });
   if (contest.is_locked_for_audit) return reply(409, { error: "This contest is locked for audit." });
-  const { data: existing, error: existingError } = await db.from("payout_requests").select("id,status").eq("contest_id", contestId).in("status", ["pending", "processing", "paid"]).limit(1).maybeSingle();
+  const { data: existing, error: existingError } = await db.from("payout_requests").select("id,status").eq("contest_id", contestId).in("status", ["pending", "processing", "paid", "held"]).limit(1).maybeSingle();
   if (existingError) return reply(503, { error: "Could not check existing payout requests." });
-  if (existing) return reply(409, { error: `A payout request is already ${existing.status} for this contest.` });
+  if (existing) return reply(409, { error: `A payout request already exists with status ${existing.status} for this contest. Review or resolve the existing request instead of creating another.` });
   const { data: txs, error: txError } = await db.from("transactions").select("amount_ghs,organizer_revenue_ghs,rss_commission_ghs").eq("contest_id", contestId).eq("status", "success");
   if (txError) return reply(503, { error: "Could not calculate verified revenue." });
   const totals = (txs ?? []).reduce((acc: { gross: number; net: number; fee: number }, tx: any) => {
