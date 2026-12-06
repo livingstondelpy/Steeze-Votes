@@ -101,7 +101,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const nextStatus = statusMap[eventType];
-  const { error: updateError } = await db.from("payout_requests").update({
+  // Compare-and-set the status so concurrent/out-of-order webhooks cannot overwrite
+  // a state that changed after the payout was read above.
+  const allowedPriorStatuses = eventType === "transfer.reversed" ? ["processing", "paid"] : ["processing"];
+  const { data: updatedPayout, error: updateError } = await db.from("payout_requests").update({
     status: nextStatus,
     paystack_transfer_code: data?.transfer_code ?? payout.paystack_transfer_code,
     paystack_transfer_status: providerStatus,
@@ -109,10 +112,16 @@ Deno.serve(async (req: Request) => {
     paystack_transfer_failure: eventType === "transfer.success" ? null : String(data?.reason ?? eventType).slice(0, 400),
     processed_at: eventType === "transfer.success" ? new Date().toISOString() : null,
     transfer_updated_at: new Date().toISOString(),
-  }).eq("id", payout.id).eq("paystack_transfer_reference", reference);
+  }).eq("id", payout.id).eq("paystack_transfer_reference", reference)
+    .in("status", allowedPriorStatuses).select("id").maybeSingle();
   if (updateError) {
     await db.from("paystack_webhook_events").update({ processing_error: updateError.message }).eq("event_key", eventKey);
     return reply(500, { error: "Failed to update payout" });
+  }
+  if (!updatedPayout) {
+    // Another webhook already moved this payout to a terminal/held state.
+    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString(), processing_error: null }).eq("event_key", eventKey);
+    return reply(200, { received: true, status: payout.status, ignored: "payout_state_changed_during_processing" });
   }
 
   await db.from("audit_logs").insert({
