@@ -88,6 +88,18 @@ Deno.serve(async (req: Request) => {
     "transfer.reversed": "held",
   };
   const providerStatus = String(data?.status ?? eventType.replace("transfer.", ""));
+
+  // Never let an out-of-order success/failure event silently overwrite a held payout.
+  // A reversal is the only provider event allowed to move an already-paid payout to held.
+  if (payout.status === "held" && eventType !== "transfer.reversed") {
+    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_key", eventKey);
+    return reply(200, { received: true, status: "held", ignored: "payout_requires_manual_reconciliation" });
+  }
+  if (payout.status === "paid" && eventType !== "transfer.reversed") {
+    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_key", eventKey);
+    return reply(200, { received: true, status: "paid", ignored: "already_paid" });
+  }
+
   const nextStatus = statusMap[eventType];
   const { error: updateError } = await db.from("payout_requests").update({
     status: nextStatus,
