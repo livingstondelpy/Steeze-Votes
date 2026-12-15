@@ -7,13 +7,13 @@ test("server helper produces a 40-character SHA-1 digest", async () => {
 });
 
 test("parser matches the candidate hash suffix and returns its count", () => {
-  const hash = "ABCDE1234567890123456789012345678901234";
-  assert.equal(parsePwnedRangeResponse(hash, "FFFFF:1\n1234567890123456789012345678901234:17\n"), 17);
+  const hash = "ABCDE12345678901234567890123456789012345";
+  assert.equal(parsePwnedRangeResponse(hash, "FFFFF:1\n12345678901234567890123456789012345:17\n"), 17);
 });
 
 test("zero-count range padding does not count as a breach", () => {
-  const hash = "ABCDE1234567890123456789012345678901234";
-  assert.equal(parsePwnedRangeResponse(hash, "1234567890123456789012345678901234:0\n"), 0);
+  const hash = "ABCDE12345678901234567890123456789012345";
+  assert.equal(parsePwnedRangeResponse(hash, "12345678901234567890123456789012345:0\n"), 0);
 });
 
 test("short passwords are rejected without making a network request", async () => {
