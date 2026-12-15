@@ -67,7 +67,15 @@ Deno.serve(async (req: Request) => {
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16_384) {
+      return reply(413, { error: "Registration request is too large." }, origin);
+    }
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return reply(400, { error: "Invalid registration request." }, origin);
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return reply(400, { error: "Invalid registration request." }, origin);
   }
