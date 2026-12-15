@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { OrganizerAccount } from '../types';
+import { checkPasswordSecurity, passwordSecurityMessage } from './passwordSecurity';
 
 export interface AuthUserRole {
   userId: string;
@@ -155,6 +156,11 @@ export async function signUpOrganizer(params: {
   }
 
   try {
+    const passwordCheck = await checkPasswordSecurity(params.password);
+    if (passwordCheck.status !== 'safe') {
+      return { success: false, message: passwordSecurityMessage(passwordCheck.status) };
+    }
+
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
