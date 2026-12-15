@@ -36,6 +36,7 @@ import {
 import { Contest, Nominee, OrganizerAccount, BundleTier, Transaction, VoteRecord, ContestType, PayoutRequest } from '../../types';
 import { store } from '../../lib/store';
 import { generateResultsCertificatePdf } from '../../lib/pdfCertificate';
+import { auditContestResults } from '../../lib/contestResults';
 import { processAndCompressImage } from '../../lib/imageUtils';
 import { createTitleCardImage } from '../../lib/titleCardImage';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
@@ -159,6 +160,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const totalVotesInContest = activeNominees.reduce((sum, n) => sum + n.voteCount, 0);
   const totalPaidVotesInContest = activeNominees.reduce((sum, n) => sum + n.paidVoteCount, 0);
   const totalFreeVotesInContest = activeNominees.reduce((sum, n) => sum + n.freeVoteCount, 0);
+  const activeContestResultsAudit = activeContest
+    ? auditContestResults(activeContest.id, activeContest.status, nominees)
+    : null;
 
   // Contest end condition
   const isContestEnded = activeContest 
@@ -828,6 +832,37 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               ))}
             </section>
             <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Final results verification</h3>
+                  <p className="text-sm text-slate-500 mt-1">Checks contest status, contestant vote counters, and paid/free splits before issuing a results certificate.</p>
+                </div>
+                <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${activeContestResultsAudit?.canCertify ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                  {activeContestResultsAudit?.canCertify ? 'READY TO CERTIFY' : 'CERTIFICATE BLOCKED'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Contestants</p><p className="text-lg font-bold text-slate-900">{activeContestResultsAudit?.rankedNominees.length ?? 0}</p></div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Tally votes</p><p className="text-lg font-bold text-slate-900">{(activeContestResultsAudit?.totalVotes ?? 0).toLocaleString()}</p></div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Paid/free split issues</p><p className="text-lg font-bold text-slate-900">{activeContestResultsAudit?.tallyMismatches ?? 0}</p></div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Invalid vote counters</p><p className="text-lg font-bold text-slate-900">{activeContestResultsAudit?.invalidCounters ?? 0}</p></div>
+              </div>
+              {activeContestResultsAudit?.winners.length ? (
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs font-semibold text-slate-500">{activeContestResultsAudit.winners.length > 1 ? 'TIED TOP RANK' : 'CURRENT TOP RANK'}</p>
+                  <p className="text-sm font-bold text-slate-900 mt-1">{activeContestResultsAudit.winners.map((winner) => winner.stageName || winner.name).join(' · ')}</p>
+                  <p className="text-xs text-slate-500 mt-1">{activeContestResultsAudit.winners[0].voteCount.toLocaleString()} votes per top-ranked contestant</p>
+                </div>
+              ) : null}
+              {!activeContestResultsAudit?.canCertify && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs font-bold text-amber-950">Why certification is blocked</p>
+                  {(activeContestResultsAudit?.warnings ?? ['Select a contest to audit results.']).map((warning) => <p key={warning} className="text-xs text-amber-900 mt-1">{warning}</p>)}
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500">This validates the contest and tally counters currently loaded in this session. It does not independently verify Paystack settlements or reconcile every payment row.</p>
+            </section>
+            <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 space-y-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Results and finance report</h3>
                 <p className="text-sm text-slate-500">Based on successful transactions and the nominee vote totals currently loaded for this contest.</p>
@@ -838,7 +873,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Estimated organizer share</p><p className="text-lg font-bold">GHS {organizerNetPayout.toFixed(2)}</p></div>
               </div>
               <div className="flex flex-wrap gap-3">
-                <button onClick={handleDownloadPdf} className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center gap-2"><Download className="w-4 h-4"/> Download results PDF</button>
+                <button onClick={handleDownloadPdf} disabled={!activeContestResultsAudit?.canCertify} title={!activeContestResultsAudit?.canCertify ? 'Close the contest and resolve result-counter issues before certification.' : 'Download checked results certificate'} className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold inline-flex items-center gap-2"><Download className="w-4 h-4"/> Download results PDF</button>
                 <button onClick={() => setActiveTab('analytics')} className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-semibold">Open detailed analytics</button>
               </div>
               <div className="border-t border-slate-100 pt-4">
@@ -1373,7 +1408,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleDownloadPdf}
-                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-xs transition-colors shadow-xs flex items-center gap-1.5"
+                  disabled={!activeContestResultsAudit?.canCertify}
+                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-xs transition-colors shadow-xs flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" /> Certified PDF Certificate
                 </button>
@@ -1556,7 +1592,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   onClick={handleDownloadPdf}
-                  className="flex-1 min-h-[44px] py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-xs transition-colors shadow-xs inline-flex items-center justify-center gap-2 active:scale-98"
+                  disabled={!activeContestResultsAudit?.canCertify}
+                  className="flex-1 min-h-[44px] py-3 px-4 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl text-xs transition-colors shadow-xs inline-flex items-center justify-center gap-2 active:scale-98"
                 >
                   <Download className="w-4 h-4" /> Download Certified PDF Certificate
                 </button>
