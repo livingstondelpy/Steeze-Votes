@@ -1574,18 +1574,18 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-xs space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Official Results &amp; Certified PDF</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Generate verified certificate with cryptographic audit trail.</p>
+                <p className="text-xs text-gray-500 mt-0.5">Generate a results certificate after the contest is closed and stored vote counters pass consistency checks.</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-gray-700">Audit Status:</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                    Results Verified
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${activeContestResultsAudit?.canCertify ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    {activeContestResultsAudit?.canCertify ? 'Tally Checks Passed' : 'Needs Review'}
                   </span>
                 </div>
                 <p className="text-gray-600 leading-relaxed text-[11px]">
-                  Includes exact tally of free and paid votes per nominee, timestamps, revenue breakdown, and Rooted Steeze Studios authorization signature.
+                  Lists the stored paid, free and total vote counters and tie-aware ranks. The certificate is blocked until the contest is ended or settled and the tally counters agree. It does not independently reconcile Paystack settlements.
                 </p>
               </div>
 
