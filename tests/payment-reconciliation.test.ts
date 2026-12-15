@@ -20,6 +20,7 @@ const tx = (overrides: Record<string, unknown> = {}) => ({
 
 const nominee = (overrides: Record<string, unknown> = {}) => ({
   id: "nominee-1",
+  contestId: "contest-1",
   name: "Nominee",
   voteCount: 2,
   paidVoteCount: 2,
@@ -69,4 +70,22 @@ test("missing transaction data with nonzero paid votes is marked incomplete rath
   const result = auditPaymentIntegrity([], [nominee()]);
   assert.equal(result.nomineeTallyMismatches, 0);
   assert.ok(result.issues.some(issue => issue.code === "no_transactions_loaded"));
+});
+
+test("successful payments with missing contest/nominee IDs are flagged", () => {
+  const result = auditPaymentIntegrity([tx({ nomineeId: "" })], []);
+  assert.equal(result.missingPaymentIdentifiers, 1);
+  assert.ok(result.issues.some(issue => issue.code === "missing_payment_identifiers"));
+});
+
+test("successful payments linked to another contest are flagged", () => {
+  const result = auditPaymentIntegrity([tx()], [nominee({ contestId: "contest-2" })]);
+  assert.equal(result.mismatchedContestLinks, 1);
+  assert.ok(result.issues.some(issue => issue.code === "mismatched_contest_links"));
+});
+
+test("non-positive base amount and negative fee are flagged", () => {
+  const result = auditPaymentIntegrity([tx({ amountGhs: 0, feeGhs: -1 })], [nominee()]);
+  assert.ok(result.arithmeticMismatches >= 2);
+  assert.ok(result.issues.some(issue => issue.code === "transaction_arithmetic"));
 });
