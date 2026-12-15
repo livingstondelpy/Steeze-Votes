@@ -15,6 +15,7 @@ export interface PaymentIntegrityTransaction {
 
 export interface PaymentIntegrityNominee {
   id: string;
+  contestId?: string;
   name?: string;
   voteCount?: number;
   paidVoteCount?: number;
@@ -35,6 +36,8 @@ export interface PaymentIntegrityAudit {
   successfulChargeAmountGhs: number;
   duplicatePaystackReferences: number;
   arithmeticMismatches: number;
+  missingPaymentIdentifiers: number;
+  mismatchedContestLinks: number;
   nomineeTallyMismatches: number;
   completeEnoughForNomineeComparison: boolean;
   issues: IntegrityIssue[];
@@ -60,6 +63,9 @@ export function auditPaymentIntegrity(
   const duplicatePaystackReferences = [...referenceCounts.values()].filter((count) => count > 1).length;
 
   let arithmeticMismatches = 0;
+  let missingPaymentIdentifiers = 0;
+  let mismatchedContestLinks = 0;
+  const nomineesById = new Map(nominees.map((nominee) => [nominee.id, nominee]));
   for (const transaction of successful) {
     const amount = toAmount(transaction.amountGhs);
     const fee = toAmount(transaction.feeGhs);
@@ -68,12 +74,19 @@ export function auditPaymentIntegrity(
     const commission = toAmount(transaction.rssCommissionGhs);
 
     // Check only populated historical fields. Older rows may predate total/fee snapshots.
+    if (amount <= 0 || fee < 0 || (total > 0 && total < amount)) arithmeticMismatches += 1;
     if (total > 0 && !closeEnough(amount + fee, total)) arithmeticMismatches += 1;
     if ((organizerRevenue > 0 || commission > 0) && !closeEnough(organizerRevenue + commission, amount)) {
       arithmeticMismatches += 1;
     }
     if (!String(transaction.paystackReference ?? "").trim()) arithmeticMismatches += 1;
-    if (!Number.isFinite(Number(transaction.voteCount)) || toAmount(transaction.voteCount) < 1) arithmeticMismatches += 1;
+    if (!Number.isFinite(Number(transaction.voteCount)) || !Number.isSafeInteger(Number(transaction.voteCount)) || toAmount(transaction.voteCount) < 1) arithmeticMismatches += 1;
+    if (!String(transaction.contestId ?? "").trim() || !String(transaction.nomineeId ?? "").trim()) {
+      missingPaymentIdentifiers += 1;
+    } else {
+      const nominee = nomineesById.get(String(transaction.nomineeId));
+      if (!nominee || (nominee.contestId && nominee.contestId !== transaction.contestId)) mismatchedContestLinks += 1;
+    }
   }
 
   const completeEnoughForNomineeComparison = transactions.length < transactionLimit;
@@ -109,6 +122,16 @@ export function auditPaymentIntegrity(
     count: arithmeticMismatches,
     message: "Successful transaction rows have missing references, invalid vote counts, or inconsistent charge/revenue totals.",
   });
+  if (missingPaymentIdentifiers) issues.push({
+    code: "missing_payment_identifiers",
+    count: missingPaymentIdentifiers,
+    message: "Successful payment rows are missing a contest or nominee ID, so the vote credit cannot be traced to the intended contest and contestant.",
+  });
+  if (mismatchedContestLinks) issues.push({
+    code: "mismatched_contest_links",
+    count: mismatchedContestLinks,
+    message: "Successful payment rows reference a missing contestant or a contestant from a different contest.",
+  });
   if (nomineeTallyMismatches) issues.push({
     code: "nominee_vote_tallies",
     count: nomineeTallyMismatches,
@@ -133,6 +156,8 @@ export function auditPaymentIntegrity(
     successfulChargeAmountGhs: successful.reduce((sum, t) => sum + toAmount(t.totalChargedGhs || t.amountGhs), 0),
     duplicatePaystackReferences,
     arithmeticMismatches,
+    missingPaymentIdentifiers,
+    mismatchedContestLinks,
     nomineeTallyMismatches,
     completeEnoughForNomineeComparison,
     issues,
