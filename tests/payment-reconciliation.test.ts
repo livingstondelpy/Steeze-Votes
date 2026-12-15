@@ -53,7 +53,7 @@ test("organizer revenue and commission must reconcile to the base amount", () =>
 });
 
 test("paid and total nominee counts reconcile against successful transactions", () => {
-  const result = auditPaymentIntegrity([tx()], [nominee({ voteCount: 3, paidVoteCount: 2, freeVoteCount: 1 })]);
+  const result = auditPaymentIntegrity([tx()], [nominee({ voteCount: 4, paidVoteCount: 2, freeVoteCount: 1 })]);
   assert.equal(result.nomineeTallyMismatches, 1);
   assert.ok(result.issues.some(issue => issue.code === "nominee_vote_tallies"));
 });
