@@ -56,20 +56,22 @@ export default async function handler(req: any, res: any) {
 
   const [github, vercel] = await Promise.all([
     (async () => {
-      if (!githubToken) {
-        return { status: "not_configured", message: "Add GITHUB_MONITOR_TOKEN to the Vercel server environment." };
-      }
       try {
+        const githubHeaders: Record<string, string> = {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        };
+        // The repository is public, so read-only workflow visibility can work without a token.
+        // A server-side token raises the rate limit and is preferred for production monitoring.
+        if (githubToken) githubHeaders.Authorization = `Bearer ${githubToken}`;
         const data = await getJson(
           `https://api.github.com/repos/${REPO}/actions/runs?branch=integration%2Fsteeze-votes-consolidation&per_page=5`,
-          {
-            Accept: "application/vnd.github+json",
-            Authorization: `Bearer ${githubToken}`,
-            "X-GitHub-Api-Version": "2022-11-28",
-          },
+          githubHeaders,
         );
         return {
           status: "connected",
+          access: githubToken ? "authenticated" : "public-api",
+          message: githubToken ? undefined : "Using GitHub's public API (shared rate limit). Add GITHUB_MONITOR_TOKEN to the Vercel server environment for higher limits.",
           runs: (data.workflow_runs ?? []).slice(0, 5).map((run: any) => ({
             name: String(run.name ?? "Workflow"),
             status: String(run.status ?? "unknown"),
