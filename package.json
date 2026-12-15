@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "npm run test:security && tsc --noEmit && vite build",
+    "build": "npm run test:integration && tsc --noEmit && vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:security": "tsx --test tests/password-security.test.ts tests/secure-organizer-signup.test.ts tests/payment-reconciliation.test.ts tests/contest-results.test.ts"
+    "test:security": "npm run test:integration",
+    "test:integration": "tsx --test tests/password-security.test.ts tests/secure-organizer-signup.test.ts tests/payment-reconciliation.test.ts tests/contest-results.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
