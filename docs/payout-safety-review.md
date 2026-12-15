@@ -63,3 +63,42 @@ All payout provider tests require a safe sandbox/test facility. Do not run these
 3. Establish a provider-safe sandbox or a disposable non-production Supabase environment to exercise failed, delayed, duplicate and reversal events end-to-end.
 4. Reconcile a single payout end-to-end using provider reference, exact amount/currency, current payout row state and audit records before considering this PASS.
 5. Keep real payouts disabled during testing. Do not mark this section PASS based on the UI-only payout simulation panel.
+
+
+## Exact proposed live-source corrections for Claude review
+
+These are targeted proposed changes, not deployed code. Apply them only after reviewing the live source hashes above and confirming the one-payout-per-contest model.
+
+In live `request-organizer-payout`, change the existing-request status list from:
+
+```ts
+.in("status", ["pending", "processing", "paid"])
+```
+
+to:
+
+```ts
+.in("status", ["pending", "processing", "paid", "held"])
+```
+
+This makes a request that is held for investigation block a second request instead of being overlooked.
+
+In live `authorize-organizer-payout`, change the previously committed payout query from:
+
+```ts
+.in("status", ["processing", "paid"])
+```
+
+to:
+
+```ts
+.in("status", ["processing", "paid", "held"])
+```
+
+A held request then remains a conservative commitment until an administrator reconciles it. Do not just subtract held amounts or automatically reopen a contest because a transfer is reversed; that needs an explicit ledger adjustment and audit decision.
+
+Before deploying, review these additional points in the exact live code:
+- The one-request-per-contest filtered unique index must match the intended final settlement model; do not make paid requests reusable by simply removing `paid` from the unique predicate.
+- Validate that every authorization amount is derived on the server from persisted verified revenue, that a recipient cannot change between authorization and provider call, and that the same idempotency reference is used after a timeout.
+- Confirm that status transitions are compare-and-set operations and update zero rows on a concurrent/replayed state rather than creating another transfer.
+- Confirm the signature and duplicate-event checks in live webhook v8 still include the owner's `charge.success` safety net. Never overwrite it with a stale repository copy.
