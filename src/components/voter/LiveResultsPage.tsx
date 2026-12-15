@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState, useEffect } from 'react';
 import { Trophy, RefreshCw, ArrowLeft, Clock, ShieldCheck, Share2, Award } from 'lucide-react';
 import { Contest, Nominee } from '../../types';
@@ -107,7 +108,8 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
             <div className="order-2 md:order-1 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center gap-4 relative overflow-hidden">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-800 shrink-0 border-2 border-slate-600">
                 <img
-                  src={sortedNominees[1].photoUrl}
+                  src={sortedNominees[1].photoUrl || createTitleCardImage(sortedNominees[1].stageName || sortedNominees[1].name, 'CONTESTANT')}
+                  onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(sortedNominees[1].stageName || sortedNominees[1].name, 'CONTESTANT'); }}
                   alt={sortedNominees[1].name}
                   className="w-full h-full object-cover"
                 />
@@ -131,7 +133,8 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
             <div className="order-1 md:order-2 bg-gradient-to-b from-amber-950/40 to-slate-900 border-2 border-amber-500/60 rounded-2xl p-6 flex items-center gap-4 relative overflow-hidden shadow-lg shadow-amber-950/30">
               <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-slate-800 shrink-0 border-2 border-amber-400">
                 <img
-                  src={sortedNominees[0].photoUrl}
+                  src={sortedNominees[0].photoUrl || createTitleCardImage(sortedNominees[0].stageName || sortedNominees[0].name, 'CONTESTANT')}
+                  onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(sortedNominees[0].stageName || sortedNominees[0].name, 'CONTESTANT'); }}
                   alt={sortedNominees[0].name}
                   className="w-full h-full object-cover"
                 />
@@ -156,7 +159,8 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
             <div className="order-3 md:order-3 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center gap-4 relative overflow-hidden">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-800 shrink-0 border-2 border-amber-700/60">
                 <img
-                  src={sortedNominees[2].photoUrl}
+                  src={sortedNominees[2].photoUrl || createTitleCardImage(sortedNominees[2].stageName || sortedNominees[2].name, 'CONTESTANT')}
+                  onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(sortedNominees[2].stageName || sortedNominees[2].name, 'CONTESTANT'); }}
                   alt={sortedNominees[2].name}
                   className="w-full h-full object-cover"
                 />
@@ -218,7 +222,8 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
 
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-800 shrink-0 border border-slate-700">
                       <img
-                        src={nominee.photoUrl}
+                        src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
+                        onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT'); }}
                         alt={nominee.name}
                         className="w-full h-full object-cover"
                       />
