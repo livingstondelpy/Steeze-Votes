@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:security": "tsx --test tests/password-security.test.ts tests/secure-organizer-signup.test.ts"
+    "test:security": "tsx --test tests/password-security.test.ts tests/secure-organizer-signup.test.ts tests/payment-reconciliation.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
