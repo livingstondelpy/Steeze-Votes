@@ -22,7 +22,7 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   const totalFreeVotes = resultAudit.totalFreeVotes;
   const winners = resultAudit.winners;
   const winnerLabel = winners.length > 1 ? 'TIE FOR 1ST PLACE' : 'OFFICIAL WINNER / 1ST PLACE DELEGATE';
-  const winnerNames = winners.map((winner) => `${winner.stageName || winner.name} (${winner.nomineeCode || 'NO CODE'})`).join(', ');
+  const winnerNames = winners.map((winner) => `${winner.stageName || winner.name} (${winner.nomineeCode || winner.votingCode || 'NO CODE'})`).join(', ');
   const winnerPercent = winners.length > 0 && totalVotes > 0 ? Math.round((winners[0].voteCount / totalVotes) * 100) : 0;
 
   // Background styling
@@ -153,7 +153,7 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
     doc.setFont('helvetica', nom.rank === 1 ? 'bold' : 'normal');
     doc.text(`#${nom.rank}`, 24, yPos);
     doc.text((nom.stageName || nom.name).slice(0, 32), 40, yPos);
-    doc.text(String(nom.nomineeCode || '—'), 110, yPos);
+    doc.text(String(nom.nomineeCode || nom.votingCode || '—'), 110, yPos);
     doc.text(nom.freeVoteCount.toString(), 130, yPos);
     doc.text(nom.paidVoteCount.toString(), 150, yPos);
     doc.text(nom.voteCount.toLocaleString(), 170, yPos);
@@ -172,6 +172,6 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   doc.text(`Generated on: ${new Date().toISOString()} • Timestamp Verified`, 20, 272);
 
   // Download PDF
-  doc.save(`SteezeVotes-Results-Certificate-${contest.slug}.pdf`);
+  doc.save(`SteezeVotes-Results-Certificate-${contest.slug || contest.id}.pdf`);
   return true;
 }
