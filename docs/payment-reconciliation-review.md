@@ -44,3 +44,31 @@ This is local record consistency, not provider reconciliation. Do not describe a
 - Live database row reconciliation: NOT RUN. The Supabase SQL connector returned a database authentication error during this work, so no assertion about current production rows can be made.
 - Independent Paystack settlement reconciliation: NOT RUN.
 - No live transaction or payout records were modified.
+
+
+## Live read-only database reconciliation — 15 December 2026
+
+A read-only query ran successfully against Supabase project `rvronfvwssqyrocnxgan`. It did not expose or return voter phone numbers or raw Paystack references and made no writes.
+
+| Check | Current stored result |
+|---|---:|
+| Successful transaction rows | 3 |
+| Vote credits recorded across those rows | 26 |
+| Base transaction amount | GH₵26.00 |
+| Fees | GH₵0.85 |
+| Total charged | GH₵26.85 |
+| Duplicate successful Paystack reference groups | 0 |
+| Missing Paystack references | 0 |
+| Invalid/non-positive vote count | 0 |
+| Invalid amount or fee | 0 |
+| Base + fee vs charged mismatches | 0 |
+| Organizer revenue + RSS commission vs base amount mismatches | 0 |
+| Missing contest/nominee IDs | 0 |
+| Missing nominee or cross-contest linkage | 0 |
+| Nominee paid/free split mismatches | 0 |
+| Nominee paid totals vs successful transaction vote totals | 0 |
+| Existing payout request rows | 0 |
+
+The stored transaction arithmetic reconciles for the rows currently in the database. The current nominee tally totals also reconcile against successful transaction vote counts. The database currently reports one ended contest and two nominee rows, with 26 votes in total.
+
+**Important limit:** this is a platform-database consistency check. It is not an independent provider reconciliation because the matching Paystack dashboard/export was not queried. Three rows is also only the current retained dataset, not proof of the entire lifetime payment ledger. The current zero payout-request count means there is no payout row on which to validate state transitions, provider confirmation, duplicate events, reversals, or retry handling.
