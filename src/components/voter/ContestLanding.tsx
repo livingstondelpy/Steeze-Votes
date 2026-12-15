@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState, useEffect } from 'react';
 import { 
   Trophy, 
@@ -202,6 +203,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
                 {contest.bannerUrl ? (
                   <img
                     src={contest.bannerUrl}
+                    onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(contest.title, contest.category); }}
                     alt={contest.title}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
                   />
