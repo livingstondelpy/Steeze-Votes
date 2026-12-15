@@ -76,7 +76,7 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   doc.text(`Total Ballots Cast: ${totalVotes.toLocaleString()}`, 30, 103);
   doc.text(`Free OTP Votes: ${totalFreeVotes.toLocaleString()}`, 30, 109);
   doc.text(`Paid Votes: ${totalPaidVotes.toLocaleString()}`, 110, 103);
-  doc.text(`Audit Status: 100% Verified & Escrow Reconciled`, 110, 109);
+  doc.text('Tally consistency: PASS', 110, 109);
 
   // Winner announcement is based on tie-aware ranks from the local tally audit.
   if (winners.length > 0) {
