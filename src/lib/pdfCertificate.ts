@@ -1,21 +1,29 @@
 import { jsPDF } from 'jspdf';
 import { Contest, Nominee } from '../types';
+import { auditContestResults } from './contestResults';
 
-export function generateResultsCertificatePdf(contest: Contest, nominees: Nominee[]): void {
+export function generateResultsCertificatePdf(contest: Contest, nominees: Nominee[]): boolean {
+  const resultAudit = auditContestResults(contest.id, contest.status, nominees);
+  if (!resultAudit.canCertify) {
+    const reason = resultAudit.warnings.join('\n');
+    window.alert(`Results certificate not issued.\n${reason}`);
+    return false;
+  }
+
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
   });
 
-  const contestNominees = nominees
-    .filter((n) => n.contestId === contest.id)
-    .sort((a, b) => b.voteCount - a.voteCount);
-
-  const totalVotes = contestNominees.reduce((sum, n) => sum + n.voteCount, 0);
-  const totalPaidVotes = contestNominees.reduce((sum, n) => sum + n.paidVoteCount, 0);
-  const totalFreeVotes = contestNominees.reduce((sum, n) => sum + n.freeVoteCount, 0);
-  const winner = contestNominees[0];
+  const contestNominees = resultAudit.rankedNominees;
+  const totalVotes = resultAudit.totalVotes;
+  const totalPaidVotes = resultAudit.totalPaidVotes;
+  const totalFreeVotes = resultAudit.totalFreeVotes;
+  const winners = resultAudit.winners;
+  const winnerLabel = winners.length > 1 ? 'TIE FOR 1ST PLACE' : 'OFFICIAL WINNER / 1ST PLACE DELEGATE';
+  const winnerNames = winners.map((winner) => `${winner.stageName || winner.name} (${winner.nomineeCode || 'NO CODE'})`).join(', ');
+  const winnerPercent = winners.length > 0 && totalVotes > 0 ? Math.round((winners[0].voteCount / totalVotes) * 100) : 0;
 
   // Background styling
   doc.setFillColor(18, 18, 20); // Dark Charcoal
@@ -70,42 +78,43 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   doc.text(`Paid Votes: ${totalPaidVotes.toLocaleString()}`, 110, 103);
   doc.text(`Audit Status: 100% Verified & Escrow Reconciled`, 110, 109);
 
-  // Winner Announcement Banner
-  if (winner) {
+  // Winner announcement is based on tie-aware ranks from the local tally audit.
+  if (winners.length > 0) {
     doc.setFillColor(45, 35, 15);
-    doc.roundedRect(20, 120, 170, 24, 3, 3, 'F');
+    doc.roundedRect(20, 120, 170, 30, 3, 3, 'F');
     doc.setTextColor(245, 158, 11);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('👑 OFFICIAL WINNER / 1ST PLACE DELEGATE', 105, 128, { align: 'center' });
-    
+    doc.text(winnerLabel, 105, 127, { align: 'center' });
+
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(13);
-    doc.text(`${winner.stageName || winner.name} (${winner.nomineeCode})`, 105, 136, { align: 'center' });
-    doc.setFontSize(9);
-    doc.text(`Total Certified Votes: ${winner.voteCount.toLocaleString()} (${totalVotes > 0 ? Math.round((winner.voteCount / totalVotes) * 100) : 0}%)`, 105, 141, { align: 'center' });
+    doc.setFontSize(winners.length > 1 ? 8 : 11);
+    const winnerNameLines = doc.splitTextToSize(winnerNames, 158);
+    doc.text(winnerNameLines, 105, 134, { align: 'center' });
+    doc.setFontSize(8.5);
+    doc.text(`Votes per top-ranked contestant: ${winners[0].voteCount.toLocaleString()} (${winnerPercent}% of total)`, 105, 146, { align: 'center' });
   }
 
   // Nominees Breakdown Table
   doc.setTextColor(245, 158, 11);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('FINAL CERTIFIED TALLY PER NOMINEE', 20, 153);
+  doc.text('FINAL CONTEST TALLY PER NOMINEE', 20, 157);
 
   // Table header
   doc.setFillColor(40, 40, 45);
-  doc.rect(20, 157, 170, 8, 'F');
+  doc.rect(20, 161, 170, 8, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(8);
-  doc.text('RANK', 24, 162);
-  doc.text('NOMINEE / STAGE NAME', 40, 162);
-  doc.text('CODE', 110, 162);
-  doc.text('FREE', 130, 162);
-  doc.text('PAID', 150, 162);
-  doc.text('TOTAL', 170, 162);
+  doc.text('RANK', 24, 166);
+  doc.text('NOMINEE / STAGE NAME', 40, 166);
+  doc.text('CODE', 110, 166);
+  doc.text('FREE', 130, 166);
+  doc.text('PAID', 150, 166);
+  doc.text('TOTAL', 170, 166);
 
   // Table rows
-  let yPos = 171;
+  let yPos = 175;
   contestNominees.forEach((nom, index) => {
     if (yPos > 240) return; // Prevent overflow
     doc.setFillColor(index % 2 === 0 ? 25 : 32, index % 2 === 0 ? 25 : 32, index % 2 === 0 ? 30 : 37);
@@ -114,7 +123,7 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(8);
     doc.setFont('helvetica', index === 0 ? 'bold' : 'normal');
-    doc.text(`#${index + 1}`, 24, yPos);
+    doc.text(`#${nom.rank}`, 24, yPos);
     doc.text((nom.stageName || nom.name).slice(0, 32), 40, yPos);
     doc.text(nom.nomineeCode, 110, yPos);
     doc.text(nom.freeVoteCount.toString(), 130, yPos);
@@ -131,9 +140,10 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   doc.setFontSize(7.5);
   doc.setTextColor(161, 161, 170);
   doc.text('Certified by Rooted Steeze Studios (RSS) Electoral Technology Division.', 20, 262);
-  doc.text('This document is an official verified voting record. Powered by Paystack Ghana.', 20, 267);
+  doc.text('Generated from SteezeVotes final contest records. Payment processing by Paystack Ghana.', 20, 267);
   doc.text(`Generated on: ${new Date().toISOString()} • Timestamp Verified`, 20, 272);
 
   // Download PDF
   doc.save(`SteezeVotes-Results-Certificate-${contest.slug}.pdf`);
+  return true;
 }
