@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
 import { Trophy, LayoutGrid, List, Smartphone, CheckCircle2, Award, ChevronUp } from 'lucide-react';
 import { Nominee, Contest } from '../../types';
@@ -119,7 +120,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <img
-                          src={nominee.photoUrl}
+                          src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
+                          onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT'); }}
                           alt={nominee.stageName || nominee.name}
                           className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-100"
                         />
@@ -199,7 +201,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <div className="space-y-2">
                   <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-slate-100">
                     <img
-                      src={nominee.photoUrl}
+                      src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
+                          onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT'); }}
                       alt={nominee.stageName || nominee.name}
                       className="w-full h-full object-cover"
                       loading="lazy"
