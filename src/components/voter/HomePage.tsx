@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
 import { 
   Trophy, 
@@ -237,7 +238,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                     {/* Event Flyer / Poster */}
                     <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-100">
                       <img
-                        src={contest.bannerUrl}
+                        src={contest.bannerUrl || createTitleCardImage(contest.title, contest.category)}
+                        onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(contest.title, contest.category); }}
                         alt={contest.title}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
                         loading="lazy"
