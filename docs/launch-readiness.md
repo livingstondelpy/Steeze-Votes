@@ -13,6 +13,8 @@ Last updated: 15 December 2026. Scope: `integration/steeze-votes-consolidation` 
 
 ## Workstream status
 
+Production control: the custom domain `steezevotes.vercel.app` currently points to the existing Ready production deployment `dpl_EkeABdXh473ytapvMGWnLH9FJuNG`; the integration preview is separate. No payment/payout function was deployed from GitHub. The temporary production deployment caused by accidental documentation commits was checked, and app source changes are absent from `main`.
+
 | Workstream | Current result | Evidence / blocker |
 |---|---|---|
 | Password security | IN PROGRESS — live rollout blocked | Organizer registration helper calls the new server-side screening endpoint on this branch. The Edge Function and rate-limit migration remain review drafts; they are not deployed/applied. Public Auth signup has not been confirmed disabled, and direct Auth REST rejection/email confirmation have not been tested. |
