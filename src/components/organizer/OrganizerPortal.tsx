@@ -37,15 +37,8 @@ import { Contest, Nominee, OrganizerAccount, BundleTier, Transaction, VoteRecord
 import { store } from '../../lib/store';
 import { generateResultsCertificatePdf } from '../../lib/pdfCertificate';
 import { processAndCompressImage } from '../../lib/imageUtils';
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
-
-const createTitleCardImage = (title: string, subtitle = 'STE EZE VOTES') => {
-  const safe = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-  const lines = (safe(title.trim() || 'New Contest').match(/.{1,24}(?:\\s|$)|.{1,24}/g) || ['New Contest']).slice(0, 3);
-  const titleMarkup = lines.map((line, index) => `<text x="80" y="${270 + index * 62}" font-family="Arial,sans-serif" font-size="48" font-weight="800" fill="#ffffff">${line.trim()}</text>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs><rect width="1200" height="1500" fill="url(#g)"/><circle cx="1080" cy="180" r="300" fill="#f59e0b" opacity=".2"/><circle cx="80" cy="1380" r="360" fill="#fbbf24" opacity=".12"/><text x="80" y="130" font-family="Arial,sans-serif" font-size="28" font-weight="700" letter-spacing="6" fill="#fbbf24">${safe(subtitle)}</text><rect x="80" y="190" width="120" height="8" rx="4" fill="#fbbf24"/>${titleMarkup}<text x="80" y="1370" font-family="Arial,sans-serif" font-size="24" fill="#e5e7eb">Vote. Support. Celebrate.</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-};
 
 interface OrganizerPortalProps {
   contests: Contest[];
@@ -1034,7 +1027,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                           }`}>
                             {idx + 1}
                           </span>
-                          <img src={nom.photoUrl} alt={nom.name} className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0" />
+                          <img src={nom.photoUrl || createTitleCardImage(nom.stageName || nom.name, 'CONTESTANT')}
+                             onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nom.stageName || nom.name, 'CONTESTANT'); }} alt={nom.name} className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0" />
                           <div className="min-w-0">
                             <h4 className="text-sm font-bold text-gray-900 truncate">{nom.stageName || nom.name}</h4>
                             <p className="text-xs text-gray-500 font-mono">Code: {nom.nomineeCode}</p>
@@ -1778,7 +1772,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">Photo Upload</label>
                 <div className="flex items-center gap-3">
-                  <img src={editNomineePhoto} alt="Preview" className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0" />
+                  <img src={editNomineePhoto || createTitleCardImage(editNomineeStage || editNomineeName, 'CONTESTANT')}
+                  onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(editNomineeStage || editNomineeName, 'CONTESTANT'); }} alt="Preview" className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0" />
                   <label className="flex-1 min-h-[44px] py-2.5 px-3.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-semibold text-gray-800 text-center cursor-pointer inline-flex items-center justify-center">
                     Upload New Compressed Photo
                     <input
