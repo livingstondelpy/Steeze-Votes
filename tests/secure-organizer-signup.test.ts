@@ -1,0 +1,54 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parsePwnedRangeResponse, screenPassword, sha1Hex } from "../supabase/functions/_shared/passwordSecurity.ts";
+
+test("server helper produces a 40-character SHA-1 digest", async () => {
+  assert.equal(await sha1Hex("password"), "5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8");
+});
+
+test("parser matches the candidate hash suffix and returns its count", () => {
+  const hash = "ABCDE1234567890123456789012345678901234";
+  assert.equal(parsePwnedRangeResponse(hash, "FFFFF:1\n1234567890123456789012345678901234:17\n"), 17);
+});
+
+test("zero-count range padding does not count as a breach", () => {
+  const hash = "ABCDE1234567890123456789012345678901234";
+  assert.equal(parsePwnedRangeResponse(hash, "1234567890123456789012345678901234:0\n"), 0);
+});
+
+test("short passwords are rejected without making a network request", async () => {
+  let called = false;
+  const status = await screenPassword("short", async () => { called = true; return new Response(""); });
+  assert.equal(status, "too_short");
+  assert.equal(called, false);
+});
+
+test("compromised password is identified using only a five-character hash prefix", async () => {
+  const password = "correct horse battery staple 2026!";
+  const hash = await sha1Hex(password);
+  let requestedUrl = "";
+  let options: RequestInit | undefined;
+  const status = await screenPassword(password, async (input, init) => {
+    requestedUrl = String(input);
+    options = init;
+    return new Response(`${hash.slice(5)}:29\nFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF:0\n`);
+  });
+  assert.equal(status, "compromised");
+  assert.equal(requestedUrl, `https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
+  assert.equal(requestedUrl.includes(hash), false);
+  assert.equal(options?.credentials, "omit");
+  assert.equal((options?.headers as Record<string, string>)["Add-Padding"], "true");
+});
+
+test("a safe password passes when the exact suffix is absent", async () => {
+  const status = await screenPassword("new unique passphrase 93! purple", async () =>
+    new Response("1111111111111111111111111111111111111:0\n"));
+  assert.equal(status, "safe");
+});
+
+test("lookup outages fail closed", async () => {
+  const status = await screenPassword("new unique passphrase 93! purple", async () => {
+    throw new Error("offline");
+  });
+  assert.equal(status, "unavailable");
+});
