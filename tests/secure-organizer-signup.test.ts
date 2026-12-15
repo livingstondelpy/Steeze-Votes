@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePwnedRangeResponse, screenPassword, sha1Hex } from "../supabase/functions/_shared/passwordSecurity.ts";
+import { hmacSha256Hex, parsePwnedRangeResponse, screenPassword, sha1Hex } from "../supabase/functions/_shared/passwordSecurity.ts";
 
 test("server helper produces a 40-character SHA-1 digest", async () => {
   assert.equal(await sha1Hex("password"), "5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8");
@@ -51,4 +51,15 @@ test("lookup outages fail closed", async () => {
     throw new Error("offline");
   });
   assert.equal(status, "unavailable");
+});
+
+test("rate-limit bucket keys use keyed HMAC and do not expose the input", async () => {
+  const raw = "203.0.113.42";
+  const first = await hmacSha256Hex("server-only-secret", raw);
+  const second = await hmacSha256Hex("server-only-secret", raw);
+  const rotated = await hmacSha256Hex("different-secret", raw);
+  assert.equal(first.length, 64);
+  assert.equal(first, second);
+  assert.notEqual(first, rotated);
+  assert.notEqual(first, raw);
 });
