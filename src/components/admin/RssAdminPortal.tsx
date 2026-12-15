@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus, AdminAuditLog } from '../../types';
 import { store } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
 import { auditPaymentIntegrity } from '../../lib/paymentReconciliation';
 
 interface RssAdminPortalProps {
@@ -79,6 +80,10 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   // Isolated, in-browser payout simulation. This never calls Supabase or Paystack.
   const [payoutSimulationScenario, setPayoutSimulationScenario] = useState<'success' | 'failure' | 'reversal' | 'delay' | 'duplicate'>('success');
   const [payoutSimulationLog, setPayoutSimulationLog] = useState<string[]>([]);
+  const [monitoringSnapshot, setMonitoringSnapshot] = useState<any>(null);
+  const [monitoringLoading, setMonitoringLoading] = useState(false);
+  const [monitoringError, setMonitoringError] = useState<string | null>(null);
+  const [monitoringRefreshToken, setMonitoringRefreshToken] = useState(0);
   const runPayoutSimulation = () => {
     const now = new Date().toLocaleString();
     const scenarioMessages: Record<typeof payoutSimulationScenario, string[]> = {
@@ -94,6 +99,39 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     ].slice(0, 10));
   };
 
+
+  useEffect(() => {
+    if (activeAdminTab !== 'technical') return;
+    let cancelled = false;
+    const loadMonitoring = async () => {
+      setMonitoringLoading(true);
+      setMonitoringError(null);
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getSession();
+        if (authError || !authData.session?.access_token) {
+          throw new Error('Your admin session has expired. Sign in again to load monitoring data.');
+        }
+        const response = await fetch('/api/admin/monitoring', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${authData.session.access_token}` },
+          cache: 'no-store',
+        });
+        let payload: any = null;
+        try { payload = await response.json(); } catch { /* handled below */ }
+        if (!response.ok) throw new Error(payload?.error || 'Monitoring endpoint could not be reached.');
+        if (!cancelled) setMonitoringSnapshot(payload);
+      } catch (error: any) {
+        if (!cancelled) {
+          setMonitoringSnapshot(null);
+          setMonitoringError(error?.message || 'Monitoring status could not be loaded.');
+        }
+      } finally {
+        if (!cancelled) setMonitoringLoading(false);
+      }
+    };
+    void loadMonitoring();
+    return () => { cancelled = true; };
+  }, [activeAdminTab, monitoringRefreshToken]);
 
   // Payout management state
   const [payoutFilter, setPayoutFilter] = useState<'all' | 'pending' | 'processing' | 'paid' | 'held'>('all');
@@ -695,10 +733,47 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 )}
                 <p className="text-[11px] text-slate-500">Scope: local database row consistency only. This panel does not independently verify Paystack, query older records beyond the current 1,000-row admin limit, or prove that a failed credit can be safely retried.</p>
               </div>
-              <div className="bg-white p-5 rounded-2xl border border-slate-200">
-                <div className="flex items-center gap-2 mb-3"><AlertTriangle className="w-5 h-5 text-amber-600" /><h3 className="font-bold text-slate-900">Deployment / build monitoring</h3></div>
-                <span className="inline-flex px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">NOT CONNECTED</span>
-                <p className="text-sm text-slate-600 mt-3">Build failures, Vercel deployment states and runtime exceptions are not yet streamed into this panel. A secure server-side GitHub/Vercel integration is required before these can be reported reliably.</p>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1"><AlertTriangle className="w-5 h-5 text-amber-600" /><h3 className="font-bold text-slate-900">Deployment / build monitoring</h3></div>
+                    <p className="text-sm text-slate-600">Read-only GitHub Actions and Vercel deployment status for this project.</p>
+                  </div>
+                  <button type="button" onClick={() => setMonitoringRefreshToken((value) => value + 1)} disabled={monitoringLoading} className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 inline-flex items-center gap-2"><RefreshCw className={`w-3.5 h-3.5 ${monitoringLoading ? 'animate-spin' : ''}`} />Refresh</button>
+                </div>
+                {monitoringLoading && <p className="text-sm text-slate-500">Checking connected monitoring sources…</p>}
+                {monitoringError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{monitoringError} The links below remain available for manual checks.</div>}
+                {monitoringSnapshot && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-slate-900">GitHub Actions</h4><span className={`px-2 py-1 rounded-full text-[10px] font-bold ${monitoringSnapshot.github?.status === 'connected' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{String(monitoringSnapshot.github?.status || 'unknown').toUpperCase()}</span></div>
+                      {monitoringSnapshot.github?.message && <p className="text-xs text-slate-600">{monitoringSnapshot.github.message}</p>}
+                      {(monitoringSnapshot.github?.runs || []).map((run: any, index: number) => <div key={run.url || `${run.name}-${index}`} className="border-t border-slate-100 pt-2">
+                        <div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-slate-800">{run.name} #{run.runNumber}</p><span className={`text-[10px] font-bold ${run.conclusion === 'success' ? 'text-emerald-700' : run.status === 'in_progress' || run.status === 'queued' ? 'text-amber-700' : 'text-rose-700'}`}>{run.conclusion || run.status}</span></div>
+                        <p className="text-[11px] text-slate-500 mt-1">{run.branch} · {run.commit}</p>
+                        {run.url && <a href={run.url} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-rose-700 hover:underline">Open workflow run</a>}
+                      </div>)}
+                      {monitoringSnapshot.github?.status === 'connected' && !(monitoringSnapshot.github?.runs || []).length && <p className="text-xs text-slate-500">No workflow runs were returned for the integration branch.</p>}
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-slate-900">Vercel deployments</h4><span className={`px-2 py-1 rounded-full text-[10px] font-bold ${monitoringSnapshot.vercel?.status === 'connected' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{String(monitoringSnapshot.vercel?.status || 'unknown').toUpperCase()}</span></div>
+                      {monitoringSnapshot.vercel?.message && <p className="text-xs text-slate-600">{monitoringSnapshot.vercel.message}</p>}
+                      {(monitoringSnapshot.vercel?.deployments || []).map((deployment: any, index: number) => <div key={deployment.url || `${deployment.commit}-${index}`} className="border-t border-slate-100 pt-2">
+                        <div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-slate-800">{deployment.target} · {deployment.branch || 'branch unavailable'}</p><span className={`text-[10px] font-bold ${deployment.state === 'READY' ? 'text-emerald-700' : deployment.state === 'BUILDING' || deployment.state === 'QUEUED' ? 'text-amber-700' : 'text-rose-700'}`}>{deployment.state}</span></div>
+                        <p className="text-[11px] text-slate-500 mt-1">{deployment.commit}</p>
+                        {deployment.url && <a href={deployment.url} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-rose-700 hover:underline">Open deployment</a>}
+                      </div>)}
+                      {monitoringSnapshot.vercel?.status === 'connected' && !(monitoringSnapshot.vercel?.deployments || []).length && <p className="text-xs text-slate-500">No deployments were returned by Vercel.</p>}
+                    </div>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-3">
+                  <a href={monitoringSnapshot?.githubActionsUrl || 'https://github.com/livingstondelpy/Steeze-Votes/actions'} target="_blank" rel="noreferrer" className="text-xs font-semibold text-rose-700 hover:underline">GitHub Actions dashboard</a>
+                  <a href={monitoringSnapshot?.vercelDeploymentsUrl || 'https://vercel.com/livingstondelpys-projects/steezevotes'} target="_blank" rel="noreferrer" className="text-xs font-semibold text-rose-700 hover:underline">Vercel deployments</a>
+                  <a href={monitoringSnapshot?.runtimeLogsUrl || 'https://vercel.com/livingstondelpys-projects/steezevotes/logs'} target="_blank" rel="noreferrer" className="text-xs font-semibold text-rose-700 hover:underline">Runtime logs</a>
+                </div>
+                <p className="text-[11px] text-slate-500">Runtime exceptions currently open in Vercel Logs rather than being streamed into this panel. Monitoring API calls are read-only and require server-side GITHUB_MONITOR_TOKEN and VERCEL_MONITOR_TOKEN secrets.</p>
+                {monitoringSnapshot?.checkedAt && <p className="text-[10px] text-slate-400">Last checked {new Date(monitoringSnapshot.checkedAt).toLocaleString()}</p>}
               </div>
             </div>
 
