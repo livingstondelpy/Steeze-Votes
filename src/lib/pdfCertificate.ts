@@ -88,9 +88,13 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
     doc.text(winnerLabel, 105, 127, { align: 'center' });
 
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(winners.length > 1 ? 8 : 11);
-    const winnerNameLines = doc.splitTextToSize(winnerNames, 158);
-    doc.text(winnerNameLines, 105, 134, { align: 'center' });
+    doc.setFontSize(winners.length > 1 ? 8.5 : 11);
+    doc.text(
+      winners.length > 1 ? 'See the final tally below for every tied top-ranked contestant.' : winnerNames,
+      105,
+      135,
+      { align: 'center' },
+    );
     doc.setFontSize(8.5);
     doc.text(`Votes per top-ranked contestant: ${winners[0].voteCount.toLocaleString()} (${winnerPercent}% of total)`, 105, 146, { align: 'center' });
   }
@@ -116,16 +120,40 @@ export function generateResultsCertificatePdf(contest: Contest, nominees: Nomine
   // Table rows
   let yPos = 175;
   contestNominees.forEach((nom, index) => {
-    if (yPos > 240) return; // Prevent overflow
+    if (yPos > 240) {
+      // Continue the full results table on a new page rather than silently omitting nominees.
+      doc.addPage();
+      doc.setFillColor(18, 18, 20);
+      doc.rect(0, 0, 210, 297, 'F');
+      doc.setDrawColor(245, 158, 11);
+      doc.setLineWidth(1.2);
+      doc.rect(10, 10, 190, 277);
+      doc.setTextColor(245, 158, 11);
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text('FINAL CONTEST TALLY — CONTINUED', 20, 24);
+      doc.setFillColor(40, 40, 45);
+      doc.rect(20, 29, 170, 8, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(8);
+      doc.text('RANK', 24, 34);
+      doc.text('NOMINEE / STAGE NAME', 40, 34);
+      doc.text('CODE', 110, 34);
+      doc.text('FREE', 130, 34);
+      doc.text('PAID', 150, 34);
+      doc.text('TOTAL', 170, 34);
+      yPos = 43;
+    }
+
     doc.setFillColor(index % 2 === 0 ? 25 : 32, index % 2 === 0 ? 25 : 32, index % 2 === 0 ? 30 : 37);
     doc.rect(20, yPos - 5, 170, 7, 'F');
 
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(8);
-    doc.setFont('helvetica', index === 0 ? 'bold' : 'normal');
+    doc.setFont('helvetica', nom.rank === 1 ? 'bold' : 'normal');
     doc.text(`#${nom.rank}`, 24, yPos);
     doc.text((nom.stageName || nom.name).slice(0, 32), 40, yPos);
-    doc.text(nom.nomineeCode, 110, yPos);
+    doc.text(String(nom.nomineeCode || '—'), 110, yPos);
     doc.text(nom.freeVoteCount.toString(), 130, yPos);
     doc.text(nom.paidVoteCount.toString(), 150, yPos);
     doc.text(nom.voteCount.toLocaleString(), 170, yPos);
