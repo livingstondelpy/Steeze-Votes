@@ -2,14 +2,15 @@
 
 Last updated: 15 December 2026. Scope: `integration/steeze-votes-consolidation` only. No merge into `main` and no production deployment is authorized by this tracker.
 
-## Verified code checkpoint
+## Latest verified application-code checkpoint
 
-- Integration commit before this tracker update: `ab579dce1315961e16436d2d363d554390343cb8`
-- [Integration Validation — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49439686508)
-- [Build and validate Steeze Votes — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49439686243)
+- Integration commit: `a7e95cdfad75f302fdc466ecc147e050830f3afb`
+- [Integration Validation — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49441318255)
+- [Build and validate Steeze Votes — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49441318315)
 - Automated tests: **31 passed, 0 failed** at this checkpoint.
 - Validation includes password-screening helper tests, payment-record integrity tests, contest-results tally/ranking tests, Deno type-check of the proposed signup Edge Function, TypeScript and Vite build.
-- This validates branch source at that checkpoint; it does not prove that a draft Supabase function or migration is deployed or that production records match provider records.
+- [Vercel preview — READY](https://steezevotes-enf8afox3-livingstondelpys-projects.vercel.app) for commit `a7e95cd`.
+- This validates the integration-branch source at the checkpoint; it does not prove that a draft Supabase function or migration is deployed, or that production records match the Paystack provider ledger.
 
 ## Workstream status
 
