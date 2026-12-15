@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
 import { 
   X, 
@@ -199,7 +200,8 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
         <div className="mt-3.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img
-              src={nominee.photoUrl}
+              src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
+              onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT'); }}
               alt={nominee.name}
               className="w-9 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
             />
