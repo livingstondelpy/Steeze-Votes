@@ -49,7 +49,7 @@ function getClientIp(req: Request): string | null {
   return ip.length > 0 && ip.length <= 128 ? ip : null;
 }
 function isDuplicateEmail(error: { status?: number; code?: string; message?: string }) {
-  return error.status === 422 || /already registered|already exists|email_exists|user already/i.test(error.message ?? "") || error.code === "email_exists";
+  return /already registered|already exists|email_exists|user already/i.test(error.message ?? "") || error.code === "email_exists";
 }
 
 Deno.serve(async (req: Request) => {
@@ -145,9 +145,9 @@ Deno.serve(async (req: Request) => {
     options: { emailRedirectTo: redirectTo },
   });
 
-  if (mailError && !createError) {
+  if (mailError) {
     console.error("secure-organizer-signup: confirmation email failed", mailError.code ?? "unknown");
-    return reply(503, { error: "The account was created but the confirmation email could not be sent. Please try again with the same email address." }, origin, "10");
+    return reply(503, { error: "We could not send a confirmation email. If a pending account exists, try again shortly or contact support." }, origin, "60");
   }
   // Same success response for new and existing addresses to reduce account enumeration.
   return reply(202, GENERIC_SUCCESS, origin);
