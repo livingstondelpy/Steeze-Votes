@@ -1,3 +1,4 @@
+import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
 import { 
   X, 
@@ -137,7 +138,8 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
           {/* Target Nominee Banner */}
           <div className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 border border-gray-100">
             <img
-              src={nominee.photoUrl}
+              src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
+              onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT'); }}
               alt={nominee.name}
               className="w-12 h-12 rounded-xl object-cover border border-gray-200"
             />
