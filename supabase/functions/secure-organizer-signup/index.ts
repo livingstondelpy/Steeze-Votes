@@ -4,7 +4,7 @@ import { hmacSha256Hex, screenPassword } from "../_shared/passwordSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
-  message: "If this email address can be registered, a confirmation email will be sent. Check your inbox and spam folder. Your organizer profile remains pending until an administrator approves it.",
+  message: "If registration can proceed, a confirmation email will be sent. Check your inbox and spam folder. If no email arrives after a few minutes, retry or contact support. Your organizer profile remains pending until an administrator approves it.",
 };
 const ALLOWED_DEPLOYMENT_ORIGIN = /^https:\/\/steezevotes(?:-[a-z0-9-]+)?-livingstondelpys-projects\.vercel\.app$/i;
 const FIXED_ORIGINS = new Set([
@@ -154,9 +154,10 @@ Deno.serve(async (req: Request) => {
   });
 
   if (mailError) {
+    // Keep the public response identical for new, duplicate, and already-confirmed addresses.
+    // Server logs retain the error code without logging email, password, or request content.
     console.error("secure-organizer-signup: confirmation email failed", mailError.code ?? "unknown");
-    return reply(503, { error: "We could not send a confirmation email. If a pending account exists, try again shortly or contact support." }, origin, "60");
   }
-  // Same success response for new and existing addresses to reduce account enumeration.
+  // Same HTTP status and response body for new and existing addresses to reduce enumeration.
   return reply(202, GENERIC_SUCCESS, origin);
 });
