@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteRecord, PayoutRequest, PayoutStatus, AdminAuditLog } from '../../types';
 import { store } from '../../lib/store';
+import { auditPaymentIntegrity } from '../../lib/paymentReconciliation';
 
 interface RssAdminPortalProps {
   contests: Contest[];
@@ -163,6 +164,16 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * (1 - commissionRate)).toFixed(2);
   const totalPlatformVotes = nominees.reduce((sum, nominee) => sum + Number(nominee.voteCount || 0), 0);
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
+
+  // Read-only record-level consistency audit. It never calls Paystack or mutates live records.
+  const paymentAudit = auditPaymentIntegrity(transactions, nominees);
+  const paymentAuditStatus = paymentAudit.issues.some((issue) => issue.code !== 'transaction_window_truncated')
+    ? 'ATTENTION'
+    : paymentAudit.loadedTransactionCount === 0
+      ? 'NOT RUN'
+      : paymentAudit.completeEnoughForNomineeComparison
+        ? 'NO LOCAL MISMATCHES'
+        : 'PARTIAL SAMPLE';
 
   const handleResolveAnomaly = async (anomalyId: string) => {
     const note = selectedAnomalyId === anomalyId ? anomalyResolutionNote.trim() : '';
@@ -655,6 +666,34 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <div className="flex items-center gap-2 mb-3"><ShieldCheck className="w-5 h-5 text-slate-500" /><h3 className="font-bold text-slate-900">Admin operational signals</h3></div>
                 <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${unresolvedAnomalies.length ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{unresolvedAnomalies.length ? 'ATTENTION' : 'NO OPEN ANOMALIES'}</span>
                 <p className="text-sm text-slate-600 mt-3">{unresolvedAnomalies.length} unresolved voting anomaly alert(s); {pendingContests.length} contest(s) awaiting review; {pendingPayouts.length} payout(s) awaiting action.</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1"><Scale className="w-5 h-5 text-slate-600" /><h3 className="font-bold text-slate-900">Payment Integrity Reconciliation</h3></div>
+                    <p className="text-sm text-slate-600">Read-only checks against transaction and nominee records already loaded into this admin session.</p>
+                  </div>
+                  <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${paymentAuditStatus === 'ATTENTION' ? 'bg-rose-100 text-rose-800' : paymentAuditStatus === 'NO LOCAL MISMATCHES' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{paymentAuditStatus}</span>
+                </div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Rows loaded</p><p className="text-lg font-bold text-slate-900 tabular-nums">{paymentAudit.loadedTransactionCount.toLocaleString()}</p></div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Successful payments</p><p className="text-lg font-bold text-slate-900 tabular-nums">{paymentAudit.successfulTransactionCount.toLocaleString()}</p></div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Successful vote credits (tx rows)</p><p className="text-lg font-bold text-slate-900 tabular-nums">{paymentAudit.successfulVoteCount.toLocaleString()}</p></div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3"><p className="text-[11px] text-slate-500">Successful charges (GH₵)</p><p className="text-lg font-bold text-slate-900 tabular-nums">{paymentAudit.successfulChargeAmountGhs.toFixed(2)}</p></div>
+                </div>
+                {paymentAudit.issues.length > 0 ? (
+                  <div className="space-y-2">
+                    {paymentAudit.issues.map((issue) => (
+                      <div key={issue.code} className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                        <p className="text-xs font-bold text-amber-950">{issue.code.replaceAll('_', ' ').toUpperCase()} · {issue.count}</p>
+                        <p className="text-xs text-amber-900 mt-1">{issue.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3">No local consistency mismatches were found in the loaded records.</p>
+                )}
+                <p className="text-[11px] text-slate-500">Scope: local database row consistency only. This panel does not independently verify Paystack, query older records beyond the current 1,000-row admin limit, or prove that a failed credit can be safely retried.</p>
               </div>
               <div className="bg-white p-5 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2 mb-3"><AlertTriangle className="w-5 h-5 text-amber-600" /><h3 className="font-bold text-slate-900">Deployment / build monitoring</h3></div>
