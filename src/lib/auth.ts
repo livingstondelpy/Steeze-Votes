@@ -162,74 +162,44 @@ export async function signUpOrganizer(params: {
     }
 
     const cleanEmail = params.email.trim().toLowerCase();
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password: params.password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/organizer`,
-        data: {
-          account_type: 'organizer',
-          organization_name: params.organizationName.trim(),
-          contact_phone: params.contactPhone.trim(),
-          momo_number: params.momoNumber.trim(),
-          momo_network: params.momoNetwork,
-        },
+    const { data, error } = await supabase.functions.invoke('secure-organizer-signup', {
+      body: {
+        email: cleanEmail,
+        password: params.password,
+        organizationName: params.organizationName.trim(),
+        contactPhone: params.contactPhone.trim(),
+        momoNumber: params.momoNumber.trim(),
+        momoNetwork: params.momoNetwork,
+        agreedToTerms: params.agreedToTerms,
       },
     });
-    if (error) return { success: false, message: error.message };
-    if (!data.user) return { success: false, message: 'Signup failed to create a user account.' };
 
-    // Supabase may return a user-shaped response for an email that already exists,
-    // without issuing a session. Do not tell the user a new password/account was created.
-    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    if (error) {
+      let detail: any = null;
+      try {
+        const context = (error as any).context;
+        if (context && typeof context.clone === 'function') {
+          detail = await context.clone().json();
+        } else if (context && typeof context.json === 'function') {
+          detail = await context.json();
+        }
+      } catch { /* use the SDK error message */ }
       return {
         success: false,
-        message: 'An account with this email already exists. Sign in with its existing password, or select “Forgot Password?” to set a new one. Registering again does not change an existing password.',
+        message: detail?.error || error.message || 'Secure registration is temporarily unavailable. Please try again shortly.',
       };
     }
-
-    // The database trigger creates a pending organizer profile and role. Never auto-approve
-    // public registrations or create a local-only organizer record.
-    if (!data.session) {
-      return {
-        success: true,
-        message: 'Your organizer account has been created. Check your email to confirm the address. Your profile will remain pending until the platform administrator reviews it.',
-      };
+    if (!data?.success) {
+      return { success: false, message: data?.error || 'Secure registration could not be completed.' };
     }
 
-    const { data: orgRow, error: profileError } = await supabase
-      .from('organizers')
-      .select('*')
-      .eq('id', data.user.id)
-      .maybeSingle();
-    if (profileError) {
-      await supabase.auth.signOut();
-      return { success: false, message: `Account created, but the organizer profile could not be loaded: ${profileError.message}` };
-    }
-    if (!orgRow) {
-      await supabase.auth.signOut();
-      return { success: false, message: 'Account created, but the organizer profile has not appeared yet. Please sign out and sign in again.' };
-    }
-
-    const organizer: OrganizerAccount = {
-      id: orgRow.id,
-      email: orgRow.email,
-      organizationName: orgRow.organization_name,
-      contactPhone: orgRow.contact_phone,
-      momoNumber: orgRow.momo_number,
-      momoNetwork: orgRow.momo_network,
-      status: orgRow.status,
-      profilePictureUrl: orgRow.profile_picture_url || undefined,
-      bio: orgRow.bio || undefined,
-      createdAt: orgRow.created_at,
-    };
-    // New public organizer profiles require administrator approval; do not leave a
-    // pending account with an active authenticated browser session.
-    await supabase.auth.signOut();
+    // The controlled server endpoint creates the Auth user without issuing a browser session.
+    // Email confirmation and admin approval remain required before organizer access is granted.
     return {
       success: true,
-      message: 'Organizer account created. Your profile is pending platform review. You can sign in after an administrator approves it.',
-      organizer,
+      message: typeof data.message === 'string'
+        ? data.message
+        : 'Registration request accepted. Check your email for confirmation. Your organizer profile remains pending administrator approval.',
     };
   } catch (err: any) {
     return { success: false, message: err?.message || 'Failed to complete organizer registration.' };
