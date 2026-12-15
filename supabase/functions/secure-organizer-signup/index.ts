@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { screenPassword } from "../_shared/passwordSecurity.ts";
+import { hmacSha256Hex, screenPassword } from "../_shared/passwordSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
@@ -36,6 +36,17 @@ function cleanString(value: unknown, max: number) {
 }
 function validEmail(value: string) {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+async function hashBucket(secret: string, value: string) {
+  return await hmacSha256Hex(secret, value);
+}
+function getClientIp(req: Request): string | null {
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  // Reverse proxies append their observed client address to this chain; use the last value.
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
+  const ip = cfIp || realIp || forwarded || "";
+  return ip.length > 0 && ip.length <= 128 ? ip : null;
 }
 function isDuplicateEmail(error: { status?: number; code?: string; message?: string }) {
   return error.status === 422 || /already registered|already exists|email_exists|user already/i.test(error.message ?? "") || error.code === "email_exists";
@@ -81,13 +92,30 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Use a password between 12 and 128 characters." }, origin);
   }
 
+  const clientIp = getClientIp(req);
+  if (!clientIp) return reply(503, { error: "We could not safely verify this registration request. Please try again shortly." }, origin, "60");
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const ipKey = `ip:${await hashBucket(serviceKey, clientIp)}`;
+  const emailKey = `email:${await hashBucket(serviceKey, email)}`;
+  const { data: rateAllowed, error: rateLimitError } = await admin.rpc("consume_secure_signup_rate_limit", {
+    p_ip_key: ipKey,
+    p_email_key: emailKey,
+  });
+  if (rateLimitError) {
+    console.error("secure-organizer-signup: rate limit check unavailable", rateLimitError.code ?? "unknown");
+    return reply(503, { error: "Registration security checks are temporarily unavailable. No account was created; try again shortly." }, origin, "60");
+  }
+  if (rateAllowed !== true) {
+    return reply(429, { error: "Too many registration attempts. Please wait before trying again." }, origin, "900");
+  }
+
   // Enforce the breach check on the server; browser-side checks alone are bypassable.
   const passwordStatus = await screenPassword(password);
   if (passwordStatus === "too_short") return reply(400, { error: "Use a password with at least 12 characters." }, origin);
   if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
   if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin, "10");
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const publicAuth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const metadata = {
     account_type: "organizer",
