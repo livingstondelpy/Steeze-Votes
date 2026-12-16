@@ -7,6 +7,8 @@
 - New passwords must be 8–128 characters. Known breached passwords are rejected. If the breach lookup is unavailable, the endpoint fails closed.
 - The proposed rate limiter stores HMAC-SHA-256 bucket keys rather than raw email/IP values and limits IP buckets to 10 attempts per 15 minutes and email buckets to 4 attempts per hour. Its SQL migration grants access only to `service_role`.
 
+The client now enforces an 8–128 character length range for organizer signup and reset forms. The organizer signup helper sends the new-account request to the server without performing a duplicate browser-side breach lookup; the Edge Function performs the authoritative breach screening. The existing admin and organizer login functions remain on Supabase `signInWithPassword` and do not call the new signup endpoint.
+
 ## What is not complete in the live project
 
 **The direct Auth bypass is not yet confirmed closed in production.** The Edge Function source and rate-limit migration are on the integration branch for review; they have not been deployed or applied in Supabase. The app must not be described as protected against direct Auth signup until the reviewed endpoint is deployed, the rate-limit migration is applied, public Auth signups are disabled, and a direct REST signup attempt is rejected.
