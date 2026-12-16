@@ -1,6 +1,6 @@
 /** Pure security helpers for organizer invitation signup; kept runtime-independent for unit tests. */
 export function validOrganizerEmail(value: string): boolean {
-  return value.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
 export function getTrustedClientIp(headers: Headers): string | null {
