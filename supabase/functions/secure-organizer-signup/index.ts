@@ -42,10 +42,8 @@ async function hashBucket(secret: string, value: string) {
 }
 function getClientIp(req: Request): string | null {
   const cfIp = req.headers.get("cf-connecting-ip")?.trim();
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  // Reverse proxies append their observed client address to this chain; use the last value.
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean).at(-1);
-  const ip = cfIp || realIp || forwarded || "";
+  // Trust only the platform's Cloudflare-observed address. Forwarded headers can be spoofed by clients.
+  const ip = cfIp || "";
   return ip.length > 0 && ip.length <= 128 ? ip : null;
 }
 function isDuplicateEmail(error: { status?: number; code?: string; message?: string }) {
@@ -81,15 +79,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const email = cleanString(body.email, 254).toLowerCase();
-  const organizationName = cleanString(body.organizationName, 100);
-  const contactPhone = cleanString(body.contactPhone, 32);
-  const momoNumber = cleanString(body.momoNumber, 32);
-  const momoNetwork = cleanString(body.momoNetwork, 12);
-  const phoneDigits = contactPhone.replace(/\D/g, "");
-  const momoDigits = momoNumber.replace(/\D/g, "");
-
   if (!validEmail(email)) {
     return reply(400, { error: "Enter a valid email address." }, origin);
+  }
+  if (body.agreedToTerms !== true) {
+    return reply(400, { error: "Accept the Organizer Terms & Conditions to request an invitation." }, origin);
   }
 
   const clientIp = getClientIp(req);
@@ -111,13 +105,12 @@ Deno.serve(async (req: Request) => {
   }
 
 
-  const publicAuth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   // Never accept a password or sensitive organizer metadata before email ownership is proven.
   // Supabase sends an invite link; the verified user sets their password and payout details afterward.
   const redirectTo = `${origin ?? Deno.env.get("APP_ORIGIN") ?? "https://steezevotes.vercel.app"}/organizer?complete=1`;
   const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo,
-    data: { account_type: "organizer", organizer_profile_pending: true },
+    data: { account_type: "organizer", organizer_profile_pending: true, organization_name: "Pending email verification", contact_phone: "", momo_number: "", momo_network: "MTN" },
   });
 
   if (inviteError && !isDuplicateEmail(inviteError)) {
