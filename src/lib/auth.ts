@@ -155,7 +155,7 @@ export async function signUpOrganizer(params: {
     // Do not rely on a browser-side breach lookup to protect account creation.
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.functions.invoke('secure-organizer-signup', {
-      body: { email: cleanEmail },
+      body: { email: cleanEmail, agreedToTerms: params.agreedToTerms },
     });
 
     if (error) {
