@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { OrganizerAccount } from '../types';
-import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from './passwordSecurity';
+import { passwordPolicyStatus, passwordSecurityMessage } from './passwordSecurity';
 
 export interface AuthUserRole {
   userId: string;
@@ -155,11 +155,12 @@ export async function signUpOrganizer(params: {
     return { success: false, message: 'Please accept the Organizer Terms & Conditions before creating an account.' };
   }
 
-  if (typeof params.password !== 'string' || params.password.length < MIN_PASSWORD_LENGTH || params.password.length > MAX_PASSWORD_LENGTH) {
-    return {
-      success: false,
-      message: `Use a password between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
-    };
+  if (typeof params.password !== 'string') {
+    return { success: false, message: 'Enter a valid password.' };
+  }
+  const passwordPolicy = passwordPolicyStatus(params.password);
+  if (passwordPolicy !== 'safe') {
+    return { success: false, message: passwordSecurityMessage(passwordPolicy) };
   }
 
   try {
