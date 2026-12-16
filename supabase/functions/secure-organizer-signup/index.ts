@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { hmacSha256Hex, screenPassword } from "../_shared/passwordSecurity.ts";
+import { hmacSha256Hex, screenPassword, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "../_shared/passwordSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
@@ -96,8 +96,8 @@ Deno.serve(async (req: Request) => {
       body.agreedToTerms !== true) {
     return reply(400, { error: "Check the organization name, email, phone, MoMo network, and terms acceptance." }, origin);
   }
-  if (password.length < 8 || password.length > 128) {
-    return reply(400, { error: "Use a password between 8 and 128 characters." }, origin);
+  if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+    return reply(400, { error: `Use a password between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.` }, origin);
   }
 
   const clientIp = getClientIp(req);
@@ -120,7 +120,8 @@ Deno.serve(async (req: Request) => {
 
   // Enforce the breach check on the server; browser-side checks alone are bypassable.
   const passwordStatus = await screenPassword(password);
-  if (passwordStatus === "too_short") return reply(400, { error: "Use a password with at least 8 characters." }, origin);
+  if (passwordStatus === "too_short") return reply(400, { error: `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.` }, origin);
+  if (passwordStatus === "too_long") return reply(400, { error: `Use a password no longer than ${MAX_PASSWORD_LENGTH} characters.` }, origin);
   if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
   if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin, "10");
 
