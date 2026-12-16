@@ -109,5 +109,5 @@ test('password policy requires uppercase, lowercase, number, and symbol', () => 
 
 test('password policy uses UTF-8 byte length', () => {
   assert.equal(MAX_PASSWORD_BYTES, 72);
-  assert.equal(passwordPolicyStatus('A1!é' + 'a'.repeat(67)), 'too_long');
+  assert.equal(passwordPolicyStatus('A1!é' + 'a'.repeat(68)), 'too_long');
 });
