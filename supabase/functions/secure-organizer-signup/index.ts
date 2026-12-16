@@ -32,9 +32,6 @@ function reply(status: number, body: Record<string, unknown>, origin: string | n
   if (retryAfter) h["Retry-After"] = retryAfter;
   return new Response(JSON.stringify(body), { status, headers: h });
 }
-function cleanString(value: unknown, max: number) {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
-}
 async function hashBucket(secret: string, value: string) {
   return await hmacSha256Hex(secret, value);
 }
