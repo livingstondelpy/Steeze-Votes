@@ -7,6 +7,8 @@
 - **The direct Auth bypass is not yet closed in the live project.** Public signup must remain treated as bypassable until the function is reviewed/deployed, the email-confirmation flow is proven, and Supabase's **Allow new users to sign up** setting is disabled.
 - Do not merge the integration branch into `main` before the rollout gates pass.
 
+Existing admin and organizer sign-in remains on the unchanged Supabase `signInWithPassword` path. Only new organizer registration is routed through this endpoint. The supported signup and reset forms enforce an 8–128 character range; the server endpoint independently enforces the same range for signup. The reset form still uses client-side breach screening, so this workaround is not Auth-wide password enforcement.
+
 ## Proposed controls
 
 1. Server-side password policy: require 8–128 characters and check the Pwned Passwords range API before account creation. Only the first five SHA-1 hash characters leave the function; the complete password and full hash are not sent to the external service. Lookup failure is fail-closed.
