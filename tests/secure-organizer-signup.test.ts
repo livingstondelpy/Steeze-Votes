@@ -83,3 +83,16 @@ test("rate-limit bucket keys use keyed HMAC and do not expose the input", async 
   assert.notEqual(first, rotated);
   assert.notEqual(first, raw);
 });
+
+
+test("malformed breach-range responses fail closed", async () => {
+  const status = await screenPassword("unique safe password 2026!", async () =>
+    new Response("this is not a valid range response", { status: 200 }));
+  assert.equal(status, "unavailable");
+});
+
+test("empty breach-range response is treated as a valid no-match response", async () => {
+  const status = await screenPassword("unique safe password 2026!", async () =>
+    new Response("", { status: 200 }));
+  assert.equal(status, "safe");
+});
