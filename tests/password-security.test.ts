@@ -27,7 +27,7 @@ test('eight-character passwords meet the minimum and are screened', async () => 
   let fetchCalled = false;
   const fakeFetch: typeof fetch = async () => {
     fetchCalled = true;
-    return new Response('00000000000000000000000000000000000:0\\r\\n', { status: 200 });
+    return new Response('00000000000000000000000000000000000:0\r\n', { status: 200 });
   };
 
   const result = await checkPasswordSecurity('Abc123!x', fakeFetch);
