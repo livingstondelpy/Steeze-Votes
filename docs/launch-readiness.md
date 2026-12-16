@@ -1,16 +1,16 @@
 # Steeze Votes — Launch Readiness Tracker
 
-Last updated: 15 December 2026. Scope: `integration/steeze-votes-consolidation` only. No merge into `main` and no production deployment is authorized by this tracker.
+Last updated: 16 December 2026. Scope: `integration/steeze-votes-consolidation` only. No merge into `main` and no production payment/payout function deployment is authorized by this tracker.
 
-## Latest verified application-code checkpoint
+## Latest application-code checkpoint
 
-- Integration commit: `a7e95cdfad75f302fdc466ecc147e050830f3afb`
-- [Integration Validation — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49441318255)
-- [Build and validate Steeze Votes — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49441318315)
-- Automated tests: **31 passed, 0 failed** at this checkpoint.
-- Validation includes password-screening helper tests, payment-record integrity tests, contest-results tally/ranking tests, Deno type-check of the proposed signup Edge Function, TypeScript and Vite build.
-- [Vercel preview — READY](https://steezevotes-enf8afox3-livingstondelpys-projects.vercel.app) for commit `a7e95cd`.
-- This validates the integration-branch source at the checkpoint; it does not prove that a draft Supabase function or migration is deployed, or that production records match the Paystack provider ledger.
+- Application-code commit: `1255716a7458b2f6e1e7c7521a388c054b628a97`.
+- [Build and validate Steeze Votes — PASS](https://vercel.com/livingstondelpys-projects/steezevotes/7bSXRkvtNobZPYhNesqUzFzyVncX).
+- [Integration Validation — PASS](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/49441318255) at the preceding checkpoint; the workflow is re-running for the updated source.
+- The updated test suite adds 8-character and 128-character password boundary checks on both client and server screening helpers, alongside payment-record integrity and contest-results tests.
+- The app's admin and organizer login paths still use Supabase `signInWithPassword`; no login credentials, Supabase Auth settings, or existing users were changed.
+- [Vercel preview — READY](https://steezevotes-f0rrzul4q-livingstondelpys-projects.vercel.app) for the code checkpoint with the password-screening-boundary comment change. Later tracker/documentation commits have separate previews; the current branch head is being validated.
+- The secure signup function and rate-limit migration remain review drafts, not live Supabase changes. This checkpoint does not prove confirmation-email delivery, closed direct-Auth signup bypass, or Paystack provider-ledger reconciliation.
 
 ## Workstream status
 
@@ -18,9 +18,9 @@ Production control: the custom domain `steezevotes.vercel.app` currently points 
 
 | Workstream | Current result | Evidence / blocker |
 |---|---|---|
-| Password security | IN PROGRESS — live rollout blocked | Organizer registration helper calls the new server-side screening endpoint on this branch. The Edge Function and rate-limit migration remain review drafts; they are not deployed/applied. Public Auth signup has not been confirmed disabled, and direct Auth REST rejection/email confirmation have not been tested. |
-| Payout safety | OPEN — high priority | Read-only live v5/v7 review found `held` missing from active-request and committed-amount checks. No payout-request rows currently exist, so state-transition tests remain unrun. Proposed exact fixes and the sandbox test matrix are documented; no live payout was sent. |
-| Payment reconciliation | PARTIAL — database check clean, provider comparison open | Read-only live database check passed for the current 3 successful rows: 26 votes, GH₵26.00 base, GH₵0.85 fee, GH₵26.85 charged; zero duplicate references, arithmetic errors, missing identifiers, broken links or nominee tally mismatches. No independent Paystack export comparison was performed, and this is not a lifetime ledger proof. |
+| Password security | IMPLEMENTED ON BRANCH — LIVE ROLLOUT BLOCKED | New organizer signup now relies on server-side leaked-password screening and enforces 8–128 characters. Signup/reset forms also enforce 8–128. Existing login remains on the unchanged Supabase sign-in path. The signup Edge Function and rate-limit migration remain review drafts; public Auth signup setting, confirmation email, and direct REST rejection are unverified. Password-reset leaked-password screening remains client-side and is not Auth-wide enforcement. |
+| Payout safety | PATCH PREPARED — HIGH PRIORITY OPEN | The source-fingerprinted patch is in [payout-held-state-patch.md](./payout-held-state-patch.md) for live function versions v5/v7. Live payout functions remain unchanged and no payout was sent. No payout rows exist, so end-to-end state-transition, webhook, and concurrency tests remain open. |
+| Payment reconciliation | PARTIAL — DATABASE CHECK CLEAN, PROVIDER COMPARISON OPEN | Read-only check repeated on 16 Dec 2026: 3 successful rows, 26 votes, GH₵26.00 base, GH₵0.85 fee and GH₵26.85 charged. No payout rows exist and the signup rate-limit table is not present in live Supabase. Independent comparison with Paystack's export is still required; database consistency is not provider-ledger proof. |
 | Contest results | IMPLEMENTED ON BRANCH — production data unverified | 31-test suite and build passed at the checkpoint above. Result audit requires ended/settled status, checks vote-counter consistency, handles ties, and blocks certificate generation when checks fail. No current production contest was independently audited because live database queries were unavailable. |
 | Contest/nominee images | FALLBACK IMPLEMENTED ON BRANCH — one stored upload confirmed | Deterministic branded title-card fallback is wired across organizer previews, contest cards, leaderboard/results views and voting modals. A read-only production query found one nominee photo persisted as a compressed JPEG data URL (~127 KB) and one nominee using an HTTPS image URL; the contest banner uses HTTPS. This confirms a stored upload exists but does not replace a visual preview test of upload, refresh and display. |
 | Technical monitoring | PARTIAL | Admin technical panel calls an admin-authenticated read-only API. GitHub Actions uses the public repository API (no token needed but rate-limited). Vercel deployment monitoring requires server-side `VERCEL_MONITOR_TOKEN`, which is not configured. Runtime logs open separately in Vercel rather than being streamed to the panel. The selected 7-day runtime-error query returned no errors at last check. |
@@ -29,9 +29,9 @@ Production control: the custom domain `steezevotes.vercel.app` currently points 
 
 ## Safe verification sequence
 
-1. Send `supabase/functions/secure-organizer-signup/index.ts`, its shared helper and `supabase/migrations/20261215130000_secure_organizer_signup_rate_limits.sql` to Claude for review. Do not deploy or apply them before review. Protected payment/payout Edge Functions must continue to use live Supabase source, not stale GitHub copies.
+1. Send `supabase/functions/secure-organizer-signup/index.ts`, its shared helper and `supabase/migrations/20261215130000_secure_organizer_signup_rate_limits.sql` to Claude for review. Keep the minimum at 8 and maximum at 128 characters; preserve the existing `signInWithPassword` login flow. Do not deploy or apply them before review. Protected payment/payout Edge Functions must continue to use live Supabase source, not stale GitHub copies.
 2. Confirm the signup confirmation email/redirect and pending-organizer trigger using a disposable account. Only after that passes, deploy the new signup function, apply its reviewed limiter migration, disable public Auth signups and prove a direct Auth REST signup is rejected while the form still works.
-3. Compare the payout-review packet with live function versions and test held requests, duplicate/reversal webhooks, provider-confirmed success and concurrent authorization in a safe sandbox. Do not use a real payout.
+3. Have Claude compare [payout-held-state-patch.md](./payout-held-state-patch.md) with live function versions and test held requests, duplicate/reversal webhooks, provider-confirmed success and concurrent authorization in a safe sandbox. Do not use a real payout.
 4. Compare successful platform transaction rows against Paystack's provider ledger for a defined time window; investigate every difference and confirm retry idempotency without double vote credit.
 5. Use a disposable ended contest with known votes and a tie to test the results audit/PDF. Verify live contests cannot produce a final certificate.
 6. Upload genuine contest and nominee photos in preview, refresh, and confirm persistence in organizer and public screens. Check broken-image fallback and observe database payload size.
