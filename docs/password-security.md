@@ -9,6 +9,12 @@
 
 The client now enforces an 8–128 character length range for organizer signup and reset forms. The organizer signup helper sends the new-account request to the server without performing a duplicate browser-side breach lookup; the Edge Function performs the authoritative breach screening. The existing admin and organizer login functions remain on Supabase `signInWithPassword` and do not call the new signup endpoint.
 
+## Native Supabase limitation on the current plan
+
+The connected Supabase organization currently reports the **Free** plan, and the live Supabase security scan reports native leaked-password protection as disabled. Supabase's current [password security documentation](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) states that native leaked-password protection is available on Pro and above. Do not represent the custom signup endpoint as a substitute for Auth-wide protection. Before upgrading or changing any Auth password-strength settings, account for the risk that stricter global password requirements can affect existing users with weaker passwords; this branch has intentionally left Auth settings unchanged.
+
+The [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) can restrict which accounts are created, but its documented event is a user record and request metadata, not a general plaintext-password validation hook. It does not by itself provide a substitute for native leaked-password checks across every Auth password-update path.
+
 ## What is not complete in the live project
 
 **The direct Auth bypass is not yet confirmed closed in production.** The Edge Function source and rate-limit migration are on the integration branch for review; they have not been deployed or applied in Supabase. The app must not be described as protected against direct Auth signup until the reviewed endpoint is deployed, the rate-limit migration is applied, public Auth signups are disabled, and a direct REST signup attempt is rejected.
