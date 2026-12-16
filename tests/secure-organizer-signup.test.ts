@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hmacSha256Hex, parsePwnedRangeResponse, screenPassword, sha1Hex } from "../supabase/functions/_shared/passwordSecurity.ts";
+import { hmacSha256Hex, parsePwnedRangeResponse, screenPassword, sha1Hex, passwordPolicyStatus, MAX_PASSWORD_BYTES } from "../supabase/functions/_shared/passwordSecurity.ts";
 
 test("server helper produces a 40-character SHA-1 digest", async () => {
   assert.equal(await sha1Hex("password"), "5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8");
@@ -26,9 +26,9 @@ test("eight-character passwords meet the minimum and are screened", async () => 
   assert.equal(called, true);
 });
 
-test("passwords longer than 128 characters are rejected without a network request", async () => {
+test("passwords longer than 72 UTF-8 bytes are rejected without a network request", async () => {
   let called = false;
-  const status = await screenPassword("a".repeat(129), async () => {
+  const status = await screenPassword("Abc123!x".repeat(10), async () => {
     called = true;
     return new Response("");
   });
@@ -61,7 +61,7 @@ test("compromised password is identified using only a five-character hash prefix
 });
 
 test("a safe password passes when the exact suffix is absent", async () => {
-  const status = await screenPassword("new unique passphrase 93! purple", async () =>
+  const status = await screenPassword("Unique safe passphrase 93! purple", async () =>
     new Response("11111111111111111111111111111111111:0\n"));
   assert.equal(status, "safe");
 });
@@ -94,4 +94,17 @@ test("empty breach-range response is treated as a valid no-match response", asyn
   const status = await screenPassword("unique safe password 2026!", async () =>
     new Response("", { status: 200 }));
   assert.equal(status, "safe");
+});
+
+test("server password policy requires all four character classes", () => {
+  assert.equal(passwordPolicyStatus("Abc123!x"), "safe");
+  assert.equal(passwordPolicyStatus("abcdefg1!"), "weak");
+  assert.equal(passwordPolicyStatus("ABCDEFG1!"), "weak");
+  assert.equal(passwordPolicyStatus("Abcdefg!"), "weak");
+  assert.equal(passwordPolicyStatus("Abcdefg1"), "weak");
+});
+
+test("server password policy measures UTF-8 bytes, not JavaScript characters", () => {
+  assert.equal(passwordPolicyStatus("A1!é" + "a".repeat(67)), "too_long");
+  assert.equal(MAX_PASSWORD_BYTES, 72);
 });
