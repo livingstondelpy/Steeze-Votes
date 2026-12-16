@@ -4,6 +4,8 @@ import {
   checkPasswordSecurity,
   getPwnedPasswordCount,
   sha1Hex,
+  passwordPolicyStatus,
+  MAX_PASSWORD_BYTES,
 } from '../src/lib/passwordSecurity';
 
 test('SHA-1 hashing matches the published Pwned Passwords example', async () => {
@@ -35,9 +37,9 @@ test('eight-character passwords meet the minimum and are screened', async () => 
   assert.equal(fetchCalled, true);
 });
 
-test('passwords longer than 128 characters are rejected without a breach lookup', async () => {
+test('passwords longer than 72 UTF-8 bytes are rejected without a breach lookup', async () => {
   let fetchCalled = false;
-  const result = await checkPasswordSecurity('a'.repeat(129), async () => {
+  const result = await checkPasswordSecurity('Abc123!x'.repeat(10), async () => {
     fetchCalled = true;
     return new Response('', { status: 200 });
   });
@@ -95,4 +97,17 @@ test('breach service failures fail closed', async () => {
   };
   const result = await checkPasswordSecurity('A-long-example-password-789!', throwingFetch);
   assert.equal(result.status, 'unavailable');
+});
+
+test('password policy requires uppercase, lowercase, number, and symbol', () => {
+  assert.equal(passwordPolicyStatus('Abc123!x'), 'safe');
+  assert.equal(passwordPolicyStatus('abcdefg1!'), 'weak');
+  assert.equal(passwordPolicyStatus('ABCDEFG1!'), 'weak');
+  assert.equal(passwordPolicyStatus('Abcdefg!'), 'weak');
+  assert.equal(passwordPolicyStatus('Abcdefg1'), 'weak');
+});
+
+test('password policy uses UTF-8 byte length', () => {
+  assert.equal(MAX_PASSWORD_BYTES, 72);
+  assert.equal(passwordPolicyStatus('A1!é' + 'a'.repeat(67)), 'too_long');
 });
