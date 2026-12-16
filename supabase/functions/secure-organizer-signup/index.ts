@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { hmacSha256Hex, screenPassword, passwordPolicyStatus, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from "../_shared/passwordSecurity.ts";
+import { hmacSha256Hex } from "../_shared/passwordSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
@@ -81,7 +81,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const email = cleanString(body.email, 254).toLowerCase();
-  const password = typeof body.password === "string" ? body.password : "";
   const organizationName = cleanString(body.organizationName, 100);
   const contactPhone = cleanString(body.contactPhone, 32);
   const momoNumber = cleanString(body.momoNumber, 32);
@@ -89,17 +88,9 @@ Deno.serve(async (req: Request) => {
   const phoneDigits = contactPhone.replace(/\D/g, "");
   const momoDigits = momoNumber.replace(/\D/g, "");
 
-  if (!validEmail(email) || !organizationName || organizationName.length < 2 ||
-      phoneDigits.length < 9 || phoneDigits.length > 15 ||
-      momoDigits.length < 9 || momoDigits.length > 15 ||
-      !["MTN", "Telecel", "AT"].includes(momoNetwork) ||
-      body.agreedToTerms !== true) {
-    return reply(400, { error: "Check the organization name, email, phone, MoMo network, and terms acceptance." }, origin);
+  if (!validEmail(email)) {
+    return reply(400, { error: "Enter a valid email address." }, origin);
   }
-  const passwordPolicy = passwordPolicyStatus(password);
-  if (passwordPolicy === "too_short") return reply(400, { error: `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.` }, origin);
-  if (passwordPolicy === "too_long") return reply(400, { error: `Use a password no longer than ${MAX_PASSWORD_BYTES} UTF-8 bytes.` }, origin);
-  if (passwordPolicy === "weak") return reply(400, { error: "Use uppercase and lowercase letters, a number, and a symbol." }, origin);
 
   const clientIp = getClientIp(req);
   if (!clientIp) return reply(503, { error: "We could not safely verify this registration request. Please try again shortly." }, origin, "60");
@@ -119,48 +110,23 @@ Deno.serve(async (req: Request) => {
     return reply(429, { error: "Too many registration attempts. Please wait before trying again." }, origin, "900");
   }
 
-  // Enforce the breach check on the server; browser-side checks alone are bypassable.
-  const passwordStatus = await screenPassword(password);
-  if (passwordStatus === "too_short") return reply(400, { error: `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.` }, origin);
-  if (passwordStatus === "too_long") return reply(400, { error: `Use a password no longer than ${MAX_PASSWORD_BYTES} UTF-8 bytes.` }, origin);
-  if (passwordStatus === "weak") return reply(400, { error: "Use uppercase and lowercase letters, a number, and a symbol." }, origin);
-  if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
-  if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin, "10");
 
   const publicAuth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const metadata = {
-    account_type: "organizer",
-    organization_name: organizationName,
-    contact_phone: contactPhone,
-    momo_number: momoNumber,
-    momo_network: momoNetwork,
-  };
-
-  const { error: createError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: false,
-    user_metadata: metadata,
+  // Never accept a password or sensitive organizer metadata before email ownership is proven.
+  // Supabase sends an invite link; the verified user sets their password and payout details afterward.
+  const redirectTo = `${origin ?? Deno.env.get("APP_ORIGIN") ?? "https://steezevotes.vercel.app"}/organizer?complete=1`;
+  const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo,
+    data: { account_type: "organizer", organizer_profile_pending: true },
   });
 
-  if (createError && !isDuplicateEmail(createError)) {
-    console.error("secure-organizer-signup: createUser failed", createError.code ?? createError.status ?? "unknown");
+  if (inviteError && !isDuplicateEmail(inviteError)) {
+    console.error("secure-organizer-signup: invite failed", inviteError.code ?? inviteError.status ?? "unknown");
     return reply(503, { error: "Could not complete registration. Please try again shortly." }, origin, "10");
   }
 
-  // Admin-created users still need the normal Supabase confirmation email.
-  const redirectTo = `${origin ?? Deno.env.get("APP_ORIGIN") ?? "https://steezevotes.vercel.app"}/organizer`;
-  const { error: mailError } = await publicAuth.auth.resend({
-    type: "signup",
-    email,
-    options: { emailRedirectTo: redirectTo },
-  });
-
-  if (mailError) {
-    // Keep the public response identical for new, duplicate, and already-confirmed addresses.
-    // Server logs retain the error code without logging email, password, or request content.
-    console.error("secure-organizer-signup: confirmation email failed", mailError.code ?? "unknown");
-  }
-  // Same HTTP status and response body for new and existing addresses to reduce enumeration.
+  // Do not resend an invite for duplicate addresses. In particular, never send a confirmation
+  // email for an existing unconfirmed account whose password may have been chosen by someone else.
+  // Duplicate and new addresses receive the same response to reduce account enumeration.
   return reply(202, GENERIC_SUCCESS, origin);
 });
