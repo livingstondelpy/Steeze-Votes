@@ -141,11 +141,6 @@ export async function signInOrganizer(
  */
 export async function signUpOrganizer(params: {
   email: string;
-  password: string;
-  organizationName: string;
-  contactPhone: string;
-  momoNumber: string;
-  momoNetwork: 'MTN' | 'Telecel' | 'AT';
   agreedToTerms: boolean;
 }): Promise<{ success: boolean; message: string; organizer?: OrganizerAccount }> {
   if (!isSupabaseConfigured()) {
@@ -155,28 +150,12 @@ export async function signUpOrganizer(params: {
     return { success: false, message: 'Please accept the Organizer Terms & Conditions before creating an account.' };
   }
 
-  if (typeof params.password !== 'string') {
-    return { success: false, message: 'Enter a valid password.' };
-  }
-  const passwordPolicy = passwordPolicyStatus(params.password);
-  if (passwordPolicy !== 'safe') {
-    return { success: false, message: passwordSecurityMessage(passwordPolicy) };
-  }
-
   try {
     // The server endpoint is the authoritative leaked-password check.
     // Do not rely on a browser-side breach lookup to protect account creation.
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.functions.invoke('secure-organizer-signup', {
-      body: {
-        email: cleanEmail,
-        password: params.password,
-        organizationName: params.organizationName.trim(),
-        contactPhone: params.contactPhone.trim(),
-        momoNumber: params.momoNumber.trim(),
-        momoNetwork: params.momoNetwork,
-        agreedToTerms: params.agreedToTerms,
-      },
+      body: { email: cleanEmail },
     });
 
     if (error) {
@@ -198,16 +177,60 @@ export async function signUpOrganizer(params: {
       return { success: false, message: data?.error || 'Secure registration could not be completed.' };
     }
 
-    // The controlled server endpoint creates the Auth user without issuing a browser session.
-    // Email confirmation and admin approval remain required before organizer access is granted.
+    // The controlled endpoint sends an invitation without accepting a password or organizer profile data.
+    // The invite recipient sets the password and submits profile/payout details after email verification.
     return {
       success: true,
       message: typeof data.message === 'string'
         ? data.message
-        : 'Registration request accepted. Check your email for confirmation. Your organizer profile remains pending administrator approval.',
+        : 'If registration can proceed, an invitation email will be sent. Open it to verify your email, set your password, and complete your organizer profile.',
     };
   } catch (err: any) {
     return { success: false, message: err?.message || 'Failed to complete organizer registration.' };
+  }
+}
+
+
+/** Complete organizer registration only from a verified invite session. */
+export async function completeOrganizerProfile(params: {
+  password: string;
+  organizationName: string;
+  contactPhone: string;
+  momoNumber: string;
+  momoNetwork: 'MTN' | 'Telecel' | 'AT';
+  agreedToTerms: boolean;
+}): Promise<{ success: boolean; message: string }> {
+  if (!isSupabaseConfigured()) return { success: false, message: 'Supabase credentials not configured in environment.' };
+  try {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const session = sessionData.session;
+    if (sessionError || !session?.access_token) {
+      return { success: false, message: 'Open the invitation link from your email first, then complete your profile.' };
+    }
+    const { data, error } = await supabase.functions.invoke('complete-organizer-profile', {
+      body: {
+        password: params.password,
+        organizationName: params.organizationName.trim(),
+        contactPhone: params.contactPhone.trim(),
+        momoNumber: params.momoNumber.trim(),
+        momoNetwork: params.momoNetwork,
+        agreedToTerms: params.agreedToTerms,
+      },
+    });
+    if (error) {
+      let detail: any = null;
+      try {
+        const context = (error as any).context;
+        if (context && typeof context.clone === 'function') detail = await context.clone().json();
+        else if (context && typeof context.json === 'function') detail = await context.json();
+      } catch { /* use SDK message */ }
+      return { success: false, message: detail?.error || error.message || 'Could not complete organizer profile.' };
+    }
+    if (!data?.success) return { success: false, message: data?.error || 'Could not complete organizer profile.' };
+    await supabase.auth.signOut();
+    return { success: true, message: data.message || 'Profile submitted for administrator approval. You can sign in after approval.' };
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Could not complete organizer profile.' };
   }
 }
 
