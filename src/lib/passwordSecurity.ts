@@ -11,10 +11,12 @@
  */
 
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 128;
 
 export type PasswordSecurityStatus =
   | 'safe'
   | 'too_short'
+  | 'too_long'
   | 'compromised'
   | 'unavailable';
 
@@ -63,6 +65,9 @@ export async function checkPasswordSecurity(
   if (password.length < MIN_PASSWORD_LENGTH) {
     return { status: 'too_short' };
   }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return { status: 'too_long' };
+  }
 
   try {
     const hash = await sha1Hex(password);
@@ -98,6 +103,8 @@ export function passwordSecurityMessage(status: PasswordSecurityStatus): string 
   switch (status) {
     case 'too_short':
       return `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.`;
+    case 'too_long':
+      return `Use a password no longer than ${MAX_PASSWORD_LENGTH} characters.`;
     case 'compromised':
       return 'This password has appeared in known data breaches. Please choose a different password.';
     case 'unavailable':
