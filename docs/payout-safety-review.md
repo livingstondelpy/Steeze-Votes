@@ -65,6 +65,8 @@ All payout provider tests require a safe sandbox/test facility. Do not run these
 5. Keep real payouts disabled during testing. Do not mark this section PASS based on the UI-only payout simulation panel.
 
 
+The source fingerprints and a compact patch packet are now recorded in [`docs/payout-held-state-patch.md`](./payout-held-state-patch.md). It targets only the live v5/v7 source versions identified above; it does not change the runtime function files or live Supabase functions.
+
 ## Exact proposed live-source corrections for Claude review
 
 These are targeted proposed changes, not deployed code. Apply them only after reviewing the live source hashes above and confirming the one-payout-per-contest model.
