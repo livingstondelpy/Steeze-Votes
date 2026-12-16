@@ -11,17 +11,23 @@ export async function sha1Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
-export function parsePwnedRangeResponse(sha1Hash: string, body: string): number {
-  if (!/^[0-9A-F]{40}$/i.test(sha1Hash)) return 0;
+export function parsePwnedRangeResponse(sha1Hash: string, body: string): number | null {
+  if (!/^[0-9A-F]{40}$/i.test(sha1Hash)) return null;
   const expectedSuffix = sha1Hash.slice(5).toUpperCase();
-  for (const line of body.split(/\r?\n/)) {
+  let matchedCount = 0;
+  for (const rawLine of body.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
     const separator = line.indexOf(":");
-    if (separator < 0) continue;
-    if (line.slice(0, separator).trim().toUpperCase() !== expectedSuffix) continue;
-    const count = Number(line.slice(separator + 1).trim());
-    return Number.isSafeInteger(count) && count > 0 ? count : 0;
+    if (separator < 0) return null;
+    const suffix = line.slice(0, separator).trim().toUpperCase();
+    const rawCount = line.slice(separator + 1).trim();
+    if (!/^[0-9A-F]{35}$/.test(suffix) || !/^\d+$/.test(rawCount)) return null;
+    const count = Number(rawCount);
+    if (!Number.isSafeInteger(count)) return null;
+    if (suffix === expectedSuffix) matchedCount = count;
   }
-  return 0;
+  return matchedCount;
 }
 
 export async function screenPassword(
@@ -43,7 +49,9 @@ export async function screenPassword(
         signal: controller.signal,
       });
       if (!response.ok) return "unavailable";
-      return parsePwnedRangeResponse(hash, await response.text()) > 0 ? "compromised" : "safe";
+      const count = parsePwnedRangeResponse(hash, await response.text());
+      if (count === null) return "unavailable";
+      return count > 0 ? "compromised" : "safe";
     } finally {
       clearTimeout(timeout);
     }
