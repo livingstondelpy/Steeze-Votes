@@ -3,7 +3,8 @@
  * Only the first five SHA-1 characters leave this runtime (Pwned Passwords k-anonymity).
  */
 export const MIN_PASSWORD_LENGTH = 8;
-export type PasswordScreenStatus = "safe" | "too_short" | "compromised" | "unavailable";
+export const MAX_PASSWORD_LENGTH = 128;
+export type PasswordScreenStatus = "safe" | "too_short" | "too_long" | "compromised" | "unavailable";
 
 export async function sha1Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(value));
@@ -28,6 +29,7 @@ export async function screenPassword(
   fetcher: typeof fetch = fetch,
 ): Promise<PasswordScreenStatus> {
   if (password.length < MIN_PASSWORD_LENGTH) return "too_short";
+  if (password.length > MAX_PASSWORD_LENGTH) return "too_long";
   try {
     const hash = await sha1Hex(password);
     const controller = new AbortController();
