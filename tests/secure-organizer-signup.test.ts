@@ -26,6 +26,16 @@ test("eight-character passwords meet the minimum and are screened", async () => 
   assert.equal(called, true);
 });
 
+test("passwords longer than 128 characters are rejected without a network request", async () => {
+  let called = false;
+  const status = await screenPassword("a".repeat(129), async () => {
+    called = true;
+    return new Response("");
+  });
+  assert.equal(status, "too_long");
+  assert.equal(called, false);
+});
+
 test("short passwords are rejected without making a network request", async () => {
   let called = false;
   const status = await screenPassword("short", async () => { called = true; return new Response(""); });
