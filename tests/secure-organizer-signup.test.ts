@@ -8,7 +8,7 @@ test("server helper produces a 40-character SHA-1 digest", async () => {
 
 test("parser matches the candidate hash suffix and returns its count", () => {
   const hash = "ABCDE12345678901234567890123456789012345";
-  assert.equal(parsePwnedRangeResponse(hash, "FFFFF:1\n12345678901234567890123456789012345:17\n"), 17);
+  assert.equal(parsePwnedRangeResponse(hash, "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF:1\n12345678901234567890123456789012345:17\n"), 17);
 });
 
 test("zero-count range padding does not count as a breach", () => {
@@ -20,7 +20,7 @@ test("eight-character passwords meet the minimum and are screened", async () => 
   let called = false;
   const status = await screenPassword("Abc123!x", async () => {
     called = true;
-    return new Response("00000000000000000000000000000000000:0\\r\\n", { status: 200 });
+    return new Response("00000000000000000000000000000000000:0\r\n", { status: 200 });
   });
   assert.equal(status, "safe");
   assert.equal(called, true);
@@ -62,7 +62,7 @@ test("compromised password is identified using only a five-character hash prefix
 
 test("a safe password passes when the exact suffix is absent", async () => {
   const status = await screenPassword("new unique passphrase 93! purple", async () =>
-    new Response("1111111111111111111111111111111111111:0\n"));
+    new Response("11111111111111111111111111111111111:0\n"));
   assert.equal(status, "safe");
 });
 
@@ -83,7 +83,6 @@ test("rate-limit bucket keys use keyed HMAC and do not expose the input", async 
   assert.notEqual(first, rotated);
   assert.notEqual(first, raw);
 });
-
 
 test("malformed breach-range responses fail closed", async () => {
   const status = await screenPassword("unique safe password 2026!", async () =>
