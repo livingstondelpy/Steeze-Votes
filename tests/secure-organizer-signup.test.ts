@@ -16,6 +16,16 @@ test("zero-count range padding does not count as a breach", () => {
   assert.equal(parsePwnedRangeResponse(hash, "12345678901234567890123456789012345:0\n"), 0);
 });
 
+test("eight-character passwords meet the minimum and are screened", async () => {
+  let called = false;
+  const status = await screenPassword("Abc123!x", async () => {
+    called = true;
+    return new Response("00000000000000000000000000000000000:0\\r\\n", { status: 200 });
+  });
+  assert.equal(status, "safe");
+  assert.equal(called, true);
+});
+
 test("short passwords are rejected without making a network request", async () => {
   let called = false;
   const status = await screenPassword("short", async () => { called = true; return new Response(""); });
