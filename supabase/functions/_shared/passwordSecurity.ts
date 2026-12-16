@@ -3,8 +3,15 @@
  * Only the first five SHA-1 characters leave this runtime (Pwned Passwords k-anonymity).
  */
 export const MIN_PASSWORD_LENGTH = 8;
-export const MAX_PASSWORD_LENGTH = 128;
-export type PasswordScreenStatus = "safe" | "too_short" | "too_long" | "compromised" | "unavailable";
+export const MAX_PASSWORD_BYTES = 72;
+export type PasswordScreenStatus = "safe" | "too_short" | "too_long" | "weak" | "compromised" | "unavailable";
+
+export function passwordPolicyStatus(password: string): "safe" | "too_short" | "too_long" | "weak" {
+  if (password.length < MIN_PASSWORD_LENGTH) return "too_short";
+  if (new TextEncoder().encode(password).byteLength > MAX_PASSWORD_BYTES) return "too_long";
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) return "weak";
+  return "safe";
+}
 
 export async function sha1Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(value));
@@ -34,8 +41,8 @@ export async function screenPassword(
   password: string,
   fetcher: typeof fetch = fetch,
 ): Promise<PasswordScreenStatus> {
-  if (password.length < MIN_PASSWORD_LENGTH) return "too_short";
-  if (password.length > MAX_PASSWORD_LENGTH) return "too_long";
+  const policy = passwordPolicyStatus(password);
+  if (policy !== "safe") return policy;
   try {
     const hash = await sha1Hex(password);
     const controller = new AbortController();
