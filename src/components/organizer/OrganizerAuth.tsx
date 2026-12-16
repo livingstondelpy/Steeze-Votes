@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
 import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, passwordPolicyStatus, passwordSecurityMessage } from '../../lib/passwordSecurity';
-import { signInOrganizer, signUpOrganizer } from '../../lib/auth';
+import { signInOrganizer, signUpOrganizer, completeOrganizerProfile } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
 
@@ -17,7 +17,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
   onBackToHome,
   initialMode = 'login',
 }) => {
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset'>(() => new URLSearchParams(window.location.search).get('reset') === '1' ? 'reset' : initialMode);
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset' | 'complete'>(() => { const params = new URLSearchParams(window.location.search); return params.get('complete') === '1' ? 'complete' : params.get('reset') === '1' ? 'reset' : initialMode; });
 
   // Login State
   const [loginEmail, setLoginEmail] = useState('');
@@ -68,35 +68,63 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
     setError(null);
     setSuccessMsg(null);
     if (!agreedToTerms) {
-      setError('You must check the box agreeing to the Organizer Terms & Conditions to create an account.');
-      return;
-    }
-    const signupPolicy = passwordPolicyStatus(signupPassword);
-    if (signupPolicy !== 'safe') {
-      setError(passwordSecurityMessage(signupPolicy));
+      setError('You must agree to the Organizer Terms & Conditions to request an invitation.');
       return;
     }
     setLoading(true);
     try {
-      const result = await signUpOrganizer({
-        organizationName: signupOrgName,
-        email: signupEmail,
-        password: signupPassword,
-        contactPhone: signupPhone,
-        momoNumber: signupPhone,
-        momoNetwork: signupMomoNetwork,
-        agreedToTerms,
-      });
-      if (result.success && result.organizer && result.organizer.status === 'approved') {
-        onLoginSuccess(result.organizer);
-      } else if (result.success) {
-        setSuccessMsg(result.message || 'Account created. Check your email and await organizer approval.');
+      const result = await signUpOrganizer({ email: signupEmail, agreedToTerms });
+      if (result.success) {
+        setSuccessMsg(result.message || 'If registration can proceed, an invitation email will be sent.');
         setMode('login');
       } else {
         setError(result.message);
       }
     } catch (err: any) {
-      setError(err?.message || 'Organizer registration failed. Please try again.');
+      setError(err?.message || 'Organizer registration could not be started. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    if (!agreedToTerms) {
+      setError('You must agree to the Organizer Terms & Conditions to complete registration.');
+      return;
+    }
+    if (signupPassword !== resetPasswordConfirm) {
+      setError('The passwords do not match. Please re-enter them.');
+      return;
+    }
+    const policy = passwordPolicyStatus(signupPassword);
+    if (policy !== 'safe') {
+      setError(passwordSecurityMessage(policy));
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await completeOrganizerProfile({
+        password: signupPassword,
+        organizationName: signupOrgName,
+        contactPhone: signupPhone,
+        momoNumber: signupPhone,
+        momoNetwork: signupMomoNetwork,
+        agreedToTerms,
+      });
+      if (result.success) {
+        setSuccessMsg(result.message);
+        setSignupPassword('');
+        setResetPasswordConfirm('');
+        setMode('login');
+        window.history.replaceState({}, document.title, '/organizer');
+      } else {
+        setError(result.message);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Could not complete organizer registration. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -268,123 +296,67 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           </form>
         )}
 
-        {/* MODE 2: SIGNUP */}
+        {/* MODE 2: REQUEST EMAIL INVITATION */}
         {mode === 'signup' && (
           <form onSubmit={handleSignupSubmit} className="space-y-4">
+            <p className="text-sm text-slate-600">First, verify that you own your email address. You will set your password and submit your organization and MoMo details after opening the invitation link.</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Business / Organization Name
-              </label>
-              <input
-                type="text"
-                required
-                value={signupOrgName}
-                onChange={(e) => setSignupOrgName(e.target.value)}
-                placeholder="e.g. Echo House Events Ghana"
-                className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all text-slate-900"
-              />
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Contact Email</label>
+              <input type="email" required value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Official Contact Email
-              </label>
-              <input
-                type="email"
-                required
-                value={signupEmail}
-                onChange={(e) => setSignupEmail(e.target.value)}
-                placeholder="events@yourbrand.com"
-                className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Account Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={MIN_PASSWORD_LENGTH}
-                  maxLength={MAX_PASSWORD_BYTES}
-                  value={signupPassword}
-                  onChange={(e) => setSignupPassword(e.target.value)}
-                  placeholder={`${MIN_PASSWORD_LENGTH}+ characters, up to ${MAX_PASSWORD_BYTES} UTF-8 bytes`}
-                  className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Mobile Phone Number
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={signupPhone}
-                  onChange={(e) => setSignupPhone(e.target.value)}
-                  placeholder="+233 24 123 4567"
-                  className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Primary Payout MoMo Network
-              </label>
-              <select
-                value={signupMomoNetwork}
-                onChange={(e) => setSignupMomoNetwork(e.target.value as MomoNetwork)}
-                className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all text-slate-900"
-              >
-                <option value="MTN">MTN Mobile Money</option>
-                <option value="Telecel">Telecel Cash</option>
-                <option value="AT">AT Money</option>
-              </select>
-            </div>
-
-            {/* MANDATORY TERMS & CONDITIONS CHECKBOX */}
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  required
-                  checked={agreedToTerms}
-                  onChange={(e) => setAgreedToTerms(e.target.checked)}
-                  className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4"
-                />
-                <span className="text-xs text-slate-700 leading-snug">
-                  I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.
-                </span>
+                <input type="checkbox" required checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
+                <span className="text-xs text-slate-700 leading-snug">I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.</span>
               </label>
               <div className="pl-7">
-                <button
-                  type="button"
-                  onClick={() => setShowTermsModal(true)}
-                  className="min-h-[32px] text-[11px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"
-                >
-                  <FileText className="w-3.5 h-3.5" /> Read Full Terms &amp; Conditions
-                </button>
+                <button type="button" onClick={() => setShowTermsModal(true)} className="min-h-[32px] text-[11px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Read Full Terms &amp; Conditions</button>
               </div>
             </div>
+            <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50">
+              {loading ? 'Requesting Invitation...' : <>Send Verification Invitation <ArrowRight className="w-4 h-4" /></>}
+            </button>
+          </form>
+        )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50 active:scale-98"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Creating Account...
-                </>
-              ) : (
-                <>
-                  Create Organizer Account <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+        {/* MODE 3: COMPLETE PROFILE AFTER EMAIL VERIFICATION */}
+        {mode === 'complete' && (
+          <form onSubmit={handleCompleteProfileSubmit} className="space-y-4">
+            <p className="text-sm text-slate-600">Your email invitation has opened. Set your password and complete your organizer profile. Your account remains pending until an administrator approves it.</p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Business / Organization Name</label>
+              <input type="text" required minLength={2} maxLength={100} value={signupOrgName} onChange={(e) => setSignupOrgName(e.target.value)} placeholder="e.g. Echo House Events Ghana" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Phone Number</label>
+              <input type="tel" required value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} placeholder="+233 24 123 4567" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Primary Payout MoMo Network</label>
+              <select value={signupMomoNetwork} onChange={(e) => setSignupMomoNetwork(e.target.value as MomoNetwork)} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900">
+                <option value="MTN">MTN Mobile Money</option><option value="Telecel">Telecel Cash</option><option value="AT">AT Money</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">MoMo Number for Payouts</label>
+              <input type="tel" required value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder="+233 24 123 4567" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Create Password</label>
+              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} placeholder="Uppercase, lowercase, number and symbol" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
+              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+            </div>
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" required checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} className="mt-0.5 rounded text-rose-600 w-4 h-4" />
+                <span className="text-xs text-slate-700">I agree to the SteezeVotes Organizer Terms &amp; Conditions.</span>
+              </label>
+            </div>
+            <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl disabled:opacity-50">
+              {loading ? 'Securing Account...' : 'Complete Organizer Registration'}
             </button>
           </form>
         )}
