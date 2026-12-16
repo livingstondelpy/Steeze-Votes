@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { screenPassword, passwordPolicyStatus, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from "../_shared/passwordSecurity.ts";
 
 const FIXED_ORIGINS = new Set([
   "https://steezevotes.vercel.app",
@@ -53,6 +54,7 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Invalid profile request." }, origin);
   }
 
+  const password = typeof body.password === "string" ? body.password : "";
   const organizationName = clean(body.organizationName, 100);
   const contactPhone = clean(body.contactPhone, 32);
   const momoNumber = clean(body.momoNumber, 32);
@@ -65,6 +67,14 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Check the organization name, phone, MoMo network, and terms acceptance." }, origin);
   }
 
+  const passwordPolicy = passwordPolicyStatus(password);
+  if (passwordPolicy === "too_short") return reply(400, { error: `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.` }, origin);
+  if (passwordPolicy === "too_long") return reply(400, { error: `Use a password no longer than ${MAX_PASSWORD_BYTES} UTF-8 bytes.` }, origin);
+  if (passwordPolicy === "weak") return reply(400, { error: "Use uppercase and lowercase letters, a number, and a symbol." }, origin);
+  const passwordStatus = await screenPassword(password);
+  if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
+  if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin);
+
   const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await publicClient.auth.getUser(token);
   const user = authData.user;
@@ -73,6 +83,12 @@ Deno.serve(async (req: Request) => {
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: passwordUpdateError } = await admin.auth.admin.updateUserById(user.id, { password });
+  if (passwordUpdateError) {
+    console.error("complete-organizer-profile: password update failed", passwordUpdateError.code ?? "unknown");
+    return reply(503, { error: "Could not set your password. Please try again." }, origin);
+  }
+
   const { data: existing, error: lookupError } = await admin
     .from("organizers").select("id,status").eq("id", user.id).maybeSingle();
   if (lookupError) {
