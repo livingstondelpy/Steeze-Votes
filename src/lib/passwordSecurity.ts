@@ -5,9 +5,10 @@
  * locally and sends only the first five SHA-1 characters to the external API.
  * The full password and full hash are never sent to Have I Been Pwned.
  *
- * This protects the app's supported registration/reset flows. Supabase's direct
- * Auth API remains a separate enforcement boundary; see the security note in
- * the implementation docs before claiming this is equivalent to an Auth hook.
+ * This helper provides client-side UX checks for the password-reset form.
+ * Organizer signup is screened authoritatively by the server-side Edge Function.
+ * Direct Supabase Auth API calls remain a separate enforcement boundary; this
+ * helper alone is not equivalent to Auth-wide leaked-password protection.
  */
 
 export const MIN_PASSWORD_LENGTH = 8;
