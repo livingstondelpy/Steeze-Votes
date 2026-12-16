@@ -4,7 +4,7 @@
 
 - The supported organizer-registration helper now invokes a dedicated `secure-organizer-signup` Supabase Edge Function instead of calling `supabase.auth.signUp()` directly.
 - The proposed Edge Function checks new passwords on the server using the Pwned Passwords range API. It sends only the first five SHA-1 hash characters to the external service and compares suffixes locally; the full password and complete hash are not sent.
-- New passwords must be 12–128 characters. Known breached passwords are rejected. If the breach lookup is unavailable, the endpoint fails closed.
+- New passwords must be 8–128 characters. Known breached passwords are rejected. If the breach lookup is unavailable, the endpoint fails closed.
 - The proposed rate limiter stores HMAC-SHA-256 bucket keys rather than raw email/IP values and limits IP buckets to 10 attempts per 15 minutes and email buckets to 4 attempts per hour. Its SQL migration grants access only to `service_role`.
 
 ## What is not complete in the live project
