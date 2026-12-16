@@ -9,7 +9,7 @@
 
 ## Proposed controls
 
-1. Server-side password policy: require 12–128 characters and check the Pwned Passwords range API before account creation. Only the first five SHA-1 hash characters leave the function; the complete password and full hash are not sent to the external service. Lookup failure is fail-closed.
+1. Server-side password policy: require 8–128 characters and check the Pwned Passwords range API before account creation. Only the first five SHA-1 hash characters leave the function; the complete password and full hash are not sent to the external service. Lookup failure is fail-closed.
 2. Abuse controls: an IP bucket is limited to 10 attempts per 15 minutes; an email bucket is limited to 4 attempts per hour. Bucket keys are HMAC-SHA-256 values derived with the server-side service key; raw email/IP values are not stored in the rate-limit table.
 3. Server-side account creation: `auth.admin.createUser` retains the organizer metadata expected by the current Auth-to-organizer workflow. The function does not issue a browser session.
 4. Confirmation email: Supabase Auth's signup resend operation is requested for the unconfirmed account. This **must be proven against this project**; do not assume this method works with public signups disabled until it has been tested.
