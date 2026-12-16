@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Invalid registration request." }, origin);
   }
 
-  const email = cleanString(body.email, 254).toLowerCase();
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!validOrganizerEmail(email)) {
     return reply(400, { error: "Enter a valid email address." }, origin);
   }
