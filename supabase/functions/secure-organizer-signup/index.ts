@@ -4,7 +4,7 @@ import { hmacSha256Hex } from "../_shared/passwordSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
-  message: "If registration can proceed, a confirmation email will be sent. Check your inbox and spam folder. If no email arrives after a few minutes, retry or contact support. Your organizer profile remains pending until an administrator approves it.",
+  message: "If registration can proceed, an invitation email will be sent. Open it to verify your email, set your password, and complete your organizer profile. Your account remains pending until an administrator approves it.",
 };
 const ALLOWED_DEPLOYMENT_ORIGIN = /^https:\/\/steezevotes(?:-[a-z0-9-]+)?-livingstondelpys-projects\.vercel\.app$/i;
 const FIXED_ORIGINS = new Set([
@@ -59,9 +59,8 @@ Deno.serve(async (req: Request) => {
   if (contentLength > 16_384) return reply(413, { error: "Registration request is too large." }, origin);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !anonKey || !serviceKey) return reply(503, { error: "Organizer registration is not configured." }, origin, "10");
+  if (!url || !serviceKey) return reply(503, { error: "Organizer registration is not configured." }, origin, "10");
 
   let body: Record<string, unknown>;
   try {
