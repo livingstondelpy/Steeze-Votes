@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
-import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, passwordSecurityMessage } from '../../lib/passwordSecurity';
+import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, passwordPolicyStatus, passwordSecurityMessage } from '../../lib/passwordSecurity';
 import { signInOrganizer, signUpOrganizer } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
@@ -71,12 +71,9 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
       setError('You must check the box agreeing to the Organizer Terms & Conditions to create an account.');
       return;
     }
-    if (signupPassword.length < MIN_PASSWORD_LENGTH) {
-      setError(passwordSecurityMessage('too_short'));
-      return;
-    }
-    if (signupPassword.length > MAX_PASSWORD_LENGTH) {
-      setError(passwordSecurityMessage('too_long'));
+    const signupPolicy = passwordPolicyStatus(signupPassword);
+    if (signupPolicy !== 'safe') {
+      setError(passwordSecurityMessage(signupPolicy));
       return;
     }
     setLoading(true);
@@ -127,12 +124,9 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
-    if (resetPassword.length < MIN_PASSWORD_LENGTH) {
-      setError(passwordSecurityMessage('too_short'));
-      return;
-    }
-    if (resetPassword.length > MAX_PASSWORD_LENGTH) {
-      setError(passwordSecurityMessage('too_long'));
+    const resetPolicy = passwordPolicyStatus(resetPassword);
+    if (resetPolicy !== 'safe') {
+      setError(passwordSecurityMessage(resetPolicy));
       return;
     }
     if (resetPassword !== resetPasswordConfirm) {
@@ -314,10 +308,10 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                   type="password"
                   required
                   minLength={MIN_PASSWORD_LENGTH}
-                  maxLength={MAX_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_BYTES}
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
-                  placeholder={`${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters`}
+                  placeholder={`${MIN_PASSWORD_LENGTH}+ characters, up to ${MAX_PASSWORD_BYTES} UTF-8 bytes`}
                   className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900"
                 />
               </div>
@@ -400,11 +394,11 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           <form onSubmit={handleSetNewPassword} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder={`${MIN_PASSWORD_LENGTH}–${MAX_PASSWORD_LENGTH} characters`} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder={`${MIN_PASSWORD_LENGTH}+ characters, up to ${MAX_PASSWORD_BYTES} UTF-8 bytes`} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_LENGTH} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter new password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter new password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl disabled:opacity-50">
               {loading ? 'Updating Password…' : 'Save New Password'}
