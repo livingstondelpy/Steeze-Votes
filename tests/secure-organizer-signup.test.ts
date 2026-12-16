@@ -44,7 +44,7 @@ test("short passwords are rejected without making a network request", async () =
 });
 
 test("compromised password is identified using only a five-character hash prefix", async () => {
-  const password = "correct horse battery staple 2026!";
+  const password = "Correct horse battery staple 2026!";
   const hash = await sha1Hex(password);
   let requestedUrl = "";
   let options: RequestInit | undefined;
@@ -67,7 +67,7 @@ test("a safe password passes when the exact suffix is absent", async () => {
 });
 
 test("lookup outages fail closed", async () => {
-  const status = await screenPassword("new unique passphrase 93! purple", async () => {
+  const status = await screenPassword("New unique Passphrase 93! purple", async () => {
     throw new Error("offline");
   });
   assert.equal(status, "unavailable");
@@ -85,13 +85,13 @@ test("rate-limit bucket keys use keyed HMAC and do not expose the input", async 
 });
 
 test("malformed breach-range responses fail closed", async () => {
-  const status = await screenPassword("unique safe password 2026!", async () =>
+  const status = await screenPassword("Unique safe Password 2026!", async () =>
     new Response("this is not a valid range response", { status: 200 }));
   assert.equal(status, "unavailable");
 });
 
 test("empty breach-range response is treated as a valid no-match response", async () => {
-  const status = await screenPassword("unique safe password 2026!", async () =>
+  const status = await screenPassword("Unique safe Password 2026!", async () =>
     new Response("", { status: 200 }));
   assert.equal(status, "safe");
 });
@@ -105,6 +105,6 @@ test("server password policy requires all four character classes", () => {
 });
 
 test("server password policy measures UTF-8 bytes, not JavaScript characters", () => {
-  assert.equal(passwordPolicyStatus("A1!é" + "a".repeat(67)), "too_long");
+  assert.equal(passwordPolicyStatus("A1!é" + "a".repeat(68)), "too_long");
   assert.equal(MAX_PASSWORD_BYTES, 72);
 });
