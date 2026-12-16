@@ -2,7 +2,7 @@
  * Server-side password screening for the controlled organizer-registration path.
  * Only the first five SHA-1 characters leave this runtime (Pwned Passwords k-anonymity).
  */
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 export type PasswordScreenStatus = "safe" | "too_short" | "compromised" | "unavailable";
 
 export async function sha1Hex(value: string): Promise<string> {
