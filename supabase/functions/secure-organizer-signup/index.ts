@@ -96,8 +96,8 @@ Deno.serve(async (req: Request) => {
       body.agreedToTerms !== true) {
     return reply(400, { error: "Check the organization name, email, phone, MoMo network, and terms acceptance." }, origin);
   }
-  if (password.length < 12 || password.length > 128) {
-    return reply(400, { error: "Use a password between 12 and 128 characters." }, origin);
+  if (password.length < 8 || password.length > 128) {
+    return reply(400, { error: "Use a password between 8 and 128 characters." }, origin);
   }
 
   const clientIp = getClientIp(req);
@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
 
   // Enforce the breach check on the server; browser-side checks alone are bypassable.
   const passwordStatus = await screenPassword(password);
-  if (passwordStatus === "too_short") return reply(400, { error: "Use a password with at least 12 characters." }, origin);
+  if (passwordStatus === "too_short") return reply(400, { error: "Use a password with at least 8 characters." }, origin);
   if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
   if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin, "10");
 
