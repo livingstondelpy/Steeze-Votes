@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { OrganizerAccount } from '../types';
-import { checkPasswordSecurity, passwordSecurityMessage } from './passwordSecurity';
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from './passwordSecurity';
 
 export interface AuthUserRole {
   userId: string;
@@ -155,12 +155,16 @@ export async function signUpOrganizer(params: {
     return { success: false, message: 'Please accept the Organizer Terms & Conditions before creating an account.' };
   }
 
-  try {
-    const passwordCheck = await checkPasswordSecurity(params.password);
-    if (passwordCheck.status !== 'safe') {
-      return { success: false, message: passwordSecurityMessage(passwordCheck.status) };
-    }
+  if (typeof params.password !== 'string' || params.password.length < MIN_PASSWORD_LENGTH || params.password.length > MAX_PASSWORD_LENGTH) {
+    return {
+      success: false,
+      message: `Use a password between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+    };
+  }
 
+  try {
+    // The server endpoint is the authoritative leaked-password check.
+    // Do not rely on a browser-side breach lookup to protect account creation.
     const cleanEmail = params.email.trim().toLowerCase();
     const { data, error } = await supabase.functions.invoke('secure-organizer-signup', {
       body: {
