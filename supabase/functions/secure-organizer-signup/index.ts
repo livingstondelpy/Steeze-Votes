@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hmacSha256Hex } from "../_shared/passwordSecurity.ts";
+import { getTrustedClientIp, isDuplicateAuthEmail, isTermsAccepted, validOrganizerEmail } from "../_shared/organizerSignupSecurity.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
@@ -34,22 +35,9 @@ function reply(status: number, body: Record<string, unknown>, origin: string | n
 function cleanString(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
-function validEmail(value: string) {
-  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
 async function hashBucket(secret: string, value: string) {
   return await hmacSha256Hex(secret, value);
 }
-function getClientIp(req: Request): string | null {
-  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
-  // Trust only the platform's Cloudflare-observed address. Forwarded headers can be spoofed by clients.
-  const ip = cfIp || "";
-  return ip.length > 0 && ip.length <= 128 ? ip : null;
-}
-function isDuplicateEmail(error: { status?: number; code?: string; message?: string }) {
-  return /already registered|already exists|email_exists|user already/i.test(error.message ?? "") || error.code === "email_exists";
-}
-
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (origin && !isAllowedOrigin(origin)) return reply(403, { error: "Origin is not allowed." }, null);
@@ -78,14 +66,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const email = cleanString(body.email, 254).toLowerCase();
-  if (!validEmail(email)) {
+  if (!validOrganizerEmail(email)) {
     return reply(400, { error: "Enter a valid email address." }, origin);
   }
-  if (body.agreedToTerms !== true) {
+  if (!isTermsAccepted(body.agreedToTerms)) {
     return reply(400, { error: "Accept the Organizer Terms & Conditions to request an invitation." }, origin);
   }
 
-  const clientIp = getClientIp(req);
+  const clientIp = getTrustedClientIp(req.headers);
   if (!clientIp) return reply(503, { error: "We could not safely verify this registration request. Please try again shortly." }, origin, "60");
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -112,7 +100,7 @@ Deno.serve(async (req: Request) => {
     data: { account_type: "organizer", organizer_profile_pending: true, organization_name: "Pending email verification", contact_phone: "", momo_number: "", momo_network: "MTN" },
   });
 
-  if (inviteError && !isDuplicateEmail(inviteError)) {
+  if (inviteError && !isDuplicateAuthEmail(inviteError)) {
     console.error("secure-organizer-signup: invite failed", inviteError.code ?? inviteError.status ?? "unknown");
     return reply(503, { error: "Could not complete registration. Please try again shortly." }, origin, "10");
   }
