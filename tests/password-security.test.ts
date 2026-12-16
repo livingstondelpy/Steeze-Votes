@@ -35,6 +35,16 @@ test('eight-character passwords meet the minimum and are screened', async () => 
   assert.equal(fetchCalled, true);
 });
 
+test('passwords longer than 128 characters are rejected without a breach lookup', async () => {
+  let fetchCalled = false;
+  const result = await checkPasswordSecurity('a'.repeat(129), async () => {
+    fetchCalled = true;
+    return new Response('', { status: 200 });
+  });
+  assert.equal(result.status, 'too_long');
+  assert.equal(fetchCalled, false);
+});
+
 test('short passwords are rejected without making a breach lookup', async () => {
   let fetchCalled = false;
   const fakeFetch: typeof fetch = async () => {
