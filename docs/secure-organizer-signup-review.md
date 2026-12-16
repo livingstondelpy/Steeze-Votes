@@ -34,3 +34,8 @@ Existing admin and organizer sign-in remains on the unchanged Supabase `signInWi
 ## Automated test scope
 
 `npm run test:security` now runs browser-side password checks, server-side password-screening helper tests, and payment-record integrity tests. These tests do **not** prove Supabase Auth settings, the database migration, confirmation-email delivery, or live direct-REST rejection. Those remain gated integration tests.
+
+
+## Additional static-review hardening
+
+The server-side Pwned Passwords range parser now rejects malformed non-empty responses instead of treating them as a clean no-match. A non-2xx response, timeout, network failure, or malformed response returns an unavailable status and blocks account creation. A valid empty response remains a no-match. Automated tests cover malformed and empty responses.
