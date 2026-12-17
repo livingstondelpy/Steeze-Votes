@@ -29,7 +29,7 @@ function clean(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 function normalizeGhanaPhone(value: string): string {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/[^0-9]/g, "");
   if (digits.length === 10 && digits.startsWith("0")) return `233${digits.slice(1)}`;
   if (digits.length === 12 && digits.startsWith("233")) return digits;
   return digits;
