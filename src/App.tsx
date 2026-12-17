@@ -118,8 +118,9 @@ export default function App() {
 
   // Restore administrator access only after validating the Supabase session and admin role.
   useEffect(() => {
-    // Keep recovery links on the reset form; do not redirect a recovery session into the admin console.
-    if (new URLSearchParams(window.location.search).get('reset') === '1') return;
+    // Invite-completion and password-reset links must retain their one-time auth session.
+    const authParams = new URLSearchParams(window.location.search);
+    if (authParams.get('reset') === '1' || authParams.get('complete') === '1') return;
     let active = true;
     checkCurrentSession()
       .then(({ isAdmin }) => { if (active) setIsAdminAuthenticated(isAdmin); })
@@ -175,6 +176,9 @@ export default function App() {
     const initializePlatform = async () => {
       try {
         await store.initSupabaseSync();
+        // Do not run the normal pending-organizer session guard while an invited user
+        // is completing their profile; that guard intentionally signs pending users out.
+        if (new URLSearchParams(window.location.search).get('complete') === '1') return;
         const session = await checkCurrentSession();
         if (!active) return;
         if (session.organizer) {
