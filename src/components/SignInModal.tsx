@@ -1,3 +1,4 @@
+import PasswordInput from './PasswordInput';
 import React, { useState } from 'react';
 import { X, Smartphone, UserCheck, ShieldCheck, ArrowRight, Lock, AlertCircle } from 'lucide-react';
 import { signInOrganizer } from '../lib/auth';
@@ -163,8 +164,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Password
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   value={orgPassword}
                   onChange={(e) => setOrgPassword(e.target.value)}
