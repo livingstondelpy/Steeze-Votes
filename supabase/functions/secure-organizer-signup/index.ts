@@ -102,8 +102,42 @@ Deno.serve(async (req: Request) => {
     return reply(503, { error: "Could not complete registration. Please try again shortly." }, origin, "10");
   }
 
-  // Do not resend an invite for duplicate addresses. In particular, never send a confirmation
-  // email for an existing unconfirmed account whose password may have been chosen by someone else.
-  // Duplicate and new addresses receive the same response to reduce account enumeration.
+  // Recover only an already-confirmed account created by this flow whose placeholder profile
+  // proves that registration never completed. Never send a link for an ordinary existing account.
+  if (inviteError && isDuplicateAuthEmail(inviteError)) {
+    const { data: profile, error: profileError } = await admin
+      .from("organizers")
+      .select("id, organization_name, contact_phone, momo_number, status")
+      .eq("email", email)
+      .maybeSingle();
+
+    const isUnfinishedInvite = !profileError && profile?.status === "pending" &&
+      profile.organization_name === "Pending email verification" &&
+      !profile.contact_phone?.trim() && !profile.momo_number?.trim();
+
+    if (isUnfinishedInvite) {
+      const { data: authResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
+      const existingUser = authResult?.user;
+      const isVerifiedInvite = !userError && existingUser?.email?.toLowerCase() === email &&
+        Boolean(existingUser.email_confirmed_at) &&
+        existingUser.user_metadata?.organizer_profile_pending === true;
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+
+      if (isVerifiedInvite && anonKey) {
+        const mailClient = createClient(url, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { error: linkError } = await mailClient.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+        });
+        if (linkError) {
+          console.error("secure-organizer-signup: unfinished invite recovery email failed", linkError.status ?? linkError.code ?? "unknown");
+        }
+      }
+    }
+  }
+
+  // Keep the same generic response for new, duplicate, and recoverable addresses.
   return reply(202, GENERIC_SUCCESS, origin);
 });
