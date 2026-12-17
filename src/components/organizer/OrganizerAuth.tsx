@@ -1,3 +1,4 @@
+import PasswordInput from '../PasswordInput';
 import React, { useState } from 'react';
 import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
@@ -267,8 +268,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                   Forgot Password?
                 </button>
               </div>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
@@ -344,11 +344,11 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Create Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} placeholder="Uppercase, lowercase, number and symbol" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <PasswordInput showStrength required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} placeholder="Uppercase, lowercase, number and symbol" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <PasswordInput required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
               <label className="flex items-start gap-2.5 cursor-pointer">
@@ -367,11 +367,11 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           <form onSubmit={handleSetNewPassword} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder={`${MIN_PASSWORD_LENGTH}+ characters, up to ${MAX_PASSWORD_BYTES} UTF-8 bytes`} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <PasswordInput showStrength required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder={`${MIN_PASSWORD_LENGTH}+ characters, up to ${MAX_PASSWORD_BYTES} UTF-8 bytes`} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
-              <input type="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter new password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
+              <PasswordInput required minLength={MIN_PASSWORD_LENGTH} maxLength={MAX_PASSWORD_BYTES} autoComplete="new-password" value={resetPasswordConfirm} onChange={(e) => setResetPasswordConfirm(e.target.value)} placeholder="Re-enter new password" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-slate-900 hover:bg-black text-white font-bold text-xs rounded-xl disabled:opacity-50">
               {loading ? 'Updating Password…' : 'Save New Password'}
