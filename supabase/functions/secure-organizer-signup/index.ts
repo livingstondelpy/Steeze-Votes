@@ -111,11 +111,11 @@ Deno.serve(async (req: Request) => {
       .eq("email", email)
       .maybeSingle();
 
-    const isUnfinishedInvite = !profileError && profile?.status === "pending" &&
+    const isUnfinishedInvite = !profileError && profile && profile.status === "pending" &&
       profile.organization_name === "Pending email verification" &&
       !profile.contact_phone?.trim() && !profile.momo_number?.trim();
 
-    if (isUnfinishedInvite) {
+    if (isUnfinishedInvite && profile) {
       const { data: authResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
       const existingUser = authResult?.user;
       const isVerifiedInvite = !userError && existingUser?.email?.toLowerCase() === email &&
