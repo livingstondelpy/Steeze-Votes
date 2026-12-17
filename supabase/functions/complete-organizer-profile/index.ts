@@ -28,6 +28,12 @@ function reply(status: number, body: Record<string, unknown>, origin: string | n
 function clean(value: unknown, max: number) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
+function normalizeGhanaPhone(value: string): string {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length === 10 && digits.startsWith("0")) return `233${digits.slice(1)}`;
+  if (digits.length === 12 && digits.startsWith("233")) return digits;
+  return digits;
+}
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (origin && !allowed(origin)) return reply(403, { error: "Origin is not allowed." }, null);
@@ -96,19 +102,42 @@ Deno.serve(async (req: Request) => {
     return reply(503, { error: "Could not save your organizer profile. Please try again." }, origin);
   }
 
+  const normalizedPhone = normalizeGhanaPhone(contactPhone);
+  if (normalizedPhone.length < 9 || normalizedPhone.length > 15) {
+    return reply(400, { error: "Enter a valid contact phone number." }, origin);
+  }
+
+  // Friendly pre-check; a database trigger also enforces this under concurrent requests.
+  const { data: phoneRows, error: phoneLookupError } = await admin
+    .from("organizers").select("id,contact_phone").neq("id", user.id);
+  if (phoneLookupError) {
+    console.error("complete-organizer-profile: phone lookup failed", phoneLookupError.code ?? "unknown");
+    return reply(503, { error: "Could not validate this phone number. Please try again." }, origin);
+  }
+  const phoneAlreadyUsed = (phoneRows ?? []).some((row: { id: string; contact_phone: string | null }) =>
+    normalizeGhanaPhone(row.contact_phone ?? "") === normalizedPhone
+  );
+  if (phoneAlreadyUsed) {
+    return reply(409, { error: "This contact phone number is already linked to another organizer. Use a different number." }, origin);
+  }
+
   const profile = {
     email: user.email.toLowerCase(),
     organization_name: organizationName,
     contact_phone: contactPhone,
     momo_number: momoNumber,
     momo_network: momoNetwork,
+    status: "approved",
   };
   const write = existing
     ? await admin.from("organizers").update(profile).eq("id", user.id).select("id").maybeSingle()
-    : await admin.from("organizers").insert({ id: user.id, ...profile, status: "pending" }).select("id").maybeSingle();
+    : await admin.from("organizers").insert({ id: user.id, ...profile }).select("id").maybeSingle();
   if (write.error || !write.data) {
+    if (write.error?.code === "23505") {
+      return reply(409, { error: "This email or contact phone number is already registered. Sign in to your existing account or use different details." }, origin);
+    }
     console.error("complete-organizer-profile: profile save failed", write.error?.code ?? "no_row");
     return reply(503, { error: "Could not save your organizer profile. Please try again." }, origin);
   }
-  return reply(200, { success: true, message: "Organizer profile submitted. An administrator must approve your account before you can access Organizer Studio." }, origin);
+  return reply(200, { success: true, message: "Your organizer account is approved. You can now sign in to Organizer Studio." }, origin);
 });
