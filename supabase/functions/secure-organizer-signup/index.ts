@@ -5,7 +5,7 @@ import { getTrustedClientIp, isDuplicateAuthEmail, isTermsAccepted, validOrganiz
 
 const GENERIC_SUCCESS = {
   success: true,
-  message: "If registration can proceed, an invitation email will be sent. Open it to verify your email, set your password, and complete your organizer profile. Your account remains pending until an administrator approves it.",
+  message: "If registration can proceed, an invitation email will be sent. Open it to verify your email, set your password, and complete your organizer profile. Accounts that pass registration checks are approved automatically; some submissions may require additional review.",
 };
 const ALLOWED_DEPLOYMENT_ORIGIN = /^https:\/\/steezevotes(?:-[a-z0-9-]+)?-livingstondelpys-projects\.vercel\.app$/i;
 const FIXED_ORIGINS = new Set([
