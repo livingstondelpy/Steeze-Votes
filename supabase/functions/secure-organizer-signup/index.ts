@@ -76,18 +76,34 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const ipKey = `ip:${await hashBucket(serviceKey, clientIp)}`;
   const emailKey = `email:${await hashBucket(serviceKey, email)}`;
-  const { data: rateAllowed, error: rateLimitError } = await admin.rpc("consume_secure_signup_rate_limit", {
-    p_ip_key: ipKey,
-    p_email_key: emailKey,
-  });
-  if (rateLimitError) {
-    console.error("secure-organizer-signup: rate limit check unavailable", rateLimitError.code ?? "unknown");
-    return reply(503, { error: "Registration security checks are temporarily unavailable. No account was created; try again shortly." }, origin, "60");
-  }
-  if (rateAllowed !== true) {
-    return reply(429, { error: "Too many registration attempts. Please wait before trying again." }, origin, "900");
-  }
 
+  // Detect the narrowly-defined unfinished organizer record before applying the *new
+  // registration* throttle. A user recovering this exact record should not burn their
+  // new-registration allowance every time a mobile connection drops or the email provider
+  // temporarily refuses a message. Email delivery remains separately protected by Supabase Auth.
+  const { data: pendingProfile, error: pendingProfileError } = await admin
+    .from("organizers")
+    .select("id, organization_name, contact_phone, momo_number, status")
+    .eq("email", email)
+    .maybeSingle();
+  const isUnfinishedPendingProfile = !pendingProfileError && Boolean(pendingProfile) &&
+    pendingProfile!.status === "pending" &&
+    pendingProfile!.organization_name === "Pending email verification" &&
+    !pendingProfile!.contact_phone?.trim() && !pendingProfile!.momo_number?.trim();
+
+  if (!isUnfinishedPendingProfile) {
+    const { data: rateAllowed, error: rateLimitError } = await admin.rpc("consume_secure_signup_rate_limit", {
+      p_ip_key: ipKey,
+      p_email_key: emailKey,
+    });
+    if (rateLimitError) {
+      console.error("secure-organizer-signup: rate limit check unavailable", rateLimitError.code ?? "unknown");
+      return reply(503, { error: "Registration security checks are temporarily unavailable. No account was created; try again shortly." }, origin, "60");
+    }
+    if (rateAllowed !== true) {
+      return reply(429, { error: "Too many new registration attempts. Please wait before trying again." }, origin, "900");
+    }
+  }
 
   // Never accept a password or sensitive organizer metadata before email ownership is proven.
   // Supabase sends an invite link; the verified user sets their password and payout details afterward.
@@ -105,15 +121,8 @@ Deno.serve(async (req: Request) => {
   // Recover only an already-confirmed account created by this flow whose placeholder profile
   // proves that registration never completed. Never send a link for an ordinary existing account.
   if (inviteError && isDuplicateAuthEmail(inviteError)) {
-    const { data: profile, error: profileError } = await admin
-      .from("organizers")
-      .select("id, organization_name, contact_phone, momo_number, status")
-      .eq("email", email)
-      .maybeSingle();
-
-    const isUnfinishedInvite = !profileError && profile && profile.status === "pending" &&
-      profile.organization_name === "Pending email verification" &&
-      !profile.contact_phone?.trim() && !profile.momo_number?.trim();
+    const profile = pendingProfile;
+    const isUnfinishedInvite = isUnfinishedPendingProfile && profile;
 
     if (isUnfinishedInvite && profile) {
       const { data: authResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
