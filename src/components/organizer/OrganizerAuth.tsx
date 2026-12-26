@@ -26,12 +26,12 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
 
   // Signup State
   const [signupOrgName, setSignupOrgName] = useState('');
-  const [signupEmail, setSignupEmail] = useState('');
+  const [signupEmail, setSignupEmail] = useState(() => { try { return window.sessionStorage.getItem('steezevotes-organizer-signup-email') ?? ''; } catch { return ''; } });
   const [signupPassword, setSignupPassword] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
   const [signupMomoNumber, setSignupMomoNumber] = useState('');
   const [signupMomoNetwork, setSignupMomoNetwork] = useState<MomoNetwork>('MTN');
-  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(() => { try { return window.sessionStorage.getItem('steezevotes-organizer-signup-terms') === 'true'; } catch { return false; } });
 
   // Forgot Password State
   const [forgotEmail, setForgotEmail] = useState('');
@@ -77,8 +77,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
     try {
       const result = await signUpOrganizer({ email: signupEmail, agreedToTerms });
       if (result.success) {
-        setSuccessMsg(result.message || 'If registration can proceed, an invitation email will be sent.');
-        setMode('login');
+        setSuccessMsg((result.message || 'If registration can proceed, an invitation email will be sent.') + ' Keep this email address saved. Check Spam/Junk too. If the message does not arrive, wait before retrying because the email service may temporarily limit repeated sends.');
       } else {
         setError(result.message);
       }
@@ -303,11 +302,11 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
             <p className="text-sm text-slate-600">First, verify that you own your email address. You will set your password and submit your organization and MoMo details after opening the invitation link.</p>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Contact Email</label>
-              <input type="email" required value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
+              <input type="email" required value={signupEmail} onChange={(e) => { const value = e.target.value; setSignupEmail(value); try { window.sessionStorage.setItem("steezevotes-organizer-signup-email", value); } catch { /* Continue if browser storage is unavailable. */ } }} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <label className="flex items-start gap-2.5 cursor-pointer">
-                <input type="checkbox" required checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
+                <input type="checkbox" required checked={agreedToTerms} onChange={(e) => { const checked = e.target.checked; setAgreedToTerms(checked); try { window.sessionStorage.setItem("steezevotes-organizer-signup-terms", String(checked)); } catch { /* Continue if browser storage is unavailable. */ } }} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
                 <span className="text-xs text-slate-700 leading-snug">I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.</span>
               </label>
               <div className="pl-7">
