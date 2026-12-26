@@ -127,21 +127,37 @@ Deno.serve(async (req: Request) => {
     if (isUnfinishedInvite && profile) {
       const { data: authResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
       const existingUser = authResult?.user;
-      const isVerifiedInvite = !userError && existingUser?.email?.toLowerCase() === email &&
-        Boolean(existingUser.email_confirmed_at) &&
+      const isPendingOrganizerUser = !userError &&
+        existingUser?.email?.toLowerCase() === email &&
         existingUser.user_metadata?.organizer_profile_pending === true;
       const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
 
-      if (isVerifiedInvite && anonKey) {
-        const mailClient = createClient(url, anonKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
+      // Apply the email rate limit only when we are about to send a recovery message,
+      // not when a user simply reloads the form or retries a request after a weak connection.
+      if (isPendingOrganizerUser && anonKey) {
+        const { data: recoveryAllowed, error: recoveryLimitError } = await admin.rpc("consume_secure_signup_rate_limit", {
+          p_ip_key: ipKey,
+          p_email_key: emailKey,
         });
-        const { error: linkError } = await mailClient.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
-        });
-        if (linkError) {
-          console.error("secure-organizer-signup: unfinished invite recovery email failed", linkError.status ?? linkError.code ?? "unknown");
+        if (recoveryLimitError) {
+          console.error("secure-organizer-signup: recovery rate limit unavailable", recoveryLimitError.code ?? "unknown");
+        } else if (recoveryAllowed !== true) {
+          console.warn("secure-organizer-signup: recovery email throttled");
+          return reply(202, {
+            success: true,
+            message: "Your organizer registration is saved. Email sending is temporarily limited. Please wait before requesting another message, then check your inbox and Spam/Junk.",
+          }, origin, "900");
+        } else {
+          const mailClient = createClient(url, anonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          const { error: linkError } = await mailClient.auth.signInWithOtp({
+            email,
+            options: { emailRedirectTo: redirectTo, shouldCreateUser: false },
+          });
+          if (linkError) {
+            console.error("secure-organizer-signup: unfinished invite recovery email failed", linkError.status ?? linkError.code ?? "unknown");
+          }
         }
       }
     }
