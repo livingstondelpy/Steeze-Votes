@@ -178,7 +178,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
       setResetPassword('');
       setResetPasswordConfirm('');
       setMode('login');
-      setSuccessMsg('Password updated successfully. Sign in with your new password. Organizer accounts that pass registration checks are approved automatically. Some accounts may require additional review.');
+      setSuccessMsg('Password updated successfully. Sign in with your new password. Organizer accounts are approved automatically after the required registration checks pass.');
     } catch (err: any) {
       setError(err?.message || 'Could not update your password. Request a new reset link and try again.');
     } finally {
@@ -323,7 +323,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         {/* MODE 3: COMPLETE PROFILE AFTER EMAIL VERIFICATION */}
         {mode === 'complete' && (
           <form onSubmit={handleCompleteProfileSubmit} className="space-y-4">
-            <p className="text-sm text-slate-600">Your email invitation has opened. Set your password and complete your organizer profile. Complete your details to finish registration. Accounts that pass registration checks are approved automatically; some submissions may require additional review.</p>
+            <p className="text-sm text-slate-600">Your email invitation has opened. Set your password and complete your organizer profile. Complete your details to finish registration. Your account will be approved automatically after the required registration checks pass.</p>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Business / Organization Name</label>
               <input type="text" required minLength={2} maxLength={100} value={signupOrgName} onChange={(e) => setSignupOrgName(e.target.value)} placeholder="e.g. Echo House Events Ghana" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
