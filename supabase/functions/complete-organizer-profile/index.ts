@@ -84,7 +84,14 @@ Deno.serve(async (req: Request) => {
   const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await publicClient.auth.getUser(token);
   const user = authData.user;
-  if (authError || !user || !user.email || !user.email_confirmed_at) {
+  // A valid authenticated session proves the invite link was consumed. Some Supabase
+  // invite flows establish that session before email_confirmed_at is populated, so
+  // accept only the server-managed invited_at marker plus our invite-flow metadata
+  // as the alternative proof. Never accept a generic authenticated account here.
+  const verifiedInviteSession = Boolean(
+    user?.invited_at && user.user_metadata?.organizer_profile_pending === true
+  );
+  if (authError || !user || !user.email || (!user.email_confirmed_at && !verifiedInviteSession)) {
     return reply(401, { error: "Verify ownership of your email address before completing your organizer profile." }, origin);
   }
 
