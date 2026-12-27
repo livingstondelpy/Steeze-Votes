@@ -95,14 +95,12 @@ export function classifyGoogleOrganizerCompletion(input: {
 }): GoogleCompletionMode {
   const { user, profile, roles, conflictingEmailProfile } = input;
   if (!user.id || !user.email || !user.email_confirmed_at || !hasGoogleIdentity(user)) return "reject";
-  if (roles.includes("admin")) return "reject";
+  if (roles.includes("admin") || conflictingEmailProfile) return "reject";
 
   if (profile) {
     if (profile.status === "approved" || profile.status === "suspended") return "reject";
     return isGenuineUnfinishedInvite({ user, profile, roles }) ? "finish_invite" : "reject";
   }
-
-  if (conflictingEmailProfile) return "reject";
   if (user.invited_at || user.user_metadata?.organizer_profile_pending === true || roles.length > 0) return "reject";
   return "create_new";
 }
