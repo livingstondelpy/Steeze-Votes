@@ -1,5 +1,5 @@
 import PasswordInput from '../PasswordInput';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
 import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, passwordPolicyStatus, passwordSecurityMessage } from '../../lib/passwordSecurity';
@@ -18,7 +18,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
   onBackToHome,
   initialMode = 'login',
 }) => {
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset' | 'complete'>(() => { const params = new URLSearchParams(window.location.search); return params.get('complete') === '1' ? 'complete' : params.get('reset') === '1' ? 'reset' : initialMode; });
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset' | 'complete' | 'google-complete'>(() => { const params = new URLSearchParams(window.location.search); return params.get('google') === 'callback' ? 'google-complete' : params.get('complete') === '1' ? 'complete' : params.get('reset') === '1' ? 'reset' : initialMode; });
 
   // Login State
   const [loginEmail, setLoginEmail] = useState('');
@@ -43,6 +43,186 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  const googleCallbackUrl = window.location.origin + '/organizer?google=callback';
+  const googleSignupTokenKey = 'steezevotes_google_signup_token';
+  const clearGoogleSignupAuthorization = () => {
+    try {
+      window.sessionStorage.removeItem(googleSignupTokenKey);
+      window.sessionStorage.removeItem('steezevotes_google_signup_email');
+    } catch {
+      // Continue if browser storage is unavailable; the server still validates the signed token.
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    if (!isSupabaseConfigured()) {
+      setError('Google sign-in is unavailable because Supabase is not configured.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const emailHint = loginEmail.trim().toLowerCase();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: googleCallbackUrl,
+          ...(emailHint ? { queryParams: { login_hint: emailHint } } : {}),
+        },
+      });
+      if (oauthError) throw oauthError;
+    } catch (err: any) {
+      setError(err?.message || 'Could not start Google sign-in. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    if (!agreedToTerms) {
+      setError('You must agree to the Organizer Terms & Conditions before signing up with Google.');
+      return;
+    }
+    if (!signupEmail.trim()) {
+      setError('Enter the email address you intend to use with Google, then continue.');
+      return;
+    }
+    if (!isSupabaseConfigured()) {
+      setError('Google sign-up is unavailable because Supabase is not configured.');
+      return;
+    }
+    setLoading(true);
+    try {
+      // This preflight consumes the shared invite-signup IP/email limits before OAuth can
+      // create an Auth user. The signed token binds the later completion to this email.
+      const { data: authorization, error: authorizationError } = await supabase.functions.invoke(
+        'authorize-google-organizer-signup',
+        { body: { email: signupEmail.trim().toLowerCase(), agreedToTerms: true } },
+      );
+      if (authorizationError) {
+        let detail: any = null;
+        try {
+          const context = (authorizationError as any).context;
+          if (context && typeof context.clone === 'function') detail = await context.clone().json();
+          else if (context && typeof context.json === 'function') detail = await context.json();
+        } catch { /* Use the SDK message. */ }
+        throw new Error(detail?.error || authorizationError.message || 'Google signup security checks failed.');
+      }
+      if (!authorization?.success || typeof authorization.authorizationToken !== 'string') {
+        throw new Error(authorization?.error || 'Google signup security checks failed.');
+      }
+
+      try {
+        window.sessionStorage.setItem(googleSignupTokenKey, authorization.authorizationToken);
+        window.sessionStorage.setItem('steezevotes_google_signup_email', authorization.normalizedEmail || signupEmail.trim().toLowerCase());
+      } catch {
+        throw new Error('This browser could not securely retain the signup authorization. Enable session storage and try again.');
+      }
+
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: googleCallbackUrl,
+          queryParams: { login_hint: authorization.normalizedEmail || signupEmail.trim().toLowerCase() },
+        },
+      });
+      if (oauthError) throw oauthError;
+    } catch (err: any) {
+      clearGoogleSignupAuthorization();
+      setError(err?.message || 'Could not start Google sign-up. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  // Handle the return from Supabase/Google without assuming that an OAuth identity owns
+  // any organizer profile merely because its email matches.
+  useEffect(() => {
+    if (mode !== 'google-complete') return;
+    let active = true;
+    const inspectGoogleSession = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const { data, error: authError } = await supabase.auth.getUser();
+        const user = data.user;
+        if (authError || !user || !user.email) {
+          throw new Error('Google sign-in did not complete. Try again, or open the original invitation if this email has an unfinished invite.');
+        }
+        const { data: roleRows, error: roleError } = await supabase
+          .from('user_roles').select('role').eq('user_id', user.id);
+        if (roleError) throw new Error('Could not verify account permissions. Please try again.');
+        const roles = (roleRows ?? []).map((row: { role: string }) => row.role);
+        if (roles.includes('admin')) {
+          setError('This Google account has administrator permissions. Use the administrator portal; no organizer profile changes were made.');
+          return;
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from('organizers').select('*').eq('id', user.id).maybeSingle();
+        if (profileError) throw new Error('Could not load your organizer profile. Please try again.');
+
+        if (profile?.status === 'approved') {
+          const organizer: OrganizerAccount = {
+            id: profile.id,
+            email: profile.email,
+            organizationName: profile.organization_name,
+            contactPhone: profile.contact_phone,
+            momoNumber: profile.momo_number,
+            momoNetwork: profile.momo_network as MomoNetwork,
+            status: profile.status,
+            profilePictureUrl: profile.profile_picture_url || undefined,
+            bio: profile.bio || undefined,
+            createdAt: profile.created_at,
+          };
+          if (!active) return;
+          clearGoogleSignupAuthorization();
+          window.history.replaceState({}, document.title, '/organizer');
+          onLoginSuccess(organizer);
+          return;
+        }
+
+        if (profile?.status === 'suspended') {
+          clearGoogleSignupAuthorization();
+          await supabase.auth.signOut();
+          if (active) {
+            window.history.replaceState({}, document.title, '/organizer');
+            setMode('login');
+            setError('Your organizer account is suspended. Please contact Rooted Steeze Studios support.');
+          }
+          return;
+        }
+
+        if (profile && (
+          profile.status !== 'pending' ||
+          profile.organization_name !== 'Pending email verification' ||
+          (profile.contact_phone ?? '').trim() !== '' ||
+          (profile.momo_number ?? '').trim() !== ''
+        )) {
+          clearGoogleSignupAuthorization();
+          if (active) setError('This account already has an organizer profile that cannot be completed through Google sign-up. Use the original invitation or contact support.');
+          return;
+        }
+
+        if (!active) return;
+        setSignupEmail(user.email);
+        try { window.sessionStorage.setItem('steezevotes-organizer-signup-email', user.email); } catch {}
+      } catch (err: any) {
+        if (active) {
+          setError(err?.message || 'Could not verify the Google session. Please try again.');
+          setMode('login');
+          clearGoogleSignupAuthorization();
+          window.history.replaceState({}, document.title, '/organizer');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void inspectGoogleSession();
+    return () => { active = false; };
+  }, [mode]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,17 +276,94 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
       setError('You must agree to the Organizer Terms & Conditions to complete registration.');
       return;
     }
-    if (signupPassword !== resetPasswordConfirm) {
-      setError('The passwords do not match. Please re-enter them.');
-      return;
+
+    if (mode !== 'google-complete') {
+      if (signupPassword !== resetPasswordConfirm) {
+        setError('The passwords do not match. Please re-enter them.');
+        return;
+      }
+      const policy = passwordPolicyStatus(signupPassword);
+      if (policy !== 'safe') {
+        setError(passwordSecurityMessage(policy));
+        return;
+      }
     }
-    const policy = passwordPolicyStatus(signupPassword);
-    if (policy !== 'safe') {
-      setError(passwordSecurityMessage(policy));
-      return;
-    }
+
     setLoading(true);
     try {
+      if (mode === 'google-complete') {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        const user = authData.user;
+        if (authError || !user?.email) {
+          throw new Error('Your Google session has expired. Sign in with Google again.');
+        }
+
+        let authorizationToken = '';
+        try { authorizationToken = window.sessionStorage.getItem(googleSignupTokenKey) || ''; } catch {}
+        if (!authorizationToken) {
+          // A user who reached the completion screen from the login button gets the same
+          // rate-limited preflight before any organizer profile can be created or updated.
+          const { data: authorization, error: authorizationError } = await supabase.functions.invoke(
+            'authorize-google-organizer-signup',
+            { body: { email: user.email.trim().toLowerCase(), agreedToTerms: true } },
+          );
+          if (authorizationError) {
+            let detail: any = null;
+            try {
+              const context = (authorizationError as any).context;
+              if (context && typeof context.clone === 'function') detail = await context.clone().json();
+              else if (context && typeof context.json === 'function') detail = await context.json();
+            } catch { /* Use the SDK message. */ }
+            throw new Error(detail?.error || authorizationError.message || 'Google signup security checks failed.');
+          }
+          if (!authorization?.success || typeof authorization.authorizationToken !== 'string') {
+            throw new Error(authorization?.error || 'Google signup security checks failed.');
+          }
+          authorizationToken = authorization.authorizationToken;
+          try {
+            window.sessionStorage.setItem(googleSignupTokenKey, authorizationToken);
+            window.sessionStorage.setItem('steezevotes_google_signup_email', user.email.trim().toLowerCase());
+          } catch {
+            throw new Error('This browser could not securely retain the signup authorization. Please try again.');
+          }
+        }
+
+        const { data: googleResult, error: googleError } = await supabase.functions.invoke(
+          'complete-google-organizer-profile',
+          {
+            body: {
+              authorizationToken,
+              organizationName: signupOrgName.trim(),
+              contactPhone: signupPhone.trim(),
+              momoNumber: signupMomoNumber.trim(),
+              momoNetwork: signupMomoNetwork,
+              agreedToTerms,
+            },
+          },
+        );
+        if (googleError) {
+          let detail: any = null;
+          try {
+            const context = (googleError as any).context;
+            if (context && typeof context.clone === 'function') detail = await context.clone().json();
+            else if (context && typeof context.json === 'function') detail = await context.json();
+          } catch { /* Use the SDK message. */ }
+          throw new Error(detail?.error || googleError.message || 'Could not complete Google organizer registration.');
+        }
+        if (!googleResult?.success) {
+          throw new Error(googleResult?.error || 'Could not complete Google organizer registration.');
+        }
+
+        clearGoogleSignupAuthorization();
+        await supabase.auth.signOut();
+        setSignupPassword('');
+        setResetPasswordConfirm('');
+        setMode('login');
+        window.history.replaceState({}, document.title, '/organizer');
+        setSuccessMsg(googleResult.message || 'Your organizer profile is approved. Sign in with Google to open Organizer Studio.');
+        return;
+      }
+
       const result = await completeOrganizerProfile({
         password: signupPassword,
         organizationName: signupOrgName,
