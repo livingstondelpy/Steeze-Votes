@@ -225,6 +225,19 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           return;
         }
 
+        // Clicking "Continue with Google" must not become an alternate, unthrottled
+        // signup route. New accounts must restart via "Sign up with Google", which runs
+        // the shared IP/email rate-limit preflight before the profile can be created.
+        if (!profile && !hasSignupAuthorization) {
+          await supabase.auth.signOut();
+          if (active) {
+            window.history.replaceState({}, document.title, '/organizer');
+            setMode('signup');
+            setError('No organizer profile is linked to this Google account. To register as an organizer, use Sign up with Google so the signup security and rate limits run first. No organizer profile was created.');
+          }
+          return;
+        }
+
         if (!active) return;
         setSignupEmail(user.email);
         try { window.sessionStorage.setItem('steezevotes-organizer-signup-email', user.email); } catch {}
