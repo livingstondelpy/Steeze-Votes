@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createOrganizerSignupRateLimitKeys } from "../supabase/functions/_shared/organizerSignupSecurity.ts";
 import {
   authorizeGoogleOrganizerSignup,
   classifyGoogleOrganizerCompletion,
@@ -221,6 +222,8 @@ test("Google signup authorization uses the shared IP/email rate-limit buckets an
   assert.equal(result.ok, true);
   assert.deepEqual(keys.map((key) => key.split(":")[0]), ["ip", "email"]);
   assert.equal(keys.some((key) => key.includes("203.0.113.10") || key.includes("Host@Example.com")), false);
+  const sharedKeys = await createOrganizerSignupRateLimitKeys("test-only-server-secret", "203.0.113.10", "host@example.com");
+  assert.deepEqual(keys, [sharedKeys.pIpKey, sharedKeys.pEmailKey]);
   if (!result.ok) return;
   assert.equal(result.normalizedEmail, "host@example.com");
   assert.equal(await verifyGoogleOrganizerSignupToken(result.authorizationToken, "host@example.com", "test-only-server-secret", 2000), true);
