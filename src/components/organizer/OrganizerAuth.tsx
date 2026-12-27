@@ -482,10 +482,10 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
             <UserCheck className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Organizer Studio Portal
+            Organizer Studio
           </h1>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Host contests, track votes, and manage MoMo payouts in Ghana.
+            Manage your contests and payouts.
           </p>
         </div>
 
@@ -497,7 +497,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
               mode === 'login' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
-            Organizer Log In
+            Log In
           </button>
           <button
             onClick={() => { setMode('signup'); setError(null); setSuccessMsg(null); }}
@@ -505,7 +505,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
               mode === 'signup' ? 'bg-rose-600 text-white shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
-            Host a Contest (Sign Up)
+            Sign Up
           </button>
         </div>
 
@@ -529,7 +529,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Organizer Account Email
+                Email
               </label>
               <input
                 type="email"
@@ -575,13 +575,13 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
                 </>
               ) : (
                 <>
-                  Log In to Organizer Studio <ArrowRight className="w-4 h-4" />
+                  Log In <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
 
             <div className="relative py-1 text-center text-[11px] text-slate-400">
-              <span className="bg-white px-3">or continue with</span>
+              <span className="bg-white px-3">or</span>
             </div>
             <button
               type="button"
@@ -598,15 +598,15 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         {/* MODE 2: REQUEST EMAIL INVITATION */}
         {mode === 'signup' && (
           <form onSubmit={handleSignupSubmit} className="space-y-4">
-            <p className="text-sm text-slate-600">First, verify that you own your email address. You will set your password and submit your organization and MoMo details after opening the invitation link.</p>
+            <p className="text-sm text-slate-600">Create an account with Google or verify your email.</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Contact Email</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Contact email</label>
               <input type="email" required value={signupEmail} onChange={(e) => { const value = e.target.value; setSignupEmail(value); try { window.sessionStorage.setItem("steezevotes-organizer-signup-email", value); } catch { /* Continue if browser storage is unavailable. */ } }} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
             </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input type="checkbox" required checked={agreedToTerms} onChange={(e) => { const checked = e.target.checked; setAgreedToTerms(checked); try { window.sessionStorage.setItem("steezevotes-organizer-signup-terms", String(checked)); } catch { /* Continue if browser storage is unavailable. */ } }} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
-                <span className="text-xs text-slate-700 leading-snug">I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.</span>
+                <span className="text-xs text-slate-700 leading-snug">I agree to the <strong className="font-bold text-slate-900">Organizer Terms &amp; Conditions</strong>.</span>
               </label>
               <div className="pl-7">
                 <button type="button" onClick={() => setShowTermsModal(true)} className="min-h-[32px] text-[11px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Read Full Terms &amp; Conditions</button>
@@ -620,9 +620,9 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
             >
               {loading ? 'Checking signup security...' : 'Sign up with Google'}
             </button>
-            <div className="text-center text-[11px] text-slate-400">or request an email invitation</div>
+            <div className="text-center text-[11px] text-slate-400">or</div>
             <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50">
-              {loading ? 'Requesting Invitation...' : <>Send Verification Invitation <ArrowRight className="w-4 h-4" /></>}
+              {loading ? 'Requesting Invitation...' : <>Send verification link <ArrowRight className="w-4 h-4" /></>}
             </button>
           </form>
         )}
@@ -630,23 +630,23 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         {/* MODE 3: COMPLETE PROFILE AFTER EMAIL VERIFICATION */}
         {(mode === 'complete' || mode === 'google-complete') && (
           <form onSubmit={handleCompleteProfileSubmit} className="space-y-4">
-            <p className="text-sm text-slate-600">{mode === 'google-complete' ? 'Your Google identity has been verified. Complete your organization and payout details. Existing approved or suspended profiles cannot be modified here, and your account will only be created or completed after the server-side checks pass.' : 'Your email invitation has opened. Set your password and complete your organizer profile. Complete your details to finish registration. Your account will be approved automatically after the required registration checks pass.'}</p>
+            <p className="text-sm text-slate-600">{mode === 'google-complete' ? 'Add your organization and payout details to finish setup.' : 'Complete your details to finish registration.'}</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Business / Organization Name</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Organization name</label>
               <input type="text" required minLength={2} maxLength={100} value={signupOrgName} onChange={(e) => setSignupOrgName(e.target.value)} placeholder="e.g. Echo House Events Ghana" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Phone Number</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Phone number</label>
               <input type="tel" required value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} placeholder="+233 24 123 4567" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Primary Payout MoMo Network</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">MoMo network</label>
               <select value={signupMomoNetwork} onChange={(e) => setSignupMomoNetwork(e.target.value as MomoNetwork)} className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900">
                 <option value="MTN">MTN Mobile Money</option><option value="Telecel">Telecel Cash</option><option value="AT">AT Money</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">MoMo Number for Payouts</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">MoMo number</label>
               <input type="tel" required value={signupMomoNumber} onChange={(e) => setSignupMomoNumber(e.target.value)} placeholder="+233 24 123 4567" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900" />
             </div>
             {mode === 'complete' && (
@@ -668,7 +668,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
               </label>
             </div>
             <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl disabled:opacity-50">
-              {loading ? (mode === 'google-complete' ? 'Verifying Google signup...' : 'Securing Account...') : (mode === 'google-complete' ? 'Complete Google Organizer Registration' : 'Complete Organizer Registration')}
+              {loading ? (mode === 'google-complete' ? 'Verifying Google signup...' : 'Securing Account...') : (mode === 'google-complete' ? 'Finish registration' : 'Finish registration')}
             </button>
           </form>
         )}
@@ -695,7 +695,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           <form onSubmit={handleForgotSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Enter your Organizer Account Email
+                Email
               </label>
               <input
                 type="email"
