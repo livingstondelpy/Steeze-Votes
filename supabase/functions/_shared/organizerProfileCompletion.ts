@@ -243,3 +243,36 @@ export async function authorizeGoogleOrganizerSignup(
     ),
   };
 }
+
+
+export type GoogleGuardResult<T> =
+  | { allowed: true; mode: "create_new" | "finish_invite"; value: T }
+  | { allowed: false; reason: string };
+
+/** The create/update callbacks are never called for admins or existing approved/suspended profiles. */
+export async function runIfGoogleCompletionAllowed<T>(
+  input: {
+    user: CompletionAuthUser;
+    profile: OrganizerProfileSnapshot | null;
+    roles: string[];
+    conflictingEmailProfile: boolean;
+  },
+  createNew: () => Promise<T>,
+  finishInvite: () => Promise<T>,
+): Promise<GoogleGuardResult<T>> {
+  const mode = classifyGoogleOrganizerCompletion(input);
+  if (mode === "reject") {
+    if (input.roles.includes("admin")) {
+      return { allowed: false, reason: "Administrator accounts cannot complete organizer profiles." };
+    }
+    if (input.profile?.status === "approved" || input.profile?.status === "suspended") {
+      return { allowed: false, reason: "Existing organizer profiles cannot be completed or overwritten through Google sign-up." };
+    }
+    return { allowed: false, reason: "This Google account is not eligible to create or complete an organizer profile." };
+  }
+  return {
+    allowed: true,
+    mode,
+    value: mode === "create_new" ? await createNew() : await finishInvite(),
+  };
+}
