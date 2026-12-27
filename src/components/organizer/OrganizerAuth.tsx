@@ -151,6 +151,23 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         if (authError || !user || !user.email) {
           throw new Error('Google sign-in did not complete. Try again, or open the original invitation if this email has an unfinished invite.');
         }
+        let expectedSignupEmail = '';
+        let hasSignupAuthorization = false;
+        try {
+          expectedSignupEmail = (window.sessionStorage.getItem('steezevotes_google_signup_email') || '').trim().toLowerCase();
+          hasSignupAuthorization = Boolean(window.sessionStorage.getItem(googleSignupTokenKey));
+        } catch {
+          // Backend validation remains authoritative if session storage is unavailable.
+        }
+        if (hasSignupAuthorization && expectedSignupEmail && expectedSignupEmail !== user.email.trim().toLowerCase()) {
+          clearGoogleSignupAuthorization();
+          window.history.replaceState({}, document.title, '/organizer');
+          if (active) {
+            setMode('signup');
+            setError('The Google account you selected has a different email from the one used to start sign-up. Please restart Google sign-up using the matching account. No organizer profile was changed.');
+          }
+          return;
+        }
         const { data: roleRows, error: roleError } = await supabase
           .from('user_roles').select('role').eq('user_id', user.id);
         if (roleError) throw new Error('Could not verify account permissions. Please try again.');
