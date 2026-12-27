@@ -86,48 +86,22 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
       setError('You must agree to the Organizer Terms & Conditions before signing up with Google.');
       return;
     }
-    if (!signupEmail.trim()) {
-      setError('Enter the email address you intend to use with Google, then continue.');
-      return;
-    }
     if (!isSupabaseConfigured()) {
       setError('Google sign-up is unavailable because Supabase is not configured.');
       return;
     }
     setLoading(true);
     try {
-      // This preflight consumes the shared invite-signup IP/email limits before OAuth can
-      // create an Auth user. The signed token binds the later completion to this email.
-      const { data: authorization, error: authorizationError } = await supabase.functions.invoke(
-        'authorize-google-organizer-signup',
-        { body: { email: signupEmail.trim().toLowerCase(), agreedToTerms: true } },
-      );
-      if (authorizationError) {
-        let detail: any = null;
-        try {
-          const context = (authorizationError as any).context;
-          if (context && typeof context.clone === 'function') detail = await context.clone().json();
-          else if (context && typeof context.json === 'function') detail = await context.json();
-        } catch { /* Use the SDK message. */ }
-        throw new Error(detail?.error || authorizationError.message || 'Google signup security checks failed.');
-      }
-      if (!authorization?.success || typeof authorization.authorizationToken !== 'string') {
-        throw new Error(authorization?.error || 'Google signup security checks failed.');
-      }
-
+      // Google supplies the verified email after authentication, so do not ask users to type it first.
+      // The callback runs the shared rate-limit preflight before any organizer profile is created.
       try {
-        window.sessionStorage.setItem(googleSignupTokenKey, authorization.authorizationToken);
-        window.sessionStorage.setItem('steezevotes_google_signup_email', authorization.normalizedEmail || signupEmail.trim().toLowerCase());
+        window.sessionStorage.setItem('steezevotes-google-signup-terms', 'true');
       } catch {
-        throw new Error('This browser could not securely retain the signup authorization. Enable session storage and try again.');
+        throw new Error('This browser could not retain the signup state. Enable session storage and try again.');
       }
-
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo: googleCallbackUrl,
-          queryParams: { login_hint: authorization.normalizedEmail || signupEmail.trim().toLowerCase() },
-        },
+        options: { redirectTo: googleCallbackUrl },
       });
       if (oauthError) throw oauthError;
     } catch (err: any) {
@@ -225,17 +199,41 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
           return;
         }
 
-        // Clicking "Continue with Google" must not become an alternate, unthrottled
-        // signup route. New accounts must restart via "Sign up with Google", which runs
-        // the shared IP/email rate-limit preflight before the profile can be created.
+        // New Google registration is allowed only when the user deliberately started
+        // the signup flow and accepted organizer terms. The backend applies the shared
+        // IP/email rate limit before any organizer profile is created.
         if (!profile && !hasSignupAuthorization) {
-          await supabase.auth.signOut();
-          if (active) {
-            window.history.replaceState({}, document.title, '/organizer');
-            setMode('signup');
-            setError('No organizer profile is linked to this Google account. To register as an organizer, use Sign up with Google so the signup security and rate limits run first. No organizer profile was created.');
+          let acceptedSignupTerms = false;
+          try { acceptedSignupTerms = window.sessionStorage.getItem('steezevotes-google-signup-terms') === 'true'; } catch {}
+          if (!acceptedSignupTerms) {
+            await supabase.auth.signOut();
+            if (active) {
+              window.history.replaceState({}, document.title, '/organizer');
+              setMode('signup');
+              setError('To create an organizer account, choose Sign up with Google and accept the Organizer Terms first.');
+            }
+            return;
           }
-          return;
+          const { data: authorization, error: authorizationError } = await supabase.functions.invoke(
+            'authorize-google-organizer-signup',
+            { body: { email: user.email.trim().toLowerCase(), agreedToTerms: true } },
+          );
+          if (authorizationError || !authorization?.success || typeof authorization.authorizationToken !== 'string') {
+            let detail: any = null;
+            try {
+              const context = (authorizationError as any)?.context;
+              if (context && typeof context.clone === 'function') detail = await context.clone().json();
+              else if (context && typeof context.json === 'function') detail = await context.json();
+            } catch {}
+            throw new Error(detail?.error || authorization?.error || authorizationError?.message || 'Google signup security checks failed.');
+          }
+          try {
+            window.sessionStorage.setItem(googleSignupTokenKey, authorization.authorizationToken);
+            window.sessionStorage.setItem('steezevotes_google_signup_email', user.email.trim().toLowerCase());
+          } catch {
+            throw new Error('This browser could not securely retain signup authorization. Please enable session storage and try again.');
+          }
+          hasSignupAuthorization = true;
         }
 
         if (!active) return;
