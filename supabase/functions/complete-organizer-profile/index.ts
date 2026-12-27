@@ -74,21 +74,12 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "Check the organization name, phone, MoMo network, and terms acceptance." }, origin);
   }
 
-  const passwordPolicy = passwordPolicyStatus(password);
-  if (passwordPolicy === "too_short") return reply(400, { error: `Use a password with at least ${MIN_PASSWORD_LENGTH} characters.` }, origin);
-  if (passwordPolicy === "too_long") return reply(400, { error: `Use a password no longer than ${MAX_PASSWORD_BYTES} UTF-8 bytes.` }, origin);
-  if (passwordPolicy === "weak") return reply(400, { error: "Use uppercase and lowercase letters, a number, and a symbol." }, origin);
-  const passwordStatus = await screenPassword(password);
-  if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
-  if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin);
-
   const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await publicClient.auth.getUser(token);
   const user = authData.user;
-  // A valid authenticated session proves the invite link was consumed. Some Supabase
-  // invite flows establish that session before email_confirmed_at is populated, so
-  // accept only the server-managed invited_at marker plus our invite-flow metadata
-  // as the alternative proof. Never accept a generic authenticated account here.
+  // A valid authenticated session is required, but a confirmed email alone is not
+  // sufficient. The server-side invite marker and untouched trigger-created profile below
+  // are the source of truth for completion eligibility.
   if (authError || !user || !user.email) {
     return reply(401, { error: "Verify your email invitation before completing your organizer profile." }, origin);
   }
@@ -137,6 +128,16 @@ Deno.serve(async (req: Request) => {
     return reply(403, { error: "Only a genuine unfinished organizer invitation can complete this profile." }, origin);
   }
 
+
+  // Reject ineligible accounts before any password mutation or password-screening request.
+  const passwordPolicy = passwordPolicyStatus(password);
+  if (passwordPolicy === "too_short") return reply(400, { error: "Use a password with at least " + MIN_PASSWORD_LENGTH + " characters." }, origin);
+  if (passwordPolicy === "too_long") return reply(400, { error: "Use a password no longer than " + MAX_PASSWORD_BYTES + " UTF-8 bytes." }, origin);
+  if (passwordPolicy === "weak") return reply(400, { error: "Use uppercase and lowercase letters, a number, and a symbol." }, origin);
+  const passwordStatus = await screenPassword(password);
+  if (passwordStatus === "compromised") return reply(400, { error: "This password has appeared in known data breaches. Choose another password." }, origin);
+  if (passwordStatus !== "safe") return reply(503, { error: "We could not check this password against the breach database. Your password has not been saved. Try again shortly." }, origin);
+
   // The database trigger is the final concurrent-request guard. Run all validation before
   // the first mutation and only update the exact untouched placeholder row.
   const normalizedPhone = normalizeGhanaPhone(contactPhone);
@@ -167,6 +168,44 @@ Deno.serve(async (req: Request) => {
   };
 
   const guardedResult = await runIfGenuineUnfinishedInvite(context, async () => {
+    // Re-read Auth, roles and the placeholder immediately before the first mutation to
+    // narrow the window for a simultaneous admin approval/suspension or role change.
+    const { data: freshAuthResult, error: freshAuthError } = await admin.auth.admin.getUserById(user.id);
+    if (freshAuthError || !freshAuthResult?.user) {
+      return { ok: false as const, status: 503, message: "Could not re-verify the invitation. Please try again." };
+    }
+    const freshUserRecord = freshAuthResult.user;
+    const freshUser = {
+      id: freshUserRecord.id,
+      email: freshUserRecord.email,
+      email_confirmed_at: freshUserRecord.email_confirmed_at ?? null,
+      invited_at: (freshUserRecord as typeof freshUserRecord & { invited_at?: string | null }).invited_at ?? null,
+      user_metadata: (freshUserRecord.user_metadata ?? {}) as Record<string, unknown>,
+      app_metadata: (freshUserRecord.app_metadata ?? {}) as Record<string, unknown>,
+    };
+    const { data: freshProfile, error: freshProfileError } = await admin
+      .from("organizers")
+      .select("id,email,organization_name,contact_phone,momo_number,momo_network,status,active_contest_limit,paystack_recipient_code,momo_verified_at")
+      .eq("id", user.id)
+      .maybeSingle();
+    const { data: freshRoleRows, error: freshRoleError } = await admin
+      .from("user_roles").select("role").eq("user_id", user.id);
+    if (freshProfileError || freshRoleError) {
+      return { ok: false as const, status: 503, message: "Could not re-verify account permissions. Please try again." };
+    }
+    const freshRoles = (freshRoleRows ?? []).map((row: { role: string }) => row.role);
+    if (freshRoles.includes("admin")) {
+      return { ok: false as const, status: 403, message: "Administrator accounts cannot complete organizer profiles." };
+    }
+    const freshContext = {
+      user: freshUser,
+      profile: freshProfile as import("../_shared/organizerProfileCompletion.ts").OrganizerProfileSnapshot | null,
+      roles: freshRoles,
+    };
+    if (!isGenuineUnfinishedInvite(freshContext)) {
+      return { ok: false as const, status: 409, message: "The invitation is no longer eligible for completion. No existing organizer profile was overwritten." };
+    }
+
     const { error: passwordUpdateError } = await admin.auth.admin.updateUserById(user.id, { password });
     if (passwordUpdateError) {
       console.error("complete-organizer-profile: password update failed", passwordUpdateError.code ?? "unknown");
