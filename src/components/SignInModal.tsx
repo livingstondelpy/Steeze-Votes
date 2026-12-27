@@ -198,8 +198,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                 disabled={orgLoading}
                 className="w-full min-h-[44px] py-3 bg-slate-900 hover:bg-black text-white font-semibold rounded-xl text-xs transition-colors shadow-2xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-60"
               >
-                {orgLoading ? <><span className="h-4 w-4 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" /> Opening Google...</> : <><span aria-hidden="true" className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border border-slate-200 text-[12px] font-bold text-blue-600">G</span> Continue with Google</>}
-                <ArrowRight className="w-4 h-4" />
+                {orgLoading ? <><span className="h-4 w-4 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" /> Signing in...</> : <>Sign In <ArrowRight className="w-4 h-4" /></>}
               </button>
 
               <div className="relative py-1 text-center text-[11px] text-slate-400">
@@ -211,7 +210,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                 disabled={orgLoading}
                 className="w-full min-h-[44px] py-3 bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md text-slate-800 font-semibold text-xs rounded-xl transition-all duration-200 flex items-center justify-center gap-2.5 disabled:opacity-50 shadow-sm"
               >
-                {orgLoading ? <><span className="h-4 w-4 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" /> Opening Google...</> : <><span aria-hidden="true" className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border border-slate-200 text-[12px] font-bold text-blue-600">G</span> Continue with Google</>}
+                {orgLoading ? <><span className="h-4 w-4 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" /> Opening Google...</> : <><svg aria-hidden="true" viewBox="0 0 48 48" className="h-[18px] w-[18px]" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.6-5.1c-1.8 1.2-4 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8l6.8-5.3Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12Z"/></svg> Continue with Google</>}
               </button>
               <div className="pt-1 text-center">
                 <button
