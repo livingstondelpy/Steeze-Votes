@@ -326,3 +326,22 @@ test("Google completion rejects a linked email collision before invoking a mutat
   assert.equal(result.allowed, false);
   assert.equal(mutations, 0);
 });
+
+test("a Google-linked unconfirmed account with a non-placeholder trigger-created profile is rejected without mutations", async () => {
+  let mutations = 0;
+  const user = googleUser({
+    id: "old-email-signup-id",
+    invited_at: null,
+    user_metadata: { account_type: "organizer" },
+    app_metadata: { provider: "email", providers: ["email", "google"] },
+    identities: [{ provider: "google", identity_data: { email_verified: true } }],
+  });
+  const result = await runIfGoogleCompletionAllowed({
+    user,
+    profile: inviteProfile({ id: "old-email-signup-id", organization_name: "Organizer" }),
+    roles: ["organizer"],
+    conflictingEmailProfile: false,
+  }, async () => { mutations += 1; }, async () => { mutations += 1; });
+  assert.equal(result.allowed, false);
+  assert.equal(mutations, 0);
+});
