@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { screenPassword, passwordPolicyStatus, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } from "../_shared/passwordSecurity.ts";
+import { isGenuineUnfinishedInvite, PENDING_INVITE_ORGANIZATION_NAME, runIfGenuineUnfinishedInvite } from "../_shared/organizerProfileCompletion.ts";
 
 const FIXED_ORIGINS = new Set([
   "https://steezevotes.vercel.app",
@@ -88,33 +89,61 @@ Deno.serve(async (req: Request) => {
   // invite flows establish that session before email_confirmed_at is populated, so
   // accept only the server-managed invited_at marker plus our invite-flow metadata
   // as the alternative proof. Never accept a generic authenticated account here.
-  const verifiedInviteSession = Boolean(
-    user?.invited_at && user.user_metadata?.organizer_profile_pending === true
-  );
-  if (authError || !user || !user.email || (!user.email_confirmed_at && !verifiedInviteSession)) {
-    return reply(401, { error: "Verify ownership of your email address before completing your organizer profile." }, origin);
+  if (authError || !user || !user.email) {
+    return reply(401, { error: "Verify your email invitation before completing your organizer profile." }, origin);
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error: passwordUpdateError } = await admin.auth.admin.updateUserById(user.id, { password });
-  if (passwordUpdateError) {
-    console.error("complete-organizer-profile: password update failed", passwordUpdateError.code ?? "unknown");
-    return reply(503, { error: "Could not set your password. Please try again." }, origin);
-  }
-
+  // Load identity, roles and profile before changing the password or any profile field.
   const { data: existing, error: lookupError } = await admin
-    .from("organizers").select("id,status").eq("id", user.id).maybeSingle();
+    .from("organizers")
+    .select("id,email,organization_name,contact_phone,momo_number,momo_network,status,active_contest_limit,paystack_recipient_code,momo_verified_at")
+    .eq("id", user.id)
+    .maybeSingle();
   if (lookupError) {
     console.error("complete-organizer-profile: profile lookup failed", lookupError.code ?? "unknown");
-    return reply(503, { error: "Could not save your organizer profile. Please try again." }, origin);
+    return reply(503, { error: "Could not verify the organizer invitation. Please try again." }, origin);
   }
 
+  const { data: roleRows, error: roleError } = await admin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+  if (roleError) {
+    console.error("complete-organizer-profile: role lookup failed", roleError.code ?? "unknown");
+    return reply(503, { error: "Could not verify account permissions. Please try again." }, origin);
+  }
+  const roles = (roleRows ?? []).map((row: { role: string }) => row.role);
+  const completionUser = {
+    id: user.id,
+    email: user.email,
+    email_confirmed_at: user.email_confirmed_at ?? null,
+    invited_at: (user as typeof user & { invited_at?: string | null }).invited_at ?? null,
+    user_metadata: (user.user_metadata ?? {}) as Record<string, unknown>,
+    app_metadata: (user.app_metadata ?? {}) as Record<string, unknown>,
+  };
+  const context = {
+    user: completionUser,
+    profile: existing as import("../_shared/organizerProfileCompletion.ts").OrganizerProfileSnapshot | null,
+    roles,
+  };
+
+  // Admins, approved/suspended organizers, arbitrary confirmed accounts and changed
+  // profiles are rejected here, before updateUserById can change any password.
+  if (roles.includes("admin")) {
+    return reply(403, { error: "Administrator accounts cannot complete organizer profiles." }, origin);
+  }
+  if (!isGenuineUnfinishedInvite(context)) {
+    return reply(403, { error: "Only a genuine unfinished organizer invitation can complete this profile." }, origin);
+  }
+
+  // The database trigger is the final concurrent-request guard. Run all validation before
+  // the first mutation and only update the exact untouched placeholder row.
   const normalizedPhone = normalizeGhanaPhone(contactPhone);
   if (normalizedPhone.length < 9 || normalizedPhone.length > 15) {
     return reply(400, { error: "Enter a valid contact phone number." }, origin);
   }
 
-  // Friendly pre-check; a database trigger also enforces this under concurrent requests.
   const { data: phoneRows, error: phoneLookupError } = await admin
     .from("organizers").select("id,contact_phone").neq("id", user.id);
   if (phoneLookupError) {
@@ -136,15 +165,40 @@ Deno.serve(async (req: Request) => {
     momo_network: momoNetwork,
     status: "approved",
   };
-  const write = existing
-    ? await admin.from("organizers").update(profile).eq("id", user.id).select("id").maybeSingle()
-    : await admin.from("organizers").insert({ id: user.id, ...profile }).select("id").maybeSingle();
-  if (write.error || !write.data) {
-    if (write.error?.code === "23505") {
-      return reply(409, { error: "This email or contact phone number is already registered. Sign in to your existing account or use different details." }, origin);
+
+  const guardedResult = await runIfGenuineUnfinishedInvite(context, async () => {
+    const { error: passwordUpdateError } = await admin.auth.admin.updateUserById(user.id, { password });
+    if (passwordUpdateError) {
+      console.error("complete-organizer-profile: password update failed", passwordUpdateError.code ?? "unknown");
+      return { ok: false as const, status: 503, message: "Could not set your password. Please try again." };
     }
-    console.error("complete-organizer-profile: profile save failed", write.error?.code ?? "no_row");
-    return reply(503, { error: "Could not save your organizer profile. Please try again." }, origin);
+
+    const { data: saved, error: writeError } = await admin
+      .from("organizers")
+      .update(profile)
+      .eq("id", user.id)
+      .eq("status", "pending")
+      .eq("organization_name", PENDING_INVITE_ORGANIZATION_NAME)
+      .eq("contact_phone", "")
+      .eq("momo_number", "")
+      .eq("active_contest_limit", 4)
+      .is("paystack_recipient_code", null)
+      .is("momo_verified_at", null)
+      .select("id")
+      .maybeSingle();
+
+    if (writeError || !saved) {
+      console.error("complete-organizer-profile: guarded profile save failed", writeError?.code ?? "no_eligible_row");
+      return { ok: false as const, status: 409, message: "The invitation is no longer eligible for completion. No organizer profile was overwritten." };
+    }
+    return { ok: true as const, status: 200, message: "Your organizer account is approved. You can now sign in to Organizer Studio." };
+  });
+
+  if (!guardedResult.allowed) {
+    return reply(403, { error: guardedResult.reason }, origin);
   }
-  return reply(200, { success: true, message: "Your organizer account is approved. You can now sign in to Organizer Studio." }, origin);
+  if (!guardedResult.value.ok) {
+    return reply(guardedResult.value.status, { error: guardedResult.value.message }, origin);
+  }
+  return reply(200, { success: true, message: guardedResult.value.message }, origin);
 });
