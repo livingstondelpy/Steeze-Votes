@@ -1,5 +1,4 @@
-import { hmacSha256Hex } from "./passwordSecurity.ts";
-import { isTermsAccepted, validOrganizerEmail } from "./organizerSignupSecurity.ts";
+import { isTermsAccepted, validOrganizerEmail, createOrganizerSignupRateLimitKeys } from "./organizerSignupSecurity.ts";
 
 export const PENDING_INVITE_ORGANIZATION_NAME = "Pending email verification";
 export const GOOGLE_SIGNUP_TOKEN_TTL_MS = 10 * 60 * 1000;
@@ -199,19 +198,6 @@ export interface GoogleSignupAuthorizationInput {
 export type GoogleSignupAuthorizationResult =
   | { ok: true; normalizedEmail: string; authorizationToken: string }
   | { ok: false; reason: "invalid_email" | "terms_required" | "untrusted_ip" | "not_configured" | "rate_limited" | "rate_limit_unavailable" };
-
-/** Shared bucket derivation used by both email invitations and Google signup. */
-export async function createOrganizerSignupRateLimitKeys(secret: string, clientIp: string, email: string) {
-  const normalizedEmail = email.trim().toLowerCase();
-  const [ipDigest, emailDigest] = await Promise.all([
-    hmacSha256Hex(secret, clientIp),
-    hmacSha256Hex(secret, normalizedEmail),
-  ]);
-  return {
-    pIpKey: "ip:" + ipDigest,
-    pEmailKey: "email:" + emailDigest,
-  };
-}
 
 /**
  * Uses the same HMAC bucket names and DB-backed 15-minute limits as invitation signup:
