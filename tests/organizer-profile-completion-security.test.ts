@@ -280,7 +280,9 @@ test("Google signup authorization token expires and cannot be altered", async ()
   if (!result.ok) return;
   assert.equal(await verifyGoogleOrganizerSignupToken(result.authorizationToken, "host@example.com", "test-only-server-secret", 10_001), true);
   assert.equal(await verifyGoogleOrganizerSignupToken(result.authorizationToken, "host@example.com", "test-only-server-secret", 10_000 + 10 * 60 * 1000 + 1), false);
-  const changed = result.authorizationToken.slice(0, -1) + (result.authorizationToken.endsWith("A") ? "B" : "A");
+  const [payload, signature] = result.authorizationToken.split(".");
+  const changedSignature = (signature[0] === "A" ? "B" : "A") + signature.slice(1);
+  const changed = payload + "." + changedSignature;
   assert.equal(await verifyGoogleOrganizerSignupToken(changed, "host@example.com", "test-only-server-secret", 10_001), false);
 });
 
