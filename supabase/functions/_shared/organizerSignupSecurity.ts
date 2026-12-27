@@ -1,3 +1,5 @@
+import { hmacSha256Hex } from "./passwordSecurity.ts";
+
 /** Pure security helpers for organizer invitation signup; kept runtime-independent for unit tests. */
 export function validOrganizerEmail(value: string): boolean {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -16,4 +18,18 @@ export function isDuplicateAuthEmail(error: { status?: number; code?: string; me
 
 export function isTermsAccepted(value: unknown): boolean {
   return value === true;
+}
+
+
+/** Shared bucket derivation used by both email invitations and Google signup. */
+export async function createOrganizerSignupRateLimitKeys(secret: string, clientIp: string, email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const [ipDigest, emailDigest] = await Promise.all([
+    hmacSha256Hex(secret, clientIp),
+    hmacSha256Hex(secret, normalizedEmail),
+  ]);
+  return {
+    pIpKey: "ip:" + ipDigest,
+    pEmailKey: "email:" + emailDigest,
+  };
 }
