@@ -200,6 +200,19 @@ export type GoogleSignupAuthorizationResult =
   | { ok: true; normalizedEmail: string; authorizationToken: string }
   | { ok: false; reason: "invalid_email" | "terms_required" | "untrusted_ip" | "not_configured" | "rate_limited" | "rate_limit_unavailable" };
 
+/** Shared bucket derivation used by both email invitations and Google signup. */
+export async function createOrganizerSignupRateLimitKeys(secret: string, clientIp: string, email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const [ipDigest, emailDigest] = await Promise.all([
+    hmacSha256Hex(secret, clientIp),
+    hmacSha256Hex(secret, normalizedEmail),
+  ]);
+  return {
+    pIpKey: "ip:" + ipDigest,
+    pEmailKey: "email:" + emailDigest,
+  };
+}
+
 /**
  * Uses the same HMAC bucket names and DB-backed 15-minute limits as invitation signup:
  * max 10 requests per trusted IP and max 3 per normalized email. The signed token ties
@@ -216,16 +229,11 @@ export async function authorizeGoogleOrganizerSignup(
   }
   if (!input.secret) return { ok: false, reason: "not_configured" };
 
-  const [ipDigest, emailDigest] = await Promise.all([
-    hmacSha256Hex(input.secret, input.clientIp),
-    hmacSha256Hex(input.secret, normalizedEmail),
-  ]);
-  const ipKey = "ip:" + ipDigest;
-  const emailKey = "email:" + emailDigest;
+  const keys = await createOrganizerSignupRateLimitKeys(input.secret, input.clientIp, normalizedEmail);
 
   let allowed: boolean;
   try {
-    allowed = await input.consumeRateLimit(ipKey, emailKey);
+    allowed = await input.consumeRateLimit(keys.pIpKey, keys.pEmailKey);
   } catch {
     return { ok: false, reason: "rate_limit_unavailable" };
   }
