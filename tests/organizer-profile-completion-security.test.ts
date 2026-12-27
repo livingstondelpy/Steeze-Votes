@@ -6,6 +6,7 @@ import {
   isGenuineUnfinishedInvite,
   PENDING_INVITE_ORGANIZATION_NAME,
   runIfGenuineUnfinishedInvite,
+  runIfGoogleCompletionAllowed,
   verifyGoogleOrganizerSignupToken,
   type CompletionAuthUser,
   type OrganizerProfileSnapshot,
@@ -278,4 +279,47 @@ test("Google signup authorization token expires and cannot be altered", async ()
   assert.equal(await verifyGoogleOrganizerSignupToken(result.authorizationToken, "host@example.com", "test-only-server-secret", 10_000 + 10 * 60 * 1000 + 1), false);
   const changed = result.authorizationToken.slice(0, -1) + (result.authorizationToken.endsWith("A") ? "B" : "A");
   assert.equal(await verifyGoogleOrganizerSignupToken(changed, "host@example.com", "test-only-server-secret", 10_001), false);
+});
+
+
+test("Google completion rejects approved, suspended, and admin contexts without invoking any mutation callback", async () => {
+  let mutations = 0;
+  const createNew = async () => { mutations += 1; };
+  const finishInvite = async () => { mutations += 1; };
+
+  const approved = await runIfGoogleCompletionAllowed({
+    user: googleUser(),
+    profile: inviteProfile({ status: "approved", organization_name: "Existing Org" }),
+    roles: ["organizer"],
+    conflictingEmailProfile: false,
+  }, createNew, finishInvite);
+  const suspended = await runIfGoogleCompletionAllowed({
+    user: googleUser(),
+    profile: inviteProfile({ status: "suspended" }),
+    roles: ["organizer"],
+    conflictingEmailProfile: false,
+  }, createNew, finishInvite);
+  const administrator = await runIfGoogleCompletionAllowed({
+    user: googleUser(),
+    profile: null,
+    roles: ["admin"],
+    conflictingEmailProfile: false,
+  }, createNew, finishInvite);
+
+  assert.equal(approved.allowed, false);
+  assert.equal(suspended.allowed, false);
+  assert.equal(administrator.allowed, false);
+  assert.equal(mutations, 0);
+});
+
+test("Google completion rejects a linked email collision before invoking a mutation callback", async () => {
+  let mutations = 0;
+  const result = await runIfGoogleCompletionAllowed({
+    user: googleUser(),
+    profile: null,
+    roles: [],
+    conflictingEmailProfile: true,
+  }, async () => { mutations += 1; }, async () => { mutations += 1; });
+  assert.equal(result.allowed, false);
+  assert.equal(mutations, 0);
 });
