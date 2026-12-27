@@ -2,6 +2,7 @@ import PasswordInput from './PasswordInput';
 import React, { useState } from 'react';
 import { X, Smartphone, UserCheck, ShieldCheck, ArrowRight, Lock, AlertCircle } from 'lucide-react';
 import { signInOrganizer } from '../lib/auth';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { OrganizerAccount } from '../types';
 
 interface SignInModalProps {
@@ -50,6 +51,25 @@ export const SignInModal: React.FC<SignInModalProps> = ({
     } catch {
       setOrgError('We could not sign you in. Please try again.');
     } finally {
+      setOrgLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setOrgError(null);
+    if (!isSupabaseConfigured()) {
+      setOrgError('Google sign-in is unavailable. Please use email and password.');
+      return;
+    }
+    setOrgLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/organizer?google=callback` },
+      });
+      if (error) throw error;
+    } catch {
+      setOrgError('Could not open Google sign-in. Please try again.');
       setOrgLoading(false);
     }
   };
@@ -182,13 +202,24 @@ export const SignInModal: React.FC<SignInModalProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <div className="pt-2 text-center">
+              <div className="relative py-1 text-center text-[11px] text-slate-400">
+                <span className="bg-white px-3">or</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={orgLoading}
+                className="w-full min-h-[44px] py-3 bg-white border border-slate-300 hover:border-slate-400 text-slate-800 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {orgLoading ? 'Opening Google...' : 'Continue with Google'}
+              </button>
+              <div className="pt-1 text-center">
                 <button
                   type="button"
                   onClick={() => { onClose(); onNavigateToOrganizer(); }}
                   className="min-h-[44px] text-xs text-rose-600 hover:text-rose-700 font-semibold inline-flex items-center justify-center"
                 >
-                  Need to host a new contest? Create an account here
+                  Create an organizer account
                 </button>
               </div>
             </form>
