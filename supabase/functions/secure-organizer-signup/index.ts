@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { hmacSha256Hex } from "../_shared/passwordSecurity.ts";
 import { getTrustedClientIp, isDuplicateAuthEmail, isTermsAccepted, validOrganizerEmail } from "../_shared/organizerSignupSecurity.ts";
+import { createOrganizerSignupRateLimitKeys } from "../_shared/organizerProfileCompletion.ts";
 
 const GENERIC_SUCCESS = {
   success: true,
@@ -31,9 +31,6 @@ function reply(status: number, body: Record<string, unknown>, origin: string | n
   const h = makeHeaders(origin);
   if (retryAfter) h["Retry-After"] = retryAfter;
   return new Response(JSON.stringify(body), { status, headers: h });
-}
-async function hashBucket(secret: string, value: string) {
-  return await hmacSha256Hex(secret, value);
 }
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -74,8 +71,7 @@ Deno.serve(async (req: Request) => {
   if (!clientIp) return reply(503, { error: "We could not safely verify this registration request. Please try again shortly." }, origin, "60");
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const ipKey = `ip:${await hashBucket(serviceKey, clientIp)}`;
-  const emailKey = `email:${await hashBucket(serviceKey, email)}`;
+  const { pIpKey: ipKey, pEmailKey: emailKey } = await createOrganizerSignupRateLimitKeys(serviceKey, clientIp, email);
 
   // Detect the narrowly-defined unfinished organizer record before applying the *new
   // registration* throttle. A user recovering this exact record should not burn their
