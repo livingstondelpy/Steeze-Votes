@@ -4,7 +4,7 @@ import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, Fi
 import { OrganizerAccount, MomoNetwork } from '../../types';
 import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, passwordPolicyStatus, passwordSecurityMessage } from '../../lib/passwordSecurity';
 import { signInOrganizer, signUpOrganizer, completeOrganizerProfile } from '../../lib/auth';
-import { supabase } from '../../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
 
 interface OrganizerAuthProps {
@@ -156,6 +156,8 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         if (roleError) throw new Error('Could not verify account permissions. Please try again.');
         const roles = (roleRows ?? []).map((row: { role: string }) => row.role);
         if (roles.includes('admin')) {
+          window.history.replaceState({}, document.title, '/organizer');
+          setMode('login');
           setError('This Google account has administrator permissions. Use the administrator portal; no organizer profile changes were made.');
           return;
         }
