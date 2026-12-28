@@ -7,7 +7,7 @@ import { ContestLanding } from './components/voter/ContestLanding';
 import { MyVotesLookup } from './components/voter/MyVotesLookup';
 import { ExplainerPage } from './components/voter/ExplainerPage';
 import { AboutPage } from './components/voter/AboutPage';
-import { LegalPage, LegalDocument } from './components/legal/LegalPage';
+import { LegalPage, type LegalDocument } from './components/legal/LegalPage';
 import { LiveResultsPage } from './components/voter/LiveResultsPage';
 import { OrganizerPortal } from './components/organizer/OrganizerPortal';
 import { OrganizerAuth } from './components/organizer/OrganizerAuth';
