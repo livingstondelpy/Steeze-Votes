@@ -63,18 +63,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-4 max-w-2xl mx-auto">
             
-            {/* Status Chip */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Official Voting &amp; Awards Platform • Ghana</span>
-            </div>
-
-            {/* Headline above the hero image */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-slate-900 leading-tight">
-              Vote for your favourite.
-            </h1>
-
-            {/* Hero image card below the headline */}
+            {/* Hero image first, matching the approved mobile reference */}
             <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
               <img
                 src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
@@ -82,11 +71,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="block w-full h-[190px] sm:h-[300px] max-h-[420px] object-cover rounded-3xl"
                 fetchPriority="high"
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/35 to-transparent" />
             </div>
 
+            {/* Main headline below the image */}
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-slate-900 leading-tight">
+              <span className="block">Ghana’s No. 1 Voting Platform for</span>
+              <span className="block text-rose-600">Contests &amp; Awards</span>
+            </h1>
+
+            {/* Supporting subheading */}
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl mx-auto">
-              Support contestants in awards and pageants across Ghana.
+              Vote for your favourite contestants.
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
