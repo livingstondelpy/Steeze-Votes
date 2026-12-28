@@ -109,7 +109,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             {/* Image-led hero headline */}
-            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
+            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-900 shadow-sm">
               <img
                 src="/hero.jpg"
                 alt="SteezeVotes contests and awards"
