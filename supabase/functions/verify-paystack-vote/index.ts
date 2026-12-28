@@ -43,11 +43,11 @@ async function sendPaymentConfirmationSms(
 
   const digits = String(phone ?? "").replace(/\D/g, "");
   const internationalPhone = digits.startsWith("233")
-    ? \`+\${digits}\`
+    ? "+" + digits
     : digits.startsWith("0")
-      ? \`+233\${digits.slice(1)}\`
+      ? "+233" + digits.slice(1)
       : digits.length === 9
-        ? \`+233\${digits}\`
+        ? "+233" + digits
         : "";
   if (!/^\+233\d{9}$/.test(internationalPhone)) {
     await db.from("audit_logs").insert({
@@ -63,7 +63,9 @@ async function sendPaymentConfirmationSms(
   const amount = Number(transaction.total_charged_ghs ?? 0).toFixed(2);
   const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending");
   const votes = Number(transaction.vote_count ?? 0);
-  const message = \`SteezeVotes: Payment confirmed. \${votes} vote(s) added for \${nomineeName} in \${contestTitle}. Amount: GHS \${amount}. Receipt: \${receipt}. Thank you.\`;
+  const message = "SteezeVotes: Payment confirmed. " + votes + " vote(s) added for " +
+    nomineeName + " in " + contestTitle + ". Amount: GHS " + amount +
+    ". Receipt: " + receipt + ". Thank you.";
   try {
     const response = await fetch("https://sms.arkesel.com/api/v2/sms/send", {
       method: "POST",
