@@ -1,16 +1,6 @@
 import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Clock, 
-  ChevronRight, 
-  Flame, 
-  Layers, 
-  Filter,
-  ArrowLeft,
-  ShieldCheck,
-  Trophy
-} from 'lucide-react';
+import { Search, ArrowLeft, Trophy } from 'lucide-react';
 import { Contest, Nominee } from '../../types';
 
 interface ContestsPageProps {
@@ -23,7 +13,6 @@ interface ContestsPageProps {
 
 export const ContestsPage: React.FC<ContestsPageProps> = ({
   contests,
-  nominees,
   onSelectContest,
   onBackToHome,
   isDark = true,
@@ -50,25 +39,6 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
     return isPublic && matchesCat && matchesStatus && matchesSearch;
   });
 
-  const getNomineeCount = (contestId: string) => {
-    return nominees.filter((n) => n.contestId === contestId).length;
-  };
-
-  const getTotalVotes = (contestId: string) => {
-    return nominees
-      .filter((n) => n.contestId === contestId)
-      .reduce((sum, n) => sum + n.voteCount, 0);
-  };
-
-  const formatDaysLeft = (endDateStr: string) => {
-    const diff = new Date(endDateStr).getTime() - Date.now();
-    if (diff <= 0) return 'Ended';
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    if (days > 0) return `${days}d ${hours}h left`;
-    return `${hours}h left`;
-  };
-
   return (
     <div className="min-h-screen py-6 sm:py-8 pb-28 sm:pb-32 bg-slate-50 text-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -89,7 +59,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
                 <span>Verified Contests</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                Contests &amp; Voting Ballots
+                Contests
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
                 Explore active public polls and cast verified votes in real time.
@@ -99,7 +69,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
             {/* Total Active badge */}
             <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-emerald-700 shadow-2xs self-start sm:self-auto">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{contests.filter(c => c.status === 'active').length} Active Contests</span>
+              <span>{contests.filter(c => c.status === 'active' || c.status === 'ended' || c.status === 'settled').length} Contests</span>
             </div>
           </div>
         </div>
@@ -161,7 +131,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
         {filteredContests.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8 space-y-3 shadow-2xs">
             <Search className="w-8 h-8 text-slate-400 mx-auto" />
-            <h3 className="text-sm font-semibold text-slate-900">No Contests Found</h3>
+            <h3 className="text-sm font-semibold text-slate-900">{contests.length === 0 ? 'No open contests right now' : 'No Contests Found'}</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               We could not find any awards or pageants matching your criteria. Try resetting your search filter.
             </p>
@@ -175,72 +145,51 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredContests.map((contest) => {
-              const totalVotes = getTotalVotes(contest.id);
-              const nomineeCount = getNomineeCount(contest.id);
               const isClosed = contest.status === 'ended' || contest.status === 'settled';
+              const votePrice = contest.contestType === 'free' || contest.pricePerVote == null
+                ? 'Free'
+                : `GH₵${Number(contest.pricePerVote).toLocaleString('en-GH', { maximumFractionDigits: 2 })} per vote`;
 
               return (
                 <div
                   key={contest.id}
                   onClick={() => onSelectContest(contest.id)}
-                  className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-slate-300 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-2xs"
+                  className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-slate-300 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col shadow-2xs"
                 >
-                  <div>
-                    {/* Flyer / Poster Image */}
-                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-100">
-                      <img
-                        src={contest.bannerUrl || createTitleCardImage(contest.title, contest.category)}
-                        onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(contest.title, contest.category); }}
-                        alt={contest.title}
-                        className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
-                        loading="lazy"
-                      />
-                      
-                      {/* Top Badges */}
-                      <div className="absolute top-2.5 left-2.5">
-                        <span className="px-2.5 py-1 rounded-md text-[10px] font-semibold bg-slate-900/85 text-white">
-                          {contest.category}
-                        </span>
-                      </div>
-
-                      <div className="absolute top-2.5 right-2.5">
-                        <span className={`px-2.5 py-1 rounded-md text-[10px] font-medium flex items-center gap-1 shadow-2xs ${
-                          isClosed 
-                            ? 'bg-slate-100 text-slate-600' 
-                            : 'bg-emerald-600 text-white'
-                        }`}>
-                          <Clock className="w-3 h-3" />
-                          {formatDaysLeft(contest.endDate)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Card Content */}
-                    <div className="p-4 sm:p-5 space-y-1.5">
-                      <span className="text-[11px] font-medium text-slate-500 block">
-                        By {contest.organizerName}
+                  <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={contest.bannerUrl || createTitleCardImage(contest.title, contest.category)}
+                      onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(contest.title, contest.category); }}
+                      alt={contest.title}
+                      className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
+                      loading="lazy"
+                    />
+                    <div className="absolute top-2.5 right-2.5">
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-medium shadow-2xs ${
+                        isClosed ? 'bg-slate-100 text-slate-600' : 'bg-white/95 text-slate-800'
+                      }`}>
+                        {isClosed ? 'Closed' : new Date(contest.endDate).toLocaleDateString('en-GH', { day: 'numeric', month: 'short' })}
                       </span>
-                      <h3 className="text-base font-semibold text-slate-900 group-hover:text-rose-600 transition-colors line-clamp-1">
-                        {contest.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                        {contest.description}
-                      </p>
                     </div>
                   </div>
 
-                  {/* Stats & CTA */}
-                  <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500">
-                      <strong className="text-slate-900 font-semibold tabular-nums">{totalVotes.toLocaleString()}</strong> votes • {nomineeCount} candidates
-                    </div>
+                  <div className="p-4 sm:p-5 flex-1 space-y-1.5">
+                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-rose-600 transition-colors line-clamp-2">
+                      {contest.title}
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-500">{contest.organizerName}</p>
+                    <p className="text-xs font-semibold text-slate-800">{votePrice}</p>
+                  </div>
 
-                    <button className="min-h-[44px] py-2 px-3.5 bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs rounded-xl transition-colors inline-flex items-center gap-1 shadow-2xs active:scale-98">
-                      {isClosed ? 'Results' : 'Enter Ballot'}
-                      <ChevronRight className="w-4 h-4" />
+                  <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 bg-slate-50/50">
+                    <button
+                      type="button"
+                      onClick={(event) => { event.stopPropagation(); onSelectContest(contest.id); }}
+                      className="w-full min-h-[44px] py-2.5 px-3.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition-colors shadow-2xs active:scale-98"
+                    >
+                      {isClosed ? 'Results' : 'Vote'}
                     </button>
                   </div>
-
                 </div>
               );
             })}
