@@ -113,6 +113,18 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenTrustModal, is
 
         </div>
 
+          {/* Legal & Policies */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900 mb-3">Legal &amp; Policies</h3>
+            <ul className="space-y-2 text-xs">
+              <li><button onClick={() => onNavigate('privacy-policy', 'voter')} className="text-slate-500 hover:text-slate-900 transition-colors text-left">Privacy Policy</button></li>
+              <li><button onClick={() => onNavigate('terms-of-use', 'voter')} className="text-slate-500 hover:text-slate-900 transition-colors text-left">Terms of Use</button></li>
+              <li><button onClick={() => onNavigate('payments-policy', 'voter')} className="text-slate-500 hover:text-slate-900 transition-colors text-left">Payments &amp; Refunds</button></li>
+              <li><button onClick={() => onNavigate('cookies-notice', 'voter')} className="text-slate-500 hover:text-slate-900 transition-colors text-left">Cookies &amp; Storage</button></li>
+              <li><button onClick={() => onNavigate('verification-standards', 'voter')} className="text-slate-500 hover:text-slate-900 transition-colors text-left">Verification Standards</button></li>
+            </ul>
+          </div>
+
         {/* Bottom Bar: Copyright & Low-visibility Organizer Link ONLY */}
         <div className="mt-10 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <p>© {new Date().getFullYear()} SteezeVotes Ghana. Powered by Rooted Steeze Studios (RSS).</p>
