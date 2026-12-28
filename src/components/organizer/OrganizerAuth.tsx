@@ -1,6 +1,6 @@
 import PasswordInput from '../PasswordInput';
 import React, { useEffect, useState } from 'react';
-import { UserCheck, Lock, AlertCircle, ArrowRight, CheckCircle2, ShieldCheck, FileText, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, FileText, RefreshCw } from 'lucide-react';
 import { OrganizerAccount, MomoNetwork } from '../../types';
 import { checkPasswordSecurity, MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES, passwordPolicyStatus, passwordSecurityMessage } from '../../lib/passwordSecurity';
 import { signInOrganizer, signUpOrganizer, completeOrganizerProfile } from '../../lib/auth';
