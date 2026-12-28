@@ -66,7 +66,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Hero image first, matching the approved mobile reference */}
             <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
               <img
-                src="/hero.jpg"
+                src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
                 alt="SteezeVotes contests and awards"
                 className="block w-full h-[190px] sm:h-[300px] max-h-[420px] object-cover rounded-3xl"
                 fetchPriority="high"
