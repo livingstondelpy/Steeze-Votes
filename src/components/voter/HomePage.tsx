@@ -108,26 +108,25 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>Official Voting &amp; Awards Platform • Ghana</span>
             </div>
 
-            {/* Image-led hero headline */}
-            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-900 shadow-sm">
+            {/* Headline above the hero image */}
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-slate-900 uppercase leading-tight">
+              GHANA&apos;S NO. 1 VOTING PLATFORM FOR <br className="hidden sm:inline" />
+              <span className="text-rose-600 inline-block">
+                CONTESTS &amp; AWARDS
+              </span>
+            </h1>
+
+            {/* Hero image card below the headline */}
+            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
               <img
                 src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
                 alt="SteezeVotes contests and awards"
-                className="absolute inset-0 h-full w-full object-cover"
+                className="block w-full h-auto max-h-[420px] object-cover rounded-3xl"
                 onError={(event) => {
-                  // Keep the layout clean if the optional hero asset has not been added yet.
                   event.currentTarget.style.display = 'none';
                 }}
                 fetchPriority="high"
               />
-              <div className="relative z-10 flex min-h-[190px] sm:min-h-[240px] items-center justify-center px-5 py-8 sm:px-8">
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-white uppercase leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
-                  GHANA&apos;S NO. 1 VOTING PLATFORM FOR <br className="hidden sm:inline" />
-                  <span className="text-rose-400 inline-block">
-                    CONTESTS &amp; AWARDS
-                  </span>
-                </h1>
-              </div>
             </div>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl mx-auto">
