@@ -381,12 +381,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   About
                 </button>
 
-                <button
-                  onClick={onOpenSignInModal}
-                  className="min-h-[40px] px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors shadow-2xs inline-flex items-center gap-1.5"
-                >
-                  Sign In
-                </button>
+                {activeView !== 'organizer' && (
+                  <button
+                    onClick={onOpenSignInModal}
+                    className="min-h-[40px] px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors shadow-2xs inline-flex items-center gap-1.5"
+                  >
+                    Sign In
+                  </button>
+                )}
               </div>
             </>
           )}
@@ -437,7 +439,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {!isAdminView && !isOrganizerView && (
+            {!isAdminView && !isOrganizerView && activeView !== 'organizer' && (
               <div className="flex md:hidden items-center">
                 <button
                   onClick={onOpenSignInModal}
