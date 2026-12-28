@@ -7,6 +7,7 @@ import { ContestLanding } from './components/voter/ContestLanding';
 import { MyVotesLookup } from './components/voter/MyVotesLookup';
 import { ExplainerPage } from './components/voter/ExplainerPage';
 import { AboutPage } from './components/voter/AboutPage';
+import { LegalPage, LegalDocument } from './components/legal/LegalPage';
 import { LiveResultsPage } from './components/voter/LiveResultsPage';
 import { OrganizerPortal } from './components/organizer/OrganizerPortal';
 import { OrganizerAuth } from './components/organizer/OrganizerAuth';
@@ -220,6 +221,9 @@ export default function App() {
       } else if (full.startsWith('admin') || full.startsWith('rss-admin')) {
         setActiveView('admin');
         setCurrentRole('rss_admin');
+      } else if (['privacy-policy', 'terms-of-use', 'payments-policy', 'cookies-notice', 'verification-standards'].some((slug) => full.startsWith(slug))) {
+        setActiveView(full.split('/')[0]);
+        setCurrentRole('voter');
       } else if (full.startsWith('about')) {
         setActiveView('about');
         setCurrentRole('voter');
@@ -272,6 +276,7 @@ export default function App() {
     if (view === 'organizer') newPath = '/organizer';
     else if (view === 'admin' || view === 'rss-admin') newPath = '/admin';
     else if (view === 'about') newPath = '/about';
+    else if (['privacy-policy', 'terms-of-use', 'payments-policy', 'cookies-notice', 'verification-standards'].includes(view)) newPath = `/${view}`;
     else if (view === 'live-results') {
       const selected = contests.find((c) => c.id === selectedContestId);
       newPath = selected ? `/live-results/${selected.slug}` : '/live-results';
@@ -467,6 +472,10 @@ export default function App() {
               <AboutPage
                 onBackToHome={() => navigateToView('home', 'voter')}
               />
+            )}
+
+            {(['privacy-policy', 'terms-of-use', 'payments-policy', 'cookies-notice', 'verification-standards'].includes(activeView)) && (
+              <LegalPage document={activeView as LegalDocument} onBack={() => navigateToView('home', 'voter')} onNavigate={navigateToView} />
             )}
 
             {/* View: My Votes Lookup */}
