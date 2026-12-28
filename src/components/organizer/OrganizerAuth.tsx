@@ -7,6 +7,15 @@ import { signInOrganizer, signUpOrganizer, completeOrganizerProfile } from '../.
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
 
+const GoogleLogo: React.FC = () => (
+  <svg aria-hidden="true" viewBox="0 0 48 48" className="w-4 h-4 shrink-0">
+    <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z" />
+    <path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z" />
+    <path fill="#FBBC05" d="M12.6 27.6a12 12 0 0 1 0-7.2v-5.3H5.8a20 20 0 0 0 0 17.8l6.8-5.3Z" />
+    <path fill="#EA4335" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.7 18.7 12.1 24 12.1Z" />
+  </svg>
+);
+
 interface OrganizerAuthProps {
   onLoginSuccess: (organizer: OrganizerAccount) => void;
   onBackToHome?: () => void;
@@ -480,11 +489,8 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center mx-auto shadow-2xs">
-            <UserCheck className="w-6 h-6" />
-          </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Organizer Studio Portal
+            Organizer Studio
           </h1>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             Host contests, track votes, and manage MoMo payouts in Ghana.
@@ -591,6 +597,7 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
               disabled={loading}
               className="w-full min-h-[44px] py-3 bg-white border border-slate-300 hover:border-slate-400 text-slate-800 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
+              <GoogleLogo />
               {loading ? 'Opening Google...' : 'Continue with Google'}
             </button>
 
@@ -600,14 +607,9 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
         {/* MODE 2: REQUEST EMAIL INVITATION */}
         {mode === 'signup' && (
           <form onSubmit={handleSignupSubmit} className="space-y-4">
-            <p className="text-sm text-slate-600">First, verify that you own your email address. You will set your password and submit your organization and MoMo details after opening the invitation link.</p>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Contact Email</label>
-              <input type="email" required value={signupEmail} onChange={(e) => { const value = e.target.value; setSignupEmail(value); try { window.sessionStorage.setItem("steezevotes-organizer-signup-email", value); } catch { /* Continue if browser storage is unavailable. */ } }} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
-            </div>
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
               <label className="flex items-start gap-2.5 cursor-pointer">
-                <input type="checkbox" required checked={agreedToTerms} onChange={(e) => { const checked = e.target.checked; setAgreedToTerms(checked); try { window.sessionStorage.setItem("steezevotes-organizer-signup-terms", String(checked)); } catch { /* Continue if browser storage is unavailable. */ } }} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
+                <input type="checkbox" checked={agreedToTerms} onChange={(e) => { const checked = e.target.checked; setAgreedToTerms(checked); setError(null); try { window.sessionStorage.setItem("steezevotes-organizer-signup-terms", String(checked)); } catch { /* Continue if browser storage is unavailable. */ } }} className="mt-0.5 rounded text-rose-600 focus:ring-rose-500 w-4 h-4" />
                 <span className="text-xs text-slate-700 leading-snug">I agree to the <strong className="font-bold text-slate-900">SteezeVotes Organizer Terms &amp; Conditions</strong>, including the 48-hour dispute window and fraud policies.</span>
               </label>
               <div className="pl-7">
@@ -617,14 +619,19 @@ export const OrganizerAuth: React.FC<OrganizerAuthProps> = ({
             <button
               type="button"
               onClick={handleGoogleSignup}
-              disabled={loading || !agreedToTerms}
+              disabled={loading}
               className="w-full min-h-[44px] py-3 bg-white border border-slate-300 hover:border-slate-400 text-slate-800 font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
+              <GoogleLogo />
               {loading ? 'Checking signup security...' : 'Sign up with Google'}
             </button>
-            <div className="text-center text-[11px] text-slate-400">or request an email invitation</div>
+            <div className="text-center text-[11px] text-slate-400">or use email</div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Contact Email</label>
+              <input type="email" required value={signupEmail} onChange={(e) => { const value = e.target.value; setSignupEmail(value); try { window.sessionStorage.setItem("steezevotes-organizer-signup-email", value); } catch { /* Continue if browser storage is unavailable. */ } }} placeholder="events@yourbrand.com" className="w-full min-h-[44px] px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-rose-500 focus:bg-white transition-all font-mono text-slate-900" />
+            </div>
             <button type="submit" disabled={loading} className="w-full min-h-[44px] py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors shadow-2xs flex items-center justify-center gap-2 disabled:opacity-50">
-              {loading ? 'Requesting Invitation...' : <>Send Verification Invitation <ArrowRight className="w-4 h-4" /></>}
+              {loading ? 'Sending link...' : <>Send link <ArrowRight className="w-4 h-4" /></>}
             </button>
           </form>
         )}
