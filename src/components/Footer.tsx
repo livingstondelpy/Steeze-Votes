@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, ShieldCheck, Smartphone, Lock, HelpCircle, Heart, ArrowRight } from 'lucide-react';
+import { Trophy, ShieldCheck, Smartphone } from 'lucide-react';
 
 interface FooterProps {
   onNavigate: (view: string, role?: 'voter' | 'organizer' | 'rss_admin') => void;
@@ -12,7 +12,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenTrustModal, is
     <footer className="bg-white border-t border-slate-200 text-slate-600 mt-auto">
       {/* Upper footer */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-10">
           
           {/* Brand Col */}
           <div className="lg:col-span-2 space-y-3">
