@@ -60,7 +60,7 @@ export const ExplainerPage: React.FC<ExplainerPageProps> = ({
               1. One Phone, One Free Vote
             </h3>
             <p className="text-xs text-gray-600 leading-relaxed">
-              We verify free votes using a quick SMS code sent to your phone. We keep your phone number safe and ensure nobody can vote multiple times for free on the same number.
+              We verify each free vote using a one-time SMS code sent to your phone. We keep your phone number safe and ensure nobody can vote multiple times for free on the same number.
             </p>
           </div>
 
