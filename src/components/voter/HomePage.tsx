@@ -37,7 +37,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const categories = ['All', 'Music & Entertainment', 'Nightlife & Culture', 'Pageantry & Fashion'];
 
   const filteredContests = contests.filter((c) => {
-    const isPublic = c.status === 'active' || c.status === 'ended' || c.status === 'settled';
+    const isPublic = c.status === 'active';
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
     const matchesSearch = 
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -145,7 +145,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 tracking-tight">
-                Contests
+                Active Contests
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Select a category to view nominees and cast your ballot.
@@ -156,8 +156,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-1">
               {categories.map((cat) => {
                 const count = cat === 'All' 
-                  ? contests.filter((c) => c.status === 'active' || c.status === 'ended' || c.status === 'settled').length
-                  : contests.filter((c) => c.category === cat && (c.status === 'active' || c.status === 'ended' || c.status === 'settled')).length;
+                  ? contests.filter((c) => c.status === 'active').length
+                  : contests.filter((c) => c.category === cat && c.status === 'active').length;
                 const isActive = selectedCategory === cat;
 
                 return (
@@ -184,8 +184,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           {filteredContests.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center">
               <h3 className="text-sm font-semibold text-slate-900">
-                {contests.filter((contest) => contest.status === 'active' || contest.status === 'ended' || contest.status === 'settled').length === 0
-                  ? 'No open contests right now'
+                {contests.filter((contest) => contest.status === 'active').length === 0
+                  ? 'No active contests right now'
                   : 'No contests match your search.'}
               </h3>
             </div>
@@ -261,8 +261,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2 shadow-2xs">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">2</div>
-              <h3 className="text-sm font-bold text-slate-900">Pay for your votes</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">Paid contests use the available payment options. Free contests need no payment.</p>
+              <h3 className="text-sm font-bold text-slate-900">Free or paid voting</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">Free contests allow one verified free vote per phone number. Paid contests let you purchase votes separately.</p>
             </div>
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2 shadow-2xs">
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">3</div>
