@@ -1,24 +1,6 @@
 import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
-import { 
-  Trophy, 
-  Search, 
-  ShieldCheck, 
-  Smartphone, 
-  CheckCircle2, 
-  Clock, 
-  ArrowRight, 
-  Sparkles, 
-  Award, 
-  TrendingUp, 
-  Users,
-  ChevronRight,
-  Flame,
-  Radio,
-  Lock,
-  Layers,
-  BarChart3
-} from 'lucide-react';
+import { Search, ArrowRight } from 'lucide-react';
 import { Contest, Nominee, VoteRecord, Transaction } from '../../types';
 import { FeaturedNomineesCarousel } from './FeaturedNomineesCarousel';
 import { PaidVoteModal } from './PaidVoteModal';
@@ -64,27 +46,6 @@ export const HomePage: React.FC<HomePageProps> = ({
     return isPublic && matchesCat && matchesSearch;
   });
 
-  const getNomineeCount = (contestId: string) => {
-    return nominees.filter((n) => n.contestId === contestId).length;
-  };
-
-  const getTotalVotes = (contestId: string) => {
-    return nominees
-      .filter((n) => n.contestId === contestId)
-      .reduce((sum, n) => sum + n.voteCount, 0);
-  };
-
-  const totalSystemVotes = nominees.reduce((sum, n) => sum + n.voteCount, 0);
-
-  const formatDaysLeft = (endDateStr: string) => {
-    const diff = new Date(endDateStr).getTime() - Date.now();
-    if (diff <= 0) return 'Ended';
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    if (days > 0) return `${days}d ${hours}h left`;
-    return `${hours}h left`;
-  };
-
   const handleCarouselVote = (nominee: Nominee, contest: Contest) => {
     setActiveContestForVote(contest);
     if (contest.contestType === 'free') {
@@ -109,29 +70,47 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             {/* Headline above the hero image */}
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-slate-900 uppercase leading-tight">
-              GHANA&apos;S NO. 1 VOTING PLATFORM FOR <br className="hidden sm:inline" />
-              <span className="text-rose-600 inline-block">
-                CONTESTS &amp; AWARDS
-              </span>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-slate-900 leading-tight">
+              Vote for your favourite.
             </h1>
 
             {/* Hero image card below the headline */}
             <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
               <img
-                src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
+                src="/hero.jpg"
                 alt="SteezeVotes contests and awards"
-                className="block w-full h-auto max-h-[420px] object-cover rounded-3xl"
+                className="block w-full h-[190px] sm:h-[300px] max-h-[420px] object-cover rounded-3xl"
                 onError={(event) => {
-                  event.currentTarget.style.display = 'none';
+                  const image = event.currentTarget;
+                  if (image.dataset.fallbackApplied) return;
+                  image.dataset.fallbackApplied = 'true';
+                  image.src = 'https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg';
                 }}
                 fetchPriority="high"
               />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/35 to-transparent" />
             </div>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl mx-auto">
-              Cast your vote securely using MTN Mobile Money, Telecel Cash, or AT Money. Every vote generates an instant cryptographic receipt for transparent verification.
+              Support contestants in awards and pageants across Ghana.
             </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => document.getElementById('contests-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="min-h-[44px] px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm rounded-xl transition-colors shadow-2xs"
+              >
+                Vote Now
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('organizer', 'organizer')}
+                className="min-h-[44px] px-5 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-sm rounded-xl transition-colors"
+              >
+                Host a Contest
+              </button>
+            </div>
 
             {/* Search Input Bar */}
             <div className="pt-2 max-w-lg mx-auto">
@@ -153,21 +132,6 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
             </div>
 
-            {/* Minimal Stat Strip */}
-            <div className="pt-6 grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto border-t border-slate-100 text-center">
-              <div className="p-2 sm:p-0">
-                <span className="text-[11px] sm:text-xs text-slate-500 block">Total Votes</span>
-                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">{totalSystemVotes.toLocaleString()}</span>
-              </div>
-              <div className="p-2 sm:p-0">
-                <span className="text-[11px] sm:text-xs text-slate-500 block">Active Contests</span>
-                <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">{contests.filter((c) => c.status === 'active').length}</span>
-              </div>
-              <div className="p-2 sm:p-0">
-                <span className="text-[11px] sm:text-xs text-slate-500 block">Audit Record</span>
-                <span className="text-base sm:text-lg font-bold text-emerald-600">Verified</span>
-              </div>
-            </div>
 
           </div>
         </div>
@@ -185,14 +149,14 @@ export const HomePage: React.FC<HomePageProps> = ({
       </section>
 
       {/* CONTESTS DIRECTORY SECTION */}
-      <section className="py-10 sm:py-16">
+      <section id="contests-section" className="py-10 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           
           {/* Section Header & Minimal Category Filter */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 tracking-tight">
-                Active Contests
+                Contests
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                 Select a category to view nominees and cast your ballot.
@@ -227,21 +191,29 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Minimalist Contests Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {filteredContests.map((contest) => {
-              const count = getNomineeCount(contest.id);
-              const votes = getTotalVotes(contest.id);
-              const isClosed = contest.status === 'ended' || contest.status === 'settled';
+          {/* Poster-focused Contests Grid */}
+          {filteredContests.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {contests.filter((contest) => contest.status === 'active' || contest.status === 'ended' || contest.status === 'settled').length === 0
+                  ? 'No open contests right now'
+                  : 'No contests match your search.'}
+              </h3>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {filteredContests.map((contest) => {
+                const isClosed = contest.status === 'ended' || contest.status === 'settled';
+                const votePrice = contest.contestType === 'free' || contest.pricePerVote == null
+                  ? 'Free'
+                  : `GH₵${Number(contest.pricePerVote).toLocaleString('en-GH', { maximumFractionDigits: 2 })} per vote`;
 
-              return (
-                <div
-                  key={contest.id}
-                  onClick={() => onSelectContest(contest.id)}
-                  className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer shadow-2xs"
-                >
-                  <div>
-                    {/* Event Flyer / Poster */}
+                return (
+                  <div
+                    key={contest.id}
+                    onClick={() => onSelectContest(contest.id)}
+                    className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col cursor-pointer shadow-2xs"
+                  >
                     <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-100">
                       <img
                         src={contest.bannerUrl || createTitleCardImage(contest.title, contest.category)}
@@ -250,96 +222,80 @@ export const HomePage: React.FC<HomePageProps> = ({
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
                         loading="lazy"
                       />
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                        <span className="px-2.5 py-1 rounded-md text-[10px] font-semibold bg-white/95 text-slate-800 shadow-2xs border border-slate-100">
-                          {contest.category}
-                        </span>
-                      </div>
                       <div className="absolute top-3 right-3">
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-semibold shadow-2xs ${
-                          isClosed ? 'bg-slate-800 text-slate-200' : 'bg-emerald-600 text-white'
+                          isClosed ? 'bg-slate-800 text-slate-200' : 'bg-white/95 text-slate-800'
                         }`}>
-                          {isClosed ? 'Closed' : formatDaysLeft(contest.endDate)}
+                          {isClosed ? 'Closed' : new Date(contest.endDate).toLocaleDateString('en-GH', { day: 'numeric', month: 'short' })}
                         </span>
                       </div>
                     </div>
 
-                    {/* Content */}
-                    <div className="p-4 sm:p-5 space-y-2">
-                      <p className="text-[11px] font-medium text-rose-600">
-                        {contest.organizerName}
-                      </p>
-                      <h3 className="text-base font-display font-bold text-slate-900 leading-snug group-hover:text-rose-600 transition-colors line-clamp-1">
+                    <div className="p-4 sm:p-5 flex-1 space-y-1.5">
+                      <h3 className="text-base font-display font-bold text-slate-900 leading-snug group-hover:text-rose-600 transition-colors line-clamp-2">
                         {contest.title}
                       </h3>
-                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                        {contest.description}
-                      </p>
+                      <p className="text-[11px] font-medium text-slate-500">{contest.organizerName}</p>
+                      <p className="text-xs font-semibold text-slate-800">{votePrice}</p>
                     </div>
-                  </div>
 
-                  {/* Clean Footer Bar */}
-                  <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between min-h-[48px]">
-                    <div className="text-xs text-slate-500">
-                      <span className="font-semibold text-slate-800">{votes.toLocaleString()}</span> votes • {count} contenders
+                    <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/70">
+                      <button
+                        type="button"
+                        onClick={(event) => { event.stopPropagation(); onSelectContest(contest.id); }}
+                        className="w-full min-h-[44px] px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition-colors"
+                      >
+                        {isClosed ? 'Results' : 'Vote'}
+                      </button>
                     </div>
-                    <span className="text-xs font-semibold text-rose-600 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-0.5">
-                      Enter Ballot <ChevronRight className="w-4 h-4" />
-                    </span>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
 
         </div>
       </section>
 
-      {/* TRUST & VERIFICATION SECTION - CLEAN MINIMAL */}
+      {/* HOW VOTING WORKS */}
       <section className="py-12 border-t border-slate-200/80 bg-white">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-xl mx-auto space-y-2 mb-8">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900">
-              Verified Voting Integrity
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Our platform enforces bank-grade payment reconciliation and transparent cryptographic receipts.
-            </p>
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900">How voting works</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold">
-                <Lock className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Digital Audit Trail</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Each ballot generates a verifiable cryptographic transaction code and QR code for public confirmation.
-              </p>
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold">1</div>
+              <h3 className="text-sm font-bold text-slate-900">Pick your favourite</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">Choose a contest and the contestant you want to support.</p>
             </div>
-
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Official MoMo Gateways</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Direct integration with MTN Mobile Money, Telecel Cash, and AT Money with automated payment confirmation.
-              </p>
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">2</div>
+              <h3 className="text-sm font-bold text-slate-900">Pay for your votes</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">Paid contests use the available payment options. Free contests need no payment.</p>
             </div>
-
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2 shadow-2xs">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-900">Escrow &amp; Safe Payouts</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Contest revenue is safeguarded under strict supervisory oversight until polling conclusions are audited.
-              </p>
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">3</div>
+              <h3 className="text-sm font-bold text-slate-900">Get your receipt</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">Keep your receipt after voting for your records.</p>
             </div>
           </div>
 
-          <div className="mt-8 text-center">
+          <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Running an award or pageant?</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('organizer', 'organizer')}
+              className="min-h-[44px] px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition-colors whitespace-nowrap"
+            >
+              Start a Contest
+            </button>
+          </div>
+
+          <div className="mt-6 text-center">
             <button
               onClick={onOpenTrustModal}
               className="min-h-[44px] px-4 py-2 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors active:scale-98"
