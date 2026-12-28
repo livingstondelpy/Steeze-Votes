@@ -69,10 +69,10 @@ export const ExplainerPage: React.FC<ExplainerPageProps> = ({
               <Scale className="w-5 h-5" />
             </div>
             <h3 className="text-base font-bold text-gray-900">
-              2. 24-Hour Safe Payout Window
+              2. 48-Hour Dispute Window
             </h3>
             <p className="text-xs text-gray-600 leading-relaxed">
-              When a contest ends, the money stays safe for 24 hours. If any organizer or nominee flags an issue, our team checks our records before releasing the money to the organizer.
+              When a contest ends, the funds are held during a 48-hour dispute window. If any organizer or nominee flags an issue, our team checks our records before releasing the money to the organizer.
             </p>
           </div>
 
