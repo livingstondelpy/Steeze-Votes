@@ -48,8 +48,8 @@ export const OrganizerTermsModal: React.FC<OrganizerTermsModalProps> = ({
             <h3 className="font-bold text-gray-900 text-sm mb-1">1. CONTEST TYPES</h3>
             <p className="mb-1">You must choose your contest type at setup: Free or Paid. This choice is locked once your contest is published and cannot be changed.</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li><strong>Free contests:</strong> voters get 1 free verified vote each. No money changes hands, and RSS charges no fee.</li>
-              <li><strong>Paid contests:</strong> voters get 1 free verified vote plus the option to buy extra votes. RSS charges a 10% commission on paid vote revenue.</li>
+              <li><strong>Free contests:</strong> eligible voters get 1 free verified vote per phone number. No payment is required, and RSS charges no voting fee.</li>
+              <li><strong>Paid contests:</strong> voters purchase votes at the displayed price. Free-vote eligibility does not limit the number of votes purchased. RSS charges a 10% commission on paid vote revenue.</li>
             </ul>
           </div>
 
@@ -115,7 +115,7 @@ export const OrganizerTermsModal: React.FC<OrganizerTermsModalProps> = ({
         {/* Footer Actions */}
         <div className="mt-6 pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Protected by SteezeVotes Escrow Guarantee
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Subject to platform payment and dispute review
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
