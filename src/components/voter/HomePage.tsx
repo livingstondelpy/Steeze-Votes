@@ -77,15 +77,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Hero image card below the headline */}
             <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
               <img
-                src="/hero.jpg"
+                src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
                 alt="SteezeVotes contests and awards"
                 className="block w-full h-[190px] sm:h-[300px] max-h-[420px] object-cover rounded-3xl"
-                onError={(event) => {
-                  const image = event.currentTarget;
-                  if (image.dataset.fallbackApplied) return;
-                  image.dataset.fallbackApplied = 'true';
-                  image.src = 'https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg';
-                }}
                 fetchPriority="high"
               />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/35 to-transparent" />
