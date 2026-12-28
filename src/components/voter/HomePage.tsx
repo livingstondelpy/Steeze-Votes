@@ -156,6 +156,40 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
       </section>
 
+      {/* HOMEPAGE PROMO SECTION FROM APPROVED REFERENCE */}
+      <section className="py-10 sm:py-12 bg-white border-b border-slate-200/80">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mx-auto text-center space-y-4">
+            <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-slate-900">Vote for your favourite.</h2>
+            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
+              <img
+                src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
+                alt="Support contestants in awards and pageants across Ghana"
+                className="block w-full h-[190px] sm:h-[300px] max-h-[420px] object-cover rounded-3xl"
+                loading="lazy"
+              />
+            </div>
+            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">Support contestants in awards and pageants across Ghana.</p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => document.getElementById('contests-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="min-h-[44px] px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm rounded-xl transition-colors shadow-2xs"
+              >
+                Vote Now
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('organizer', 'organizer')}
+                className="min-h-[44px] px-5 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-sm rounded-xl transition-colors"
+              >
+                Host a Contest
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* CONTESTS DIRECTORY SECTION */}
       <section id="contests-section" className="py-10 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
