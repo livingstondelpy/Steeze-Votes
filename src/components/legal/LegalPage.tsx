@@ -26,7 +26,7 @@ const documents: Record<LegalDocument, { title: string; sections: { heading: str
     sections: [
       { heading: 'Using SteezeVotes', body: 'Use the platform lawfully, provide accurate information when requested, and do not manipulate votes, payments, receipts, results, or platform security.' },
       { heading: 'Contest types', body: 'Each contest is designated Free or Paid by its organizer. The published contest type and rules apply to that contest. Voting closes at the stated closing time, after which new votes are not accepted.' },
-      { heading: 'Free voting', body: 'A free contest provides one free vote per eligible phone number for that contest. Phone verification by one-time code may be required. Free votes do not require payment and remain separate from any paid-vote option explicitly offered for a contest.' },
+      { heading: 'Free voting', body: 'A free contest provides one free vote per eligible phone number for that contest. Phone verification by one-time code is required for a free vote. Free votes do not require payment and remain separate from any paid-vote option explicitly offered for a contest.' },
       { heading: 'Paid voting', body: 'Before confirming a paid vote, review the vote quantity, price, applicable fees, and total payable amount. A paid vote is subject to payment confirmation. Keep your receipt or payment reference for support.' },
       { heading: 'Disputes and results', body: 'A 48-hour dispute window applies after voting closes. Platform records may be reviewed if a dispute, payment issue, or suspected fraud is reported. Payouts may be delayed during a legitimate review.' },
       { heading: 'Misuse and availability', body: 'We may restrict access, suspend a contest, or hold a transaction for review where there is reasonable concern about fraud, abuse, security, or breach of these terms. We aim to keep the service available but cannot guarantee uninterrupted access.' },
@@ -54,7 +54,7 @@ const documents: Record<LegalDocument, { title: string; sections: { heading: str
   'verification-standards': {
     title: 'Verification Standards',
     sections: [
-      { heading: 'Free-vote verification', body: 'Free votes require phone verification by one-time code where enabled. The free allowance is one verified free vote per phone number per free contest.' },
+      { heading: 'Free-vote verification', body: 'Free votes require phone verification by one-time code. The free allowance is one verified free vote per phone number per free contest.' },
       { heading: 'Paid-vote verification', body: 'Paid votes are handled separately from free votes. Payment confirmation and platform records are used to reconcile purchased votes; the free-vote allowance does not cap purchased votes.' },
       { heading: 'Receipts and records', body: 'SteezeVotes provides digital receipt or transaction references for supported voting flows. Keep these details if you need to check a vote or report a payment issue.' },
       { heading: 'Contest status', body: 'Active contests accept votes until their published closing time. Closed contests no longer accept votes. Results and records may be reviewed if a dispute or unusual activity is reported.' },
