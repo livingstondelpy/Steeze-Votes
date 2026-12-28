@@ -30,19 +30,14 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'ended'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<'active' | 'closed'>('active');
 
   const categories = ['All', 'Music & Entertainment', 'Nightlife & Culture', 'Pageantry & Fashion'];
 
   const filteredContests = contests.filter((c) => {
     const isPublic = c.status === 'active' || c.status === 'ended' || c.status === 'settled';
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
-    const matchesStatus = 
-      selectedStatus === 'all' 
-        ? true 
-        : selectedStatus === 'active' 
-        ? c.status === 'active' 
-        : (c.status === 'ended' || c.status === 'settled');
+    const matchesStatus = selectedStatus === 'active' ? c.status === 'active' : (c.status === 'ended' || c.status === 'settled');
     const matchesSearch = 
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -89,10 +84,10 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
                 <span>Verified Contests</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                Contests &amp; Voting Ballots
+                {selectedStatus === 'active' ? 'Active Contests' : 'Closed Contests'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Explore active public polls and cast verified votes in real time.
+                {selectedStatus === 'active' ? 'Explore active contests and cast verified votes.' : 'Voting has closed for these contests. View results where available.'}
               </p>
             </div>
 
@@ -140,7 +135,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
 
             {/* Status Filter */}
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70 shrink-0 self-start sm:self-auto">
-              {(['all', 'active', 'ended'] as const).map((st) => (
+              {(['active', 'closed'] as const).map((st) => (
                 <button
                   key={st}
                   onClick={() => setSelectedStatus(st)}
@@ -150,7 +145,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  {st === 'all' ? 'All' : st === 'active' ? 'Live' : 'Ended'}
+                  {st === 'active' ? 'Active' : 'Closed'}
                 </button>
               ))}
             </div>
@@ -166,7 +161,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
               We could not find any awards or pageants matching your criteria. Try resetting your search filter.
             </p>
             <button
-              onClick={() => { setSearchQuery(''); setSelectedCategory('All'); setSelectedStatus('all'); }}
+              onClick={() => { setSearchQuery(''); setSelectedCategory('All'); setSelectedStatus('active'); }}
               className="min-h-[44px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-xl transition-colors border border-slate-200 inline-flex items-center justify-center active:scale-98"
             >
               Reset Filters
