@@ -1,6 +1,6 @@
 import { createTitleCardImage } from '../../lib/titleCardImage';
 import React, { useState } from 'react';
-import { Search, ArrowRight } from 'lucide-react';
+import { Search, ArrowRight, ChevronRight } from 'lucide-react';
 import { Contest, Nominee, VoteRecord, Transaction } from '../../types';
 import { FeaturedNomineesCarousel } from './FeaturedNomineesCarousel';
 import { PaidVoteModal } from './PaidVoteModal';
@@ -35,6 +35,25 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [activeTx, setActiveTx] = useState<Transaction | null>(null);
 
   const categories = ['All', 'Music & Entertainment', 'Nightlife & Culture', 'Pageantry & Fashion'];
+
+  const getNomineeCount = (contestId: string) => {
+    return nominees.filter((nominee) => nominee.contestId === contestId).length;
+  };
+
+  const getTotalVotes = (contestId: string) => {
+    return nominees
+      .filter((nominee) => nominee.contestId === contestId)
+      .reduce((sum, nominee) => sum + nominee.voteCount, 0);
+  };
+
+  const formatDaysLeft = (endDateStr: string) => {
+    const diff = new Date(endDateStr).getTime() - Date.now();
+    if (diff <= 0) return 'Ended';
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    if (days > 0) return `${days}d ${hours}h left`;
+    return `${hours}h left`;
+  };
 
   const filteredContests = contests.filter((c) => {
     const isPublic = c.status === 'active';
