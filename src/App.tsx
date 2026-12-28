@@ -395,13 +395,6 @@ export default function App() {
               <button type="button" onClick={() => void store.retryLoad()} className="mt-5 min-h-[44px] rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700">Retry</button>
             </div>
           </div>
-        ) : isPublicContestView && loadState === 'ready' && contests.length === 0 ? (
-          <div className="min-h-[55vh] flex items-center justify-center p-6 text-center">
-            <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8">
-              <h2 className="text-xl font-bold text-slate-900">No contests yet</h2>
-              <p className="mt-2 text-sm text-slate-600">There are no contests to show right now. Please check again later.</p>
-            </div>
-          </div>
         ) : systemSettings.maintenanceMode && activeView !== 'admin' && activeView !== 'rss-admin' ? (
           <div className="min-h-[70vh] flex items-center justify-center p-6 text-center">
             <div className="max-w-md bg-white rounded-2xl border border-slate-200 p-8 shadow-sm space-y-4 text-slate-900">
