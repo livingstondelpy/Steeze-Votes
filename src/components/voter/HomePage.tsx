@@ -111,7 +111,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             {/* Image-led hero headline */}
             <div className="relative isolate overflow-hidden rounded-3xl bg-slate-900 shadow-sm">
               <img
-                src="/hero.jpg"
+                src="https://i.ibb.co/2YKnrpF3/IMG-9687-2.jpg"
                 alt="SteezeVotes contests and awards"
                 className="absolute inset-0 h-full w-full object-cover"
                 onError={(event) => {
