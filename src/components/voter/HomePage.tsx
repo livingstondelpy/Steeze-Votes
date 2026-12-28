@@ -108,19 +108,26 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span>Official Voting &amp; Awards Platform • Ghana</span>
             </div>
 
-            {/* Reflective Glass Editorial Headline */}
-            <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/95 via-black to-slate-950 p-6 sm:p-8 rounded-3xl border border-white/20 shadow-2xl backdrop-blur-xl">
-              {/* Glossy Glass Reflection Sheen */}
-              <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/15 to-transparent pointer-events-none rounded-t-3xl" />
-              <div className="absolute -inset-full w-[200%] h-[200%] bg-gradient-to-tr from-transparent via-white/10 to-transparent rotate-12 pointer-events-none" />
-              <div className="absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/15 pointer-events-none" />
-
-              <h1 className="relative z-10 text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-white uppercase leading-tight">
-                GHANA&apos;S NO. 1 VOTING PLATFORM FOR <br className="hidden sm:inline" />
-                <span className="bg-gradient-to-r from-red-400 via-red-500 to-rose-600 bg-clip-text text-transparent inline-block drop-shadow-sm">
-                  CONTESTS &amp; AWARDS
-                </span>
-              </h1>
+            {/* Image-led hero headline */}
+            <div className="relative isolate overflow-hidden rounded-3xl bg-slate-100 shadow-sm">
+              <img
+                src="/hero.jpg"
+                alt="SteezeVotes contests and awards"
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(event) => {
+                  // Keep the layout clean if the optional hero asset has not been added yet.
+                  event.currentTarget.style.display = 'none';
+                }}
+                fetchPriority="high"
+              />
+              <div className="relative z-10 flex min-h-[190px] sm:min-h-[240px] items-center justify-center px-5 py-8 sm:px-8">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold tracking-tight text-white uppercase leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
+                  GHANA&apos;S NO. 1 VOTING PLATFORM FOR <br className="hidden sm:inline" />
+                  <span className="text-rose-400 inline-block">
+                    CONTESTS &amp; AWARDS
+                  </span>
+                </h1>
+              </div>
             </div>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl mx-auto">
