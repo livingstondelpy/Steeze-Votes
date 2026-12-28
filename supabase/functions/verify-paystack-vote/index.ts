@@ -20,6 +20,7 @@ function feeFor(amount: number) {
 }
 
 
+
 async function sendPaymentConfirmationSms(
   db: any,
   phone: string,
@@ -28,28 +29,29 @@ async function sendPaymentConfirmationSms(
   nomineeName: string,
 ) {
   if (Deno.env.get("SMS_ENABLED") !== "true") return;
-  const apiKey = Deno.env.get("ARKESEL_API_KEY");
-  const sender = Deno.env.get("ARKESEL_SENDER_ID");
+  const apiKey = Deno.env.get("BMS_API_KEY");
+  const sender = Deno.env.get("BMS_SENDER_ID");
   if (!apiKey || !sender) {
     await db.from("audit_logs").insert({
       actor_id: null,
       action: "sms.payment_confirmation_failed",
       target_table: "transactions",
       target_id: transaction.id,
-      details: { reason: "SMS enabled but Arkesel credentials are not configured." },
+      details: { reason: "SMS enabled but BMS credentials are not configured." },
     });
     return;
   }
 
   const digits = String(phone ?? "").replace(/\D/g, "");
-  const internationalPhone = digits.startsWith("233")
-    ? "+" + digits
+  // BMS quick SMS expects local Ghana numbers; convert +233XXXXXXXXX to 0XXXXXXXXX.
+  const localPhone = digits.startsWith("233")
+    ? "0" + digits.slice(3)
     : digits.startsWith("0")
-      ? "+233" + digits.slice(1)
+      ? digits
       : digits.length === 9
-        ? "+233" + digits
+        ? "0" + digits
         : "";
-  if (!/^\+233\d{9}$/.test(internationalPhone)) {
+  if (!/^0\d{9}$/.test(localPhone)) {
     await db.from("audit_logs").insert({
       actor_id: null,
       action: "sms.payment_confirmation_failed",
@@ -67,22 +69,30 @@ async function sendPaymentConfirmationSms(
     nomineeName + " in " + contestTitle + ". Amount: GHS " + amount +
     ". Receipt: " + receipt + ". Thank you.";
   try {
-    const response = await fetch("https://sms.arkesel.com/api/v2/sms/send", {
+    const endpoint = "https://api.mnotify.com/api/sms/quick?key=" + encodeURIComponent(apiKey);
+    const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ sender, message, recipients: [internationalPhone] }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recipient: [localPhone],
+        sender,
+        message,
+        is_schedule: false,
+        schedule_date: "",
+      }),
     });
     let payload: any = null;
     try { payload = await response.json(); } catch { /* provider response was not JSON */ }
-    const accepted = response.ok && payload?.status === "success";
+    const accepted = response.ok && payload?.status === "success" &&
+      (String(payload?.code) === "2000" || String(payload?.code) === "200");
     await db.from("audit_logs").insert({
       actor_id: null,
       action: accepted ? "sms.payment_confirmation_sent" : "sms.payment_confirmation_failed",
       target_table: "transactions",
       target_id: transaction.id,
       details: accepted
-        ? { provider: "arkesel", providerMessageId: payload?.data?.id ?? null }
-        : { provider: "arkesel", httpStatus: response.status, reason: String(payload?.message ?? payload?.error ?? "Provider rejected the SMS request.") },
+        ? { provider: "BMS", campaignId: payload?.summary?._id ?? payload?._id ?? null }
+        : { provider: "BMS", httpStatus: response.status, providerCode: payload?.code ?? null, reason: String(payload?.message ?? payload?.error ?? "BMS rejected the SMS request.") },
     });
   } catch (error) {
     await db.from("audit_logs").insert({
@@ -90,7 +100,7 @@ async function sendPaymentConfirmationSms(
       action: "sms.payment_confirmation_failed",
       target_table: "transactions",
       target_id: transaction.id,
-      details: { provider: "arkesel", reason: error instanceof Error ? error.message : "SMS provider request failed." },
+      details: { provider: "BMS", reason: error instanceof Error ? error.message : "SMS provider request failed." },
     });
   }
 }
