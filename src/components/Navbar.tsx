@@ -189,14 +189,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => handleNav('home', 'voter')}
             >
               <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-9 h-9 object-contain shrink-0" />
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-base font-display font-bold tracking-tight text-slate-900">
-                  Steeze<span className="text-rose-600">Votes</span>
-                </span>
-                <span className="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                  Ghana
-                </span>
-              </div>
+
             </div>
           )}
 
