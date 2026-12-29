@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, ShieldCheck, Smartphone, Lock, HelpCircle, Heart, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Smartphone, Lock, HelpCircle, Heart, ArrowRight } from 'lucide-react';
 
 interface FooterProps {
   onNavigate: (view: string, role?: 'voter' | 'organizer' | 'rss_admin') => void;
@@ -20,9 +20,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenTrustModal, is
               className="flex items-center gap-2 cursor-pointer" 
               onClick={() => onNavigate('home', 'voter')}
             >
-              <div className="w-7 h-7 rounded-lg bg-rose-600 flex items-center justify-center text-white shadow-2xs">
-                <Trophy className="w-4 h-4" />
-              </div>
+              <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-8 h-8 object-contain shrink-0" />
               <span className="text-lg font-bold tracking-tight text-slate-900">
                 Steeze<span className="text-rose-600">Votes</span>
               </span>
