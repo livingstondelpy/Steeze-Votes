@@ -1175,7 +1175,20 @@ class AppStore {
     const contest = this.contests.find((item) => item.id === contestId);
     if (!contest) throw new Error('Contest could not be found. Refresh and try again.');
 
-    const hasEnded = new Date(contest.endDate).getTime() <= Date.now();
+    // Use the database schedule, not a potentially stale client copy.
+    let endDate = contest.endDate;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await supabase
+        .from('contests')
+        .select('end_date')
+        .eq('id', contestId)
+        .maybeSingle();
+      if (error) throw new Error(error.message || 'Could not verify the contest end date.');
+      if (!data) throw new Error('Contest could not be found. Refresh and try again.');
+      endDate = data.end_date;
+    }
+
+    const hasEnded = new Date(endDate).getTime() <= Date.now();
     await this.updateContest(contestId, {
       status: hasEnded ? 'ended' : 'active',
       adminFrozen: false,
