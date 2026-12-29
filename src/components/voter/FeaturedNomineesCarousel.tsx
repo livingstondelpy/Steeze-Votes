@@ -99,14 +99,14 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
           <div className="flex items-center gap-1.5">
             <button
               onClick={handlePrev}
-              aria-label="Previous nominee"
+              aria-label="Previous contestant"
               className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs active:scale-95"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={handleNext}
-              aria-label="Next nominee"
+              aria-label="Next contestant"
               className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-2xs active:scale-95"
             >
               <ChevronRight className="w-4 h-4" />
@@ -250,7 +250,7 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
             <button
               key={dotIdx}
               onClick={() => setActiveIndex(dotIdx)}
-              aria-label={`Slide to nominee ${dotIdx + 1}`}
+              aria-label={`Slide to contestant ${dotIdx + 1}`}
               className={`h-1.5 rounded-full transition-all duration-200 ${
                 dotIdx === activeIndex
                   ? 'w-6 bg-slate-900'
