@@ -25,7 +25,7 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
   const featuredNominees = nominees
     .filter((n) => {
       const contest = contests.find((c) => c.id === n.contestId);
-      return contest && contest.showPublic !== false && contest.status === 'active' && nominee.status === 'active';
+      return contest && contest.showPublic !== false && contest.status === 'active' && n.status === 'active';
     })
     .sort((a, b) => b.voteCount - a.voteCount)
     .slice(0, 7);
