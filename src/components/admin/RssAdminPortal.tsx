@@ -1382,7 +1382,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className="font-mono font-bold text-slate-900 text-sm">GHS {payout.grossRevenueGhs.toFixed(2)}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500 block text-[11px]">RSS Fee ({(commissionRate * 100).toFixed(1)}%):</span>
+                            <span className="text-slate-500 block text-[11px]">RSS Fee ({(payoutCommissionRate * 100).toFixed(1)}%):</span>
                             <span className="font-mono font-bold text-slate-700 text-sm">GHS {payout.rssFeeGhs.toFixed(2)}</span>
                           </div>
                           <div>
