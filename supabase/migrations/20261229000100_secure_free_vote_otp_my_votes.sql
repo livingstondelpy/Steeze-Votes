@@ -191,7 +191,7 @@ returns table (allowed boolean, reason text)
 language plpgsql
 security definer
 set search_path = public, extensions
-as $
+as $$
 declare
   v_identifier_count integer;
   v_ip_count integer;
@@ -226,7 +226,7 @@ begin
   values (p_identifier_hash, p_ip_hash);
   return query select true, 'reserved';
 end;
-$;
+$$;
 revoke all on function public.reserve_my_votes_lookup(text, text) from public, anon, authenticated;
 grant execute on function public.reserve_my_votes_lookup(text, text) to service_role, postgres;
 
@@ -241,7 +241,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
-as $
+as $$
 declare
   v_challenge public.phone_otp_challenges%rowtype;
 begin
@@ -276,7 +276,7 @@ begin
 
   return jsonb_build_object('success', true);
 end;
-$;
+$$;
 revoke all on function public.verify_phone_otp_challenge(uuid, text, text, uuid, text) from public, anon, authenticated;
 grant execute on function public.verify_phone_otp_challenge(uuid, text, text, uuid, text) to service_role, postgres;
 
