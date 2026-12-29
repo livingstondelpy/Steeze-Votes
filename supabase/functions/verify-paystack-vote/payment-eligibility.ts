@@ -44,7 +44,9 @@ export interface ContestPaymentProtection {
 
 /** Return a review reason when a payment cannot safely be added to the vote ledger. */
 export function paymentProtectionReviewReason(state: ContestPaymentProtection): string | null {
-  if (String(state.contestStatus ?? "").toLowerCase() !== "active") return "contest_not_active";
+  // Paystack can notify us after the contest ends. An on-time payment remains eligible
+  // unless the contest was paused, disputed, or never opened for voting.
+  if (!["active", "ended", "settled"].includes(String(state.contestStatus ?? "").toLowerCase())) return "contest_not_active";
   if (state.isLockedForAudit) return "contest_locked_for_audit";
   if (state.adminFrozen) return "contest_admin_frozen";
   if (
