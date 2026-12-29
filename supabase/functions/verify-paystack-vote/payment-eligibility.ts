@@ -34,6 +34,7 @@ export function evaluatePaymentWindow(input: PaymentWindowInput): PaymentWindowD
 }
 
 export interface ContestPaymentProtection {
+  contestStatus: string | null | undefined;
   isLockedForAudit: boolean;
   adminFrozen: boolean;
   payoutRequestExists: boolean;
@@ -43,6 +44,7 @@ export interface ContestPaymentProtection {
 
 /** Return a review reason when a payment cannot safely be added to the vote ledger. */
 export function paymentProtectionReviewReason(state: ContestPaymentProtection): string | null {
+  if (String(state.contestStatus ?? "").toLowerCase() !== "active") return "contest_not_active";
   if (state.isLockedForAudit) return "contest_locked_for_audit";
   if (state.adminFrozen) return "contest_admin_frozen";
   if (
