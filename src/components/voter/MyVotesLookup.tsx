@@ -31,7 +31,7 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isPhoneQuery = (value: string) => value.replace(/\D/g, '').length >= 9;
+  const isPhoneQuery = (value: string) => /^[+\d\s()-]+$/.test(value.trim()) && value.replace(/\D/g, '').length >= 9 && value.replace(/\D/g, '').length <= 12;
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
