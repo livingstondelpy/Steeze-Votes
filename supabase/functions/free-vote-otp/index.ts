@@ -129,27 +129,20 @@ Deno.serve(async (req: Request) => {
       if (!/^\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
 
       const phoneHash = await phoneHashFor(db, phone);
-      const { data: challenge, error } = await db.from("phone_otp_challenges")
-        .select("id,purpose,phone_hash,contest_id,otp_hash,expires_at,attempts,verified_at,consumed_at")
-        .eq("id", challengeId).maybeSingle();
-      if (error || !challenge || challenge.purpose !== "free_vote" || challenge.phone_hash !== phoneHash ||
-          challenge.contest_id !== contestId || challenge.consumed_at || new Date(challenge.expires_at).getTime() <= Date.now()) {
-        return reply(400, { success: false, message: "The code expired or is invalid. Request a new code." });
-      }
-      if (challenge.attempts >= 5) return reply(429, { success: false, message: "Too many incorrect attempts. Request a new code." });
-
       const expected = await keyedHash("otp:" + challengeId + ":" + phone + ":" + code);
-      if (expected !== challenge.otp_hash) {
-        await db.from("phone_otp_challenges").update({ attempts: challenge.attempts + 1 })
-          .eq("id", challengeId).eq("attempts", challenge.attempts);
-        return reply(400, { success: false, message: "Incorrect code. Check the SMS and try again." });
+      const { data: verification, error: verifyError } = await db.rpc("verify_phone_otp_challenge", {
+        p_challenge_id: challengeId, p_purpose: "free_vote", p_phone_hash: phoneHash,
+        p_contest_id: contestId, p_code_hash: expected,
+      });
+      const verified = typeof verification === "string" ? JSON.parse(verification) : verification;
+      if (verifyError || !verified?.success) {
+        const message = verified?.error === "attempt_limit"
+          ? "Too many incorrect attempts. Request a new code."
+          : verified?.error === "incorrect_code"
+          ? "Incorrect code. Check the SMS and try again."
+          : "The code expired, was already used, or is invalid. Request a new code.";
+        return reply(verified?.error === "attempt_limit" ? 429 : 400, { success: false, message });
       }
-
-      const { data: verified, error: verifyError } = await db.from("phone_otp_challenges")
-        .update({ verified_at: new Date().toISOString() })
-        .eq("id", challengeId).eq("attempts", challenge.attempts)
-        .is("verified_at", null).is("consumed_at", null).select("id").maybeSingle();
-      if (verifyError || !verified) return reply(409, { success: false, message: "This code has already been used or is being verified." });
 
       const receiptCode = "STZ-F-" + randomHex(16).toUpperCase();
       const { data: vote, error: voteError } = await db.rpc("cast_free_vote", {
@@ -178,21 +171,21 @@ Deno.serve(async (req: Request) => {
       const phone = normalizePhone(String(body.phone || ""));
       const challengeId = String(body.challengeId || "");
       const code = String(body.code || "").trim();
-      if (!/^\\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
+      if (!/^\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
       const phoneHash = await phoneHashFor(db, phone);
-      const { data: challenge, error } = await db.from("phone_otp_challenges")
-        .select("id,purpose,phone_hash,contest_id,otp_hash,expires_at,attempts,verified_at,consumed_at")
-        .eq("id", challengeId).maybeSingle();
-      if (error || !challenge || challenge.purpose !== "my_votes" || challenge.phone_hash !== phoneHash ||
-          challenge.contest_id !== null || challenge.consumed_at || new Date(challenge.expires_at).getTime() <= Date.now()) {
-        return reply(400, { success: false, message: "The code expired or is invalid. Request a new code." });
-      }
-      if (challenge.attempts >= 5) return reply(429, { success: false, message: "Too many incorrect attempts. Request a new code." });
       const expected = await keyedHash("otp:" + challengeId + ":" + phone + ":" + code);
-      if (expected !== challenge.otp_hash) {
-        await db.from("phone_otp_challenges").update({ attempts: challenge.attempts + 1 })
-          .eq("id", challengeId).eq("attempts", challenge.attempts).is("consumed_at", null);
-        return reply(400, { success: false, message: "Incorrect code. Check the SMS and try again." });
+      const { data: verification, error: verifyError } = await db.rpc("verify_phone_otp_challenge", {
+        p_challenge_id: challengeId, p_purpose: "my_votes", p_phone_hash: phoneHash,
+        p_contest_id: null, p_code_hash: expected,
+      });
+      const verified = typeof verification === "string" ? JSON.parse(verification) : verification;
+      if (verifyError || !verified?.success) {
+        const message = verified?.error === "attempt_limit"
+          ? "Too many incorrect attempts. Request a new code."
+          : verified?.error === "incorrect_code"
+          ? "Incorrect code. Check the SMS and try again."
+          : "The code expired, was already used, or is invalid. Request a new code.";
+        return reply(verified?.error === "attempt_limit" ? 429 : 400, { success: false, message });
       }
       const token = randomHex(32);
       const tokenHash = await keyedHash("lookup-token:" + token);
@@ -202,9 +195,8 @@ Deno.serve(async (req: Request) => {
       });
       if (sessionError) throw new Error("Could not create a secure lookup session.");
       const { data: consumed, error: consumeError } = await db.from("phone_otp_challenges")
-        .update({ verified_at: new Date().toISOString(), consumed_at: new Date().toISOString() })
-        .eq("id", challengeId).eq("attempts", challenge.attempts)
-        .is("verified_at", null).is("consumed_at", null).select("id").maybeSingle();
+        .update({ consumed_at: new Date().toISOString() }).eq("id", challengeId)
+        .is("consumed_at", null).select("id").maybeSingle();
       if (consumeError || !consumed) {
         await db.from("my_votes_lookup_sessions").delete().eq("token_hash", tokenHash);
         return reply(409, { success: false, message: "This code has already been used or is being verified." });
