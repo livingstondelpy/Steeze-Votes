@@ -276,7 +276,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
                     Contestants
                   </span>
                   <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5 block">
-                    {contestNominees.length} Contenders
+                    {contestNominees.length} Contestants
                   </span>
                 </div>
 
@@ -373,7 +373,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search candidate name or code..."
+                  placeholder="Search contestant name or code..."
                   className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500 shadow-2xs"
                 />
               </div>
@@ -382,8 +382,8 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
             {/* 7. RESPONSIVE NOMINEE GRID: 2 cols on mobile, 3 on tablet, 4 on desktop */}
             {filteredNominees.length === 0 ? (
               <div className="text-center py-16 bg-white rounded-2xl border border-slate-200 p-8 space-y-3">
-                <p className="text-sm font-semibold text-slate-700">No candidates match your filter</p>
-                <p className="text-xs text-slate-500">Try searching with a different candidate name or code.</p>
+                <p className="text-sm font-semibold text-slate-700">No contestants match your filter</p>
+                <p className="text-xs text-slate-500">Try searching with a different contestant name or code.</p>
                 <button
                   onClick={() => { setSearchTerm(''); setSelectedSubCategory('All'); }}
                   className="min-h-[44px] px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors inline-flex items-center justify-center"
