@@ -227,7 +227,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
                   {/* Stats & CTA */}
                   <div className="p-4 sm:p-5 pt-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
                     <div className="text-xs text-slate-500">
-                      <strong className="text-slate-900 font-semibold tabular-nums">{totalVotes.toLocaleString()}</strong> votes • {nomineeCount} candidates
+                      <strong className="text-slate-900 font-semibold tabular-nums">{totalVotes.toLocaleString()}</strong> votes • {nomineeCount} contestants
                     </div>
 
                     <button className="min-h-[44px] py-2 px-3.5 bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs rounded-xl transition-colors inline-flex items-center gap-1 shadow-2xs active:scale-98">
