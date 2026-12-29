@@ -99,7 +99,6 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
     setStep('search');
     setChallengeId(null);
     setCode('');
-    setLookupToken(null);
     if (lookupError || !data?.success) {
       setError(data?.message || lookupError?.message || 'Could not retrieve vote records.');
       setSearched(true);
