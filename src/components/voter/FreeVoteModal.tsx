@@ -33,10 +33,9 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
   const [otpCode, setOtpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [simulatedOtp, setSimulatedOtp] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
 
-  const handleRequestOtp = (e: React.FormEvent) => {
+  const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
@@ -48,15 +47,15 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
       return;
     }
 
-    const result = store.sendOtp(clean, contest.id);
+    const result = await store.sendOtp(clean, contest.id);
     setLoading(false);
 
-    if (!result.success) {
+    if (!result.success || !result.challengeId) {
       setError(result.message.replace(/—/g, ':').replace(/--/g, ':'));
       return;
     }
 
-    setSimulatedOtp(result.simulatedOtp || null);
+    setChallengeId(result.challengeId);
     setStep('otp');
   };
 
@@ -76,7 +75,8 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
       contest.id,
       nominee.id,
       otpCode,
-      false
+      false,
+      challengeId || undefined
     );
 
     setLoading(false);
@@ -96,14 +96,6 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
 
     onSuccess(result.receipt);
     onClose();
-  };
-
-  const handleAutoFillOtp = () => {
-    if (simulatedOtp) {
-      setOtpCode(simulatedOtp);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
   };
 
   return (
@@ -216,22 +208,6 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              {simulatedOtp && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold block">SMS Test Helper:</span>
-                    <span>Your 6-digit code is <strong className="font-mono text-sm">{simulatedOtp}</strong></span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAutoFillOtp}
-                    className="px-2.5 py-1 bg-amber-200 hover:bg-amber-300 text-amber-900 rounded-lg text-xs font-semibold"
-                  >
-                    {copied ? 'Filled!' : 'Auto-Fill'}
-                  </button>
-                </div>
-              )}
-
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                   Enter 6-Digit Code sent to {phone}
