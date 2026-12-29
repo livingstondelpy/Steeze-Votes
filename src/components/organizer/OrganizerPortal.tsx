@@ -149,7 +149,6 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   // Financial calculations for active contest
   const contestTransactions = transactions.filter((t) => t.contestId === activeContest?.id && t.status === 'success');
   const totalRevenueGross = contestTransactions.reduce((sum, t) => sum + t.amountGhs, 0);
-  const commissionRate = Number(store.systemSettings.defaultCommissionRate ?? 0.10);
   // Show the commission split recorded on completed transactions, not today's rate applied retroactively.
   const organizerNetPayout = +contestTransactions.reduce((sum, transaction) => sum + Number(transaction.organizerRevenueGhs || 0), 0).toFixed(2);
   const rssPlatformCommission = +contestTransactions.reduce((sum, transaction) => sum + Number(transaction.rssCommissionGhs || 0), 0).toFixed(2);
@@ -857,7 +856,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Gross revenue</p><p className="text-lg font-bold">GHS {totalRevenueGross.toFixed(2)}</p></div>
-                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Platform fee estimate ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</p><p className="text-lg font-bold">GHS {rssPlatformCommission.toFixed(2)}</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Recorded platform commission</p><p className="text-lg font-bold">GHS {rssPlatformCommission.toFixed(2)}</p></div>
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Estimated organizer share</p><p className="text-lg font-bold">GHS {organizerNetPayout.toFixed(2)}</p></div>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -910,7 +909,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">{((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}% Net Payout</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Organizer Share</span>
                 <p className="text-xl sm:text-2xl font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</p>
                 <p className="text-[11px] text-slate-500 truncate">{currentOrg.momoNetwork} ({currentOrg.momoNumber})</p>
               </div>
@@ -958,11 +957,11 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   <span className="text-sm font-bold text-gray-900">GHS {totalRevenueGross.toFixed(2)}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">RSS Platform Fee ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%):</span>
+                  <span className="text-gray-500 block">Recorded RSS Commission:</span>
                   <span className="text-sm font-bold text-gray-700">GHS {rssPlatformCommission.toFixed(2)}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Your Estimated Share ({((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%):</span>
+                  <span className="text-gray-500 block">Recorded Organizer Share:</span>
                   <span className="text-sm font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</span>
                 </div>
               </div>
@@ -1435,7 +1434,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
                 <span className="text-xs font-semibold text-gray-500 uppercase">Organizer Share ({((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</span>
                 <p className="text-2xl font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</p>
-                <p className="text-[11px] text-gray-500">{(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}% RSS platform commission applied</p>
+                <p className="text-[11px] text-gray-500">Recorded RSS platform commission</p>
               </div>
             </div>
 
