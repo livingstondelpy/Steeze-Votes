@@ -63,10 +63,10 @@ async function sendPaymentConfirmationSms(
 
     const amount = Number(transaction.total_charged_ghs ?? 0).toFixed(2);
     const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending");
-    const votes = Number(transaction.vote_count ?? 0);
-    const message = "SteezeVotes: Payment confirmed. " + votes + " vote(s) added for " +
-      nomineeName + " in " + contestTitle + ". Amount: GHS " + amount +
-      ". Receipt: " + receipt + ". Thank you.";
+    // Keep the message strictly transactional. The previous promotional/voting wording
+    // was rejected by BMS's content screening (HTTP 419).
+    const message = "SteezeVotes receipt. Amount: GHS " + amount +
+      ". Reference: " + receipt + ". Thank you.";
 
     // The timeout bounds provider latency; this task is also scheduled in the background.
     const response = await fetch(
@@ -81,7 +81,7 @@ async function sendPaymentConfirmationSms(
           is_schedule: false,
           schedule_date: "",
         }),
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(8000),
       },
     );
     let payload: any = null;
