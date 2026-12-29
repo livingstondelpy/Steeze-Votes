@@ -36,6 +36,17 @@ create index if not exists phone_otp_send_events_ip_time_idx
 create index if not exists phone_otp_send_events_contest_time_idx
   on public.phone_otp_send_events (contest_id, created_at desc);
 
+create table if not exists public.my_votes_lookup_events (
+  id bigint generated always as identity primary key,
+  identifier_hash text not null,
+  ip_hash text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists my_votes_lookup_events_identifier_time_idx
+  on public.my_votes_lookup_events (identifier_hash, created_at desc);
+create index if not exists my_votes_lookup_events_ip_time_idx
+  on public.my_votes_lookup_events (ip_hash, created_at desc);
+
 create table if not exists public.my_votes_lookup_sessions (
   id uuid primary key default gen_random_uuid(),
   token_hash text not null unique,
@@ -63,13 +74,16 @@ create unique index if not exists free_vote_records_receipt_code_uidx
 alter table public.phone_otp_challenges enable row level security;
 alter table public.phone_otp_send_events enable row level security;
 alter table public.my_votes_lookup_sessions enable row level security;
+alter table public.my_votes_lookup_events enable row level security;
 
 revoke all on public.phone_otp_challenges from public, anon, authenticated;
 revoke all on public.phone_otp_send_events from public, anon, authenticated;
 revoke all on public.my_votes_lookup_sessions from public, anon, authenticated;
+revoke all on public.my_votes_lookup_events from public, anon, authenticated;
 grant all on public.phone_otp_challenges to service_role;
 grant all on public.phone_otp_send_events to service_role;
 grant all on public.my_votes_lookup_sessions to service_role;
+grant all on public.my_votes_lookup_events to service_role;
 
 -- Atomic SMS quota reservation. The caller must provide server-computed keyed hashes;
 -- browser-supplied IP headers must never be trusted for ip_hash.
@@ -165,6 +179,53 @@ $$;
 
 revoke all on function public.reserve_phone_otp_send(text, text, text, uuid) from public, anon, authenticated;
 grant execute on function public.reserve_phone_otp_send(text, text, text, uuid) to service_role, postgres;
+
+create or replace function public.reserve_my_votes_lookup(
+  p_identifier_hash text,
+  p_ip_hash text
+)
+returns table (allowed boolean, reason text)
+language plpgsql
+security definer
+set search_path = public, extensions
+as $
+declare
+  v_identifier_count integer;
+  v_ip_count integer;
+begin
+  if coalesce(p_identifier_hash, '') = '' or coalesce(p_ip_hash, '') = '' then
+    return query select false, 'invalid_request';
+    return;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('my-votes-id:' || p_identifier_hash, 0));
+  perform pg_advisory_xact_lock(hashtextextended('my-votes-ip:' || p_ip_hash, 0));
+
+  select count(*) into v_identifier_count
+  from public.my_votes_lookup_events
+  where identifier_hash = p_identifier_hash
+    and created_at >= now() - interval '1 hour';
+  if v_identifier_count >= 5 then
+    return query select false, 'identifier_hourly_limit';
+    return;
+  end if;
+
+  select count(*) into v_ip_count
+  from public.my_votes_lookup_events
+  where ip_hash = p_ip_hash
+    and created_at >= now() - interval '1 hour';
+  if v_ip_count >= 20 then
+    return query select false, 'ip_hourly_limit';
+    return;
+  end if;
+
+  insert into public.my_votes_lookup_events(identifier_hash, ip_hash)
+  values (p_identifier_hash, p_ip_hash);
+  return query select true, 'reserved';
+end;
+$;
+revoke all on function public.reserve_my_votes_lookup(text, text) from public, anon, authenticated;
+grant execute on function public.reserve_my_votes_lookup(text, text) to service_role, postgres;
 
 -- Replace the old RPC so only a verified server-side challenge can authorize a free vote.
 drop function if exists public.cast_free_vote(uuid, uuid, text);
