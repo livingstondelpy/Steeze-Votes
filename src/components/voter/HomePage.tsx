@@ -174,7 +174,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 space-y-2">
               <h2 className="text-base font-display font-bold text-slate-900">Escrow &amp; Safe Payouts</h2>
-              <p className="text-sm leading-relaxed text-slate-600">Contest revenue is safeguarded until polling results have been audited.</p>
+              <p className="text-sm leading-relaxed text-slate-600">Contest revenue remains subject to result review and payout eligibility checks.</p>
             </div>
           </div>
         </div>
