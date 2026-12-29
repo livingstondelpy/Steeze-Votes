@@ -1,23 +1,74 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  callCanonicalVoteVerifier,
+  classifyPaystackWebhookEvent,
+  hmacSha512,
+  isSteezeVotesChargeReference,
+  validatePaystackWebhookSignature,
+} from "./paystack-webhook-utils.ts";
 
 const headers = { "Content-Type": "application/json" };
 
-async function hmacSha512(secret: string, body: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  return Array.from(new Uint8Array(signature)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-function safeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let out = 0;
-  for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return out === 0;
-}
 function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+async function recordPaymentWebhookReview(
+  db: any,
+  reference: string,
+  reason: string,
+  details: Record<string, unknown> = {},
+) {
+  try {
+    const { data: existing } = await db.from("audit_logs")
+      .select("id,action,details")
+      .in("action", ["payment.paid_not_credited", "payment.webhook_review_required"])
+      .contains("details", { reference })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const previousDetails = existing?.details && typeof existing.details === "object"
+      ? existing.details
+      : {};
+    const previousActions = Array.isArray(previousDetails.reviewActions)
+      ? previousDetails.reviewActions.filter((value: unknown) => typeof value === "string")
+      : [];
+    const reviewActions = [...new Set([
+      ...previousActions,
+      ...(existing?.action ? [existing.action] : []),
+      "payment.webhook_review_required",
+    ])];
+    const nextDetails = {
+      ...previousDetails,
+      ...details,
+      reference,
+      reason,
+      reviewActions,
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (existing?.id) {
+      await db.from("audit_logs").update({
+        action: "payment.webhook_review_required",
+        target_table: "transactions",
+        target_id: null,
+        details: nextDetails,
+      }).eq("id", existing.id);
+    } else {
+      await db.from("audit_logs").insert({
+        actor_id: null,
+        action: "payment.webhook_review_required",
+        target_table: "transactions",
+        target_id: null,
+        details: nextDetails,
+      });
+    }
+  } catch {
+    // Never acknowledge a business-review outcome as a second payment attempt.
+    // The canonical verifier has its own payment.paid_not_credited record.
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -35,17 +86,22 @@ Deno.serve(async (req: Request) => {
   const raw = await req.text();
   const received = req.headers.get("x-paystack-signature") ?? "";
   const expected = await hmacSha512(secret, raw);
-  if (!safeEqual(received, expected)) return reply(401, { error: "Invalid signature" });
+  if (!(await validatePaystackWebhookSignature(secret, raw, received))) return reply(401, { error: "Invalid signature" });
 
   let event: any;
   try { event = JSON.parse(raw); } catch { return reply(400, { error: "Invalid JSON" }); }
   const eventType = String(event?.event ?? "");
   const data = event?.data ?? {};
-  if (!["transfer.success", "transfer.failed", "transfer.reversed"].includes(eventType)) {
+  const eventKind = classifyPaystackWebhookEvent(eventType);
+  if (eventKind === "ignore") return reply(200, { received: true, ignored: true });
+
+  const reference = String(data?.reference ?? "").trim();
+  if (eventKind === "charge_success" && !isSteezeVotesChargeReference(reference)) {
     return reply(200, { received: true, ignored: true });
   }
-  const reference = String(data?.reference ?? "");
-  if (!reference.startsWith("stz-payout-")) return reply(200, { received: true, ignored: true });
+  if (eventKind === "transfer" && !reference.startsWith("stz-payout-")) {
+    return reply(200, { received: true, ignored: true });
+  }
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const eventKey = await hmacSha512(secret, `${eventType}:${reference}:${String(data?.transfer_code ?? "")}:${raw}`);
@@ -62,8 +118,57 @@ Deno.serve(async (req: Request) => {
       .select("processed_at").eq("event_key", eventKey).maybeSingle();
     if (priorError) return reply(500, { error: "Could not inspect prior webhook event" });
     if (priorEvent?.processed_at) return reply(200, { received: true, duplicate: true });
-    // An earlier attempt failed before completion; retry the idempotent database update.
+    // An earlier attempt failed before completion; retry the canonical verifier or idempotent transfer update.
     await db.from("paystack_webhook_events").update({ processing_error: null }).eq("event_key", eventKey);
+  }
+
+  if (eventKind === "charge_success") {
+    const verification = await callCanonicalVoteVerifier({
+      supabaseUrl: url,
+      serviceRoleKey: serviceKey,
+      reference,
+    });
+
+    const verificationError = String(verification.body.error ?? "Payment verification needs review.");
+    if (
+      verification.status >= 500 ||
+      verification.body.retry === true
+    ) {
+      await db.from("paystack_webhook_events")
+        .update({ processing_error: verificationError })
+        .eq("event_key", eventKey);
+      return reply(503, { received: false, retry: true });
+    }
+
+    if (verification.status === 200 && verification.body.success === true) {
+      await db.from("paystack_webhook_events")
+        .update({ processed_at: new Date().toISOString(), processing_error: null })
+        .eq("event_key", eventKey);
+      return reply(200, {
+        received: true,
+        verified: true,
+        alreadyProcessed: verification.body.alreadyProcessed === true,
+      });
+    }
+
+    if (![400, 402, 409].includes(verification.status)) {
+      await db.from("paystack_webhook_events")
+        .update({ processing_error: verificationError })
+        .eq("event_key", eventKey);
+      return reply(503, { received: false, retry: true });
+    }
+
+    await recordPaymentWebhookReview(db, reference, verificationError, {
+      verificationStatus: verification.status,
+      paidAt: data?.paid_at ?? data?.paidAt ?? null,
+      currency: data?.currency ?? null,
+      amount: data?.amount ?? null,
+      eventType,
+    });
+    await db.from("paystack_webhook_events")
+      .update({ processed_at: new Date().toISOString(), processing_error: verificationError })
+      .eq("event_key", eventKey);
+    return reply(200, { received: true, reviewRequired: true });
   }
 
   const { data: payout, error: payoutError } = await db.from("payout_requests")
