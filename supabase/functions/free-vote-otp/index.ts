@@ -139,12 +139,17 @@ Deno.serve(async (req: Request) => {
       const otp = randomOtp();
       const challengeId = crypto.randomUUID();
       const otpHash = await keyedHash("otp:" + challengeId + ":" + phone + ":" + otp);
-      await bmsSendOtp(phone, otp);
-      const { error } = await db.from("phone_otp_challenges").insert({
+      const { error: challengeError } = await db.from("phone_otp_challenges").insert({
         id: challengeId, purpose, phone_hash: phoneHash, contest_id: contestId,
         otp_hash: otpHash, expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), attempts: 0,
       });
-      if (error) throw new Error("The code could not be securely registered. Please request a new code.");
+      if (challengeError) throw new Error("The code could not be securely registered. Please try again.");
+      try {
+        await bmsSendOtp(phone, otp);
+      } catch {
+        await db.from("phone_otp_challenges").delete().eq("id", challengeId).is("verified_at", null);
+        throw new Error("The SMS provider could not send the code. Please try again later.");
+      }
       return reply(200, { success: true, challengeId, message: "Verification code sent. It expires in 5 minutes." });
     }
 
