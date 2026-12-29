@@ -35,7 +35,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
   const categories = ['All', 'Music & Entertainment', 'Nightlife & Culture', 'Pageantry & Fashion'];
 
   const filteredContests = contests.filter((c) => {
-    const isPublic = c.status === 'active' || c.status === 'ended' || c.status === 'settled';
+    const isPublic = c.showPublic !== false && (c.status === 'active' || c.status === 'ended' || c.status === 'settled');
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
     const matchesStatus = selectedStatus === 'active' ? c.status === 'active' : (c.status === 'ended' || c.status === 'settled');
     const matchesSearch = 
@@ -94,7 +94,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
             {/* Total Active badge */}
             <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-emerald-700 shadow-2xs self-start sm:self-auto">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{contests.filter(c => c.status === 'active').length} Active Contests</span>
+              <span>{contests.filter(c => c.showPublic !== false && c.status === 'active').length} Active Contests</span>
             </div>
           </div>
         </div>
