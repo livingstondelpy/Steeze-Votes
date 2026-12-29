@@ -118,6 +118,18 @@ Deno.serve(async (req: Request) => {
       if (purpose === "free_vote" && !/^[0-9a-f-]{36}$/i.test(contestId || "")) {
         return reply(400, { success: false, message: "Choose a valid contest." });
       }
+      if (purpose === "free_vote") {
+        const { data: contest, error: contestError } = await db.from("contests")
+          .select("id,contest_type,status,is_locked_for_audit,admin_frozen,start_date,end_date")
+          .eq("id", contestId).maybeSingle();
+        const now = Date.now();
+        if (contestError || !contest || contest.contest_type !== "free" || contest.status !== "active" ||
+            contest.is_locked_for_audit === true || contest.admin_frozen === true ||
+            (contest.start_date && now < new Date(contest.start_date).getTime()) ||
+            (contest.end_date && now > new Date(contest.end_date).getTime())) {
+          return reply(400, { success: false, message: "This free contest is paused, locked, or outside its voting period." });
+        }
+      }
       const phoneHash = await phoneHashFor(db, phone);
       const ipHash = await keyedHash("ip:" + getClientIp(req));
       await reserveSend(db, purpose, phoneHash, ipHash, contestId);
