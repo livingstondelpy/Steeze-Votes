@@ -1432,9 +1432,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
 
               <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
-                <span className="text-xs font-semibold text-gray-500 uppercase">Organizer Share ({((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</span>
+                <span className="text-xs font-semibold text-gray-500 uppercase">Organizer Share</span>
                 <p className="text-2xl font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</p>
-                <p className="text-[11px] text-gray-500">Recorded RSS platform commission</p>
+                <p className="text-[11px] text-gray-500">Based on completed transaction records</p>
               </div>
             </div>
 
