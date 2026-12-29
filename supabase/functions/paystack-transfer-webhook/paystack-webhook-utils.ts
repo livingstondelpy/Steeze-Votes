@@ -94,3 +94,33 @@ export async function callCanonicalVoteVerifier(input: {
     clearTimeout(timeout);
   }
 }
+
+export type TransferWebhookValidationError = "amount_currency_mismatch" | "transfer_status_mismatch";
+
+/** Validate Paystack's transfer webhook values before applying a payout state change. */
+export function validatePaystackTransferWebhook(input: {
+  eventType: string;
+  expectedAmountPesewas: unknown;
+  amount: unknown;
+  currency: unknown;
+  status: unknown;
+}): TransferWebhookValidationError | null {
+  const expectedAmountPesewas = Number(input.expectedAmountPesewas);
+  const receivedAmountPesewas = Number(input.amount);
+  if (
+    !Number.isSafeInteger(expectedAmountPesewas) || expectedAmountPesewas < 100 ||
+    !Number.isSafeInteger(receivedAmountPesewas) || receivedAmountPesewas < 100 ||
+    receivedAmountPesewas !== expectedAmountPesewas ||
+    String(input.currency ?? "").toUpperCase() !== "GHS"
+  ) {
+    return "amount_currency_mismatch";
+  }
+
+  const expectedStatus = input.eventType.startsWith("transfer.")
+    ? input.eventType.slice("transfer.".length).toLowerCase()
+    : "";
+  if (!expectedStatus || String(input.status ?? "").toLowerCase() !== expectedStatus) {
+    return "transfer_status_mismatch";
+  }
+  return null;
+}
