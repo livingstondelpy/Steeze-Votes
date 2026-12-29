@@ -6,6 +6,7 @@ import {
   hmacSha512,
   isSteezeVotesChargeReference,
   validatePaystackWebhookSignature,
+  validatePaystackTransferWebhook,
   TRANSFER_STATUS_MAP,
 } from "./paystack-webhook-utils.ts";
 
@@ -178,16 +179,20 @@ Deno.serve(async (req: Request) => {
     await db.from("paystack_webhook_events").update({ processing_error: "No payout matched reference" }).eq("event_key", eventKey);
     return reply(200, { received: true, matched: false });
   }
-  const expectedAmountPesewas = Number(payout.transfer_amount_pesewas);
-  const receivedAmountPesewas = Number(data?.amount);
-  if (
-    !Number.isSafeInteger(expectedAmountPesewas) || expectedAmountPesewas < 100 ||
-    !Number.isSafeInteger(receivedAmountPesewas) || receivedAmountPesewas < 100 ||
-    receivedAmountPesewas !== expectedAmountPesewas ||
-    String(data?.currency ?? "").toUpperCase() !== "GHS"
-  ) {
+  const transferValidationError = validatePaystackTransferWebhook({
+    eventType,
+    expectedAmountPesewas: payout.transfer_amount_pesewas,
+    amount: data?.amount,
+    currency: data?.currency,
+    status: data?.status,
+  });
+  if (transferValidationError === "amount_currency_mismatch") {
     await db.from("paystack_webhook_events").update({ processing_error: "Amount or currency mismatch" }).eq("event_key", eventKey);
     return reply(200, { received: true, matched: true, rejected: "amount_currency_mismatch" });
+  }
+  if (transferValidationError === "transfer_status_mismatch") {
+    await db.from("paystack_webhook_events").update({ processing_error: "Transfer event/status mismatch" }).eq("event_key", eventKey);
+    return reply(200, { received: true, matched: true, rejected: "transfer_status_mismatch" });
   }
   if (payout.paystack_transfer_code && data?.transfer_code && payout.paystack_transfer_code !== data.transfer_code) {
     await db.from("paystack_webhook_events").update({ processing_error: "Transfer code mismatch" }).eq("event_key", eventKey);
@@ -196,11 +201,6 @@ Deno.serve(async (req: Request) => {
 
   const statusMap = TRANSFER_STATUS_MAP;
   const providerStatus = String(data?.status ?? "").toLowerCase();
-  const expectedProviderStatus = eventType.slice("transfer.".length).toLowerCase();
-  if (providerStatus !== expectedProviderStatus) {
-    await db.from("paystack_webhook_events").update({ processing_error: "Transfer event/status mismatch" }).eq("event_key", eventKey);
-    return reply(200, { received: true, matched: true, rejected: "transfer_status_mismatch" });
-  }
 
   // Never let an out-of-order success/failure event silently overwrite a held payout.
   // A reversal is the only provider event allowed to move an already-paid payout to held.
