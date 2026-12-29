@@ -29,6 +29,7 @@ import { Contest, Nominee, OrganizerAccount, AnomalyAlert, Transaction, VoteReco
 import { store } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 import { auditPaymentIntegrity } from '../../lib/paymentReconciliation';
+import { groupPaymentReviewLogs } from '../../lib/paymentReview';
 
 interface RssAdminPortalProps {
   contests: Contest[];
@@ -204,6 +205,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
   // Read-only record-level consistency audit. It never calls Paystack or mutates live records.
+  const paymentReviewGroups = groupPaymentReviewLogs(auditLogs);
   const paymentAudit = auditPaymentIntegrity(transactions, nominees);
   const paymentAuditStatus = paymentAudit.issues.some((issue) => issue.code !== 'transaction_window_truncated')
     ? 'ATTENTION'
@@ -420,6 +422,11 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               }`}
             >
               <ShieldCheck className="w-4 h-4" /> Audit &amp; Logs
+              {paymentReviewGroups.length > 0 && (
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeAdminTab === 'audit' ? 'bg-white text-rose-600' : 'bg-amber-100 text-amber-900'}`}>
+                  {paymentReviewGroups.length}
+                </span>
+              )}
             </button>
             <button
               onClick={() => setActiveAdminTab('technical')}
@@ -442,9 +449,9 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           >
             <Menu className="w-4 h-4" />
             <span className="hidden sm:inline">Admin Menu</span>
-            {(pendingContests.length + pendingPayouts.length + unresolvedAnomalies.length) > 0 && (
+            {(pendingContests.length + pendingPayouts.length + unresolvedAnomalies.length + paymentReviewGroups.length) > 0 && (
               <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                {pendingContests.length + pendingPayouts.length + unresolvedAnomalies.length}
+                {pendingContests.length + pendingPayouts.length + unresolvedAnomalies.length + paymentReviewGroups.length}
               </span>
             )}
           </button>
@@ -1565,6 +1572,60 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <h2 className="text-xl font-bold text-slate-900">Master Audit &amp; Verification Log</h2>
               <p className="text-xs text-slate-500 mt-0.5">Administrative actions recorded in the production audit log, including actor, target, and timestamp.</p>
             </div>
+
+            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Paid but not credited</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">Provider-confirmed payments that need admin attention. One visible entry per reference.</p>
+                </div>
+                <span className="text-xs font-bold rounded-full bg-amber-100 text-amber-900 px-2.5 py-1">
+                  {paymentReviewGroups.length} pending
+                </span>
+              </div>
+
+              {paymentReviewGroups.length === 0 ? (
+                <p className="text-xs text-slate-600 py-2">No payment references are awaiting review.</p>
+              ) : (
+                <div className="space-y-2">
+                  {paymentReviewGroups.slice(0, 100).map((group) => {
+                    const latestDetails = group.latest.details || {};
+                    const paidAt = typeof latestDetails.paidAt === 'string' ? latestDetails.paidAt : '';
+                    const reason = group.reasons.join(' / ') || 'Payment requires manual review.';
+                    const actionLabels = group.actions.map((action) =>
+                      action === 'payment.paid_not_credited'
+                        ? 'Paid but not credited'
+                        : action === 'payment.webhook_review_required'
+                          ? 'Webhook review required'
+                          : action
+                    );
+                    return (
+                      <div key={group.reference} className="bg-white border border-amber-100 rounded-lg p-3 space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 break-all">{group.reference}</p>
+                            <p className="text-[11px] text-slate-600 mt-1">{reason}</p>
+                          </div>
+                          <p className="text-[10px] text-slate-500 whitespace-nowrap">
+                            {new Date(group.latest.createdAt).toLocaleString('en-GB')}
+                          </p>
+                        </div>
+                        {paidAt && (
+                          <p className="text-[11px] text-slate-600">Paystack paid at: {new Date(paidAt).toLocaleString('en-GB')}</p>
+                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {actionLabels.map((label) => (
+                            <span key={label} className="text-[10px] font-semibold rounded-md bg-slate-100 text-slate-700 px-2 py-1">
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
             <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
               <table className="w-full text-left text-xs min-w-[640px]">
