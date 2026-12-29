@@ -315,6 +315,19 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  const statusProtectionReason = paymentProtectionReviewReason({
+    contestStatus: String(contest.status ?? ""),
+    isLockedForAudit: contest.is_locked_for_audit === true,
+    adminFrozen: contest.admin_frozen === true,
+    payoutRequestExists: false,
+    escrowReleased: contest.escrow_released === true,
+    payoutStatus: String(contest.payout_status ?? "pending"),
+  });
+  if (statusProtectionReason === "contest_not_active") {
+    await flagForReview(db, reference, statusProtectionReason, { contestId, contestStatus: contest.status, paidAt: payment.paid_at });
+    return reply(409, { error: "Payment was received after the contest was paused, closed, or moved out of active status. No votes were credited automatically; admin review is required." });
+  }
+
   const paymentWindow = evaluatePaymentWindow({
     paidAt: payment.paid_at,
     startDate: contest.start_date,
@@ -354,6 +367,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const protectionReason = paymentProtectionReviewReason({
+    contestStatus: String(contest.status ?? ""),
     isLockedForAudit: contest.is_locked_for_audit === true,
     adminFrozen: contest.admin_frozen === true,
     payoutRequestExists: Number(payoutRequestCount ?? 0) > 0,
