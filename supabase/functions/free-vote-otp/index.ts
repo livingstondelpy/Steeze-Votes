@@ -174,6 +174,126 @@ Deno.serve(async (req: Request) => {
       } });
     }
 
+    if (action === "verify_my_votes_otp") {
+      const phone = normalizePhone(String(body.phone || ""));
+      const challengeId = String(body.challengeId || "");
+      const code = String(body.code || "").trim();
+      if (!/^\\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
+      const phoneHash = await phoneHashFor(db, phone);
+      const { data: challenge, error } = await db.from("phone_otp_challenges")
+        .select("id,purpose,phone_hash,contest_id,otp_hash,expires_at,attempts,verified_at,consumed_at")
+        .eq("id", challengeId).maybeSingle();
+      if (error || !challenge || challenge.purpose !== "my_votes" || challenge.phone_hash !== phoneHash ||
+          challenge.contest_id !== null || challenge.consumed_at || new Date(challenge.expires_at).getTime() <= Date.now()) {
+        return reply(400, { success: false, message: "The code expired or is invalid. Request a new code." });
+      }
+      if (challenge.attempts >= 5) return reply(429, { success: false, message: "Too many incorrect attempts. Request a new code." });
+      const expected = await keyedHash("otp:" + challengeId + ":" + phone + ":" + code);
+      if (expected !== challenge.otp_hash) {
+        await db.from("phone_otp_challenges").update({ attempts: challenge.attempts + 1 })
+          .eq("id", challengeId).eq("attempts", challenge.attempts).is("consumed_at", null);
+        return reply(400, { success: false, message: "Incorrect code. Check the SMS and try again." });
+      }
+      const token = randomHex(32);
+      const tokenHash = await keyedHash("lookup-token:" + token);
+      const { error: sessionError } = await db.from("my_votes_lookup_sessions").insert({
+        token_hash: tokenHash, phone_hash: phoneHash,
+        expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      });
+      if (sessionError) throw new Error("Could not create a secure lookup session.");
+      const { data: consumed, error: consumeError } = await db.from("phone_otp_challenges")
+        .update({ verified_at: new Date().toISOString(), consumed_at: new Date().toISOString() })
+        .eq("id", challengeId).eq("attempts", challenge.attempts)
+        .is("verified_at", null).is("consumed_at", null).select("id").maybeSingle();
+      if (consumeError || !consumed) {
+        await db.from("my_votes_lookup_sessions").delete().eq("token_hash", tokenHash);
+        return reply(409, { success: false, message: "This code has already been used or is being verified." });
+      }
+      return reply(200, { success: true, lookupToken: token, message: "Phone verified. You can now check your votes." });
+    }
+
+    if (action === "lookup_my_votes_by_phone") {
+      const token = String(body.lookupToken || "");
+      if (!/^[a-f0-9]{64}$/i.test(token)) return reply(400, { success: false, message: "Verify your phone number first." });
+      const tokenHash = await keyedHash("lookup-token:" + token);
+      const { data: session, error } = await db.from("my_votes_lookup_sessions")
+        .select("id,phone_hash,expires_at,consumed_at").eq("token_hash", tokenHash).maybeSingle();
+      if (error || !session || session.consumed_at || new Date(session.expires_at).getTime() <= Date.now()) {
+        return reply(400, { success: false, message: "The verification session expired or was already used. Verify your phone again." });
+      }
+      const ipHash = await keyedHash("ip:" + getClientIp(req));
+      const { data: quota, error: quotaError } = await db.rpc("reserve_my_votes_lookup", {
+        p_identifier_hash: session.phone_hash, p_ip_hash: ipHash,
+      });
+      const quotaRow = Array.isArray(quota) ? quota[0] : quota;
+      if (quotaError || !quotaRow?.allowed) {
+        return reply(429, { success: false, message: "Too many lookup attempts. Please try again later." });
+      }
+      const { data: consumed, error: consumeError } = await db.from("my_votes_lookup_sessions")
+        .update({ consumed_at: new Date().toISOString() }).eq("id", session.id).is("consumed_at", null)
+        .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
+      if (consumeError || !consumed) return reply(409, { success: false, message: "This lookup token has already been used." });
+
+      const [freeResult, paidResult] = await Promise.all([
+        db.from("free_vote_records").select("receipt_code,voted_at,contests(title),nominees(name)")
+          .eq("phone_hash", session.phone_hash).order("voted_at", { ascending: false }).limit(50),
+        db.from("transactions").select("receipt_code,reference,paystack_reference,vote_count,created_at,status,contests(title),nominees(name)")
+          .eq("voter_phone_hash", session.phone_hash).in("status", ["success", "successful", "completed", "paid"])
+          .order("created_at", { ascending: false }).limit(50),
+      ]);
+      if (freeResult.error || paidResult.error) throw new Error("Could not securely retrieve vote records.");
+      const votes = [
+        ...(freeResult.data || []).map((row: any) => ({
+          contest: row.contests?.title || "Contest", nominee: row.nominees?.name || "Nominee",
+          voteCount: 1, date: row.voted_at, status: "recorded",
+        })),
+        ...(paidResult.data || []).map((row: any) => ({
+          contest: row.contests?.title || "Contest", nominee: row.nominees?.name || "Nominee",
+          voteCount: Number(row.vote_count || 0), date: row.created_at, status: row.status,
+        })),
+      ].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      return reply(200, { success: true, votes });
+    }
+
+    if (action === "lookup_my_votes_by_reference") {
+      const reference = String(body.reference || "").trim();
+      if (reference.length < 6 || reference.length > 160) {
+        return reply(400, { success: false, message: "Enter a valid receipt code or payment reference." });
+      }
+      const identifierHash = await keyedHash("lookup:" + reference.toUpperCase());
+      const ipHash = await keyedHash("ip:" + getClientIp(req));
+      const { data: quota, error: quotaError } = await db.rpc("reserve_my_votes_lookup", {
+        p_identifier_hash: identifierHash, p_ip_hash: ipHash,
+      });
+      const quotaRow = Array.isArray(quota) ? quota[0] : quota;
+      if (quotaError || !quotaRow?.allowed) {
+        return reply(429, { success: false, message: "Too many lookup attempts. Please try again later." });
+      }
+
+      const { data: freeVote } = await db.from("free_vote_records")
+        .select("receipt_code,voted_at,contests(title),nominees(name)")
+        .eq("receipt_code", reference.toUpperCase()).maybeSingle();
+      if (freeVote) {
+        return reply(200, { success: true, votes: [{
+          contest: freeVote.contests?.title || "Contest", nominee: freeVote.nominees?.name || "Nominee",
+          voteCount: 1, date: freeVote.voted_at, status: "recorded",
+        }] });
+      }
+
+      let paid: any = null;
+      for (const field of ["receipt_code", "reference", "paystack_reference"]) {
+        const { data } = await db.from("transactions")
+          .select("receipt_code,reference,paystack_reference,vote_count,created_at,status,contests(title),nominees(name)")
+          .eq(field, reference).in("status", ["success", "successful", "completed", "paid"]).maybeSingle();
+        if (data) { paid = data; break; }
+      }
+      if (!paid) return reply(404, { success: false, message: "No vote record was found for that receipt or reference." });
+      return reply(200, { success: true, votes: [{
+        contest: paid.contests?.title || "Contest", nominee: paid.nominees?.name || "Nominee",
+        voteCount: Number(paid.vote_count || 0), date: paid.created_at, status: paid.status,
+      }] });
+    }
+
     return reply(400, { success: false, message: "Unknown action." });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Request failed.";
