@@ -127,7 +127,7 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
         {/* Modal Body */}
         <div className="p-6 space-y-5">
           
-          {/* Target Nominee Banner */}
+          {/* Target Contestant Banner */}
           <div className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 border border-gray-100">
             <img
               src={nominee.photoUrl || createTitleCardImage(nominee.stageName || nominee.name, 'CONTESTANT')}
@@ -140,7 +140,7 @@ export const FreeVoteModal: React.FC<FreeVoteModalProps> = ({
                 {nominee.stageName || nominee.name}
               </h4>
               <p className="text-xs text-gray-500 font-mono">
-                Code: {nominee.nomineeCode} • {contest.title}
+                Contestant code: {nominee.nomineeCode} • {contest.title}
               </p>
             </div>
           </div>
