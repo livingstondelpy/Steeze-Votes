@@ -790,7 +790,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <UserCheck className="w-4 h-4 text-rose-600" />
                       <div className="text-left">
                         <span className="block font-bold">5. Organization Profile &amp; MoMo Wallet</span>
-                        <span className="block text-[10px] text-slate-500 font-normal">Public bio, logo, payout phone number</span>
+                        <span className="block text-[10px] text-slate-500 font-normal">Public bio and logo; registered payout details kept in the organizer account</span>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -834,7 +834,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search contests, nominees..."
+                    placeholder="Search contests, contestants..."
                     className="w-full pl-9 pr-8 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500 focus:bg-white"
                   />
                 </form>
