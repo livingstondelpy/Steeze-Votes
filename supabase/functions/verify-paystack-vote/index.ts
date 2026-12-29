@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { evaluatePaymentWindow, paymentProtectionReviewReason } from "./payment-eligibility.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -8,8 +9,6 @@ const cors = {
   "Content-Type": "application/json",
 };
 const TX_COLUMNS = "id, reference, contest_id, nominee_id, vote_count, amount_ghs, fee_ghs, total_charged_ghs, organizer_revenue_ghs, rss_commission_ghs, receipt_code, paystack_reference, status";
-// A contest marked "ended" can still accept a late verification of a payment made before the deadline, for a short window only.
-const LATE_VERIFY_GRACE_MS = 2 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function reply(status: number, body: Record<string, unknown>) {
@@ -28,59 +27,63 @@ async function sendPaymentConfirmationSms(
   contestTitle: string,
   nomineeName: string,
 ) {
-  if (Deno.env.get("SMS_ENABLED") !== "true") return;
-  const apiKey = Deno.env.get("BMS_API_KEY");
-  const sender = Deno.env.get("BMS_SENDER_ID");
-  if (!apiKey || !sender) {
-    await db.from("audit_logs").insert({
-      actor_id: null,
-      action: "sms.payment_confirmation_failed",
-      target_table: "transactions",
-      target_id: transaction.id,
-      details: { reason: "SMS enabled but BMS credentials are not configured." },
-    });
-    return;
-  }
-
-  const digits = String(phone ?? "").replace(/\D/g, "");
-  // BMS quick SMS expects local Ghana numbers; convert +233XXXXXXXXX to 0XXXXXXXXX.
-  const localPhone = digits.startsWith("233")
-    ? "0" + digits.slice(3)
-    : digits.startsWith("0")
-      ? digits
-      : digits.length === 9
-        ? "0" + digits
-        : "";
-  if (!/^0\d{9}$/.test(localPhone)) {
-    await db.from("audit_logs").insert({
-      actor_id: null,
-      action: "sms.payment_confirmation_failed",
-      target_table: "transactions",
-      target_id: transaction.id,
-      details: { reason: "Invalid Ghanaian recipient number." },
-    });
-    return;
-  }
-
-  const amount = Number(transaction.total_charged_ghs ?? 0).toFixed(2);
-  const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending");
-  const votes = Number(transaction.vote_count ?? 0);
-  const message = "SteezeVotes: Payment confirmed. " + votes + " vote(s) added for " +
-    nomineeName + " in " + contestTitle + ". Amount: GHS " + amount +
-    ". Receipt: " + receipt + ". Thank you.";
   try {
-    const endpoint = "https://api.mnotify.com/api/sms/quick?key=" + encodeURIComponent(apiKey);
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        recipient: [localPhone],
-        sender,
-        message,
-        is_schedule: false,
-        schedule_date: "",
-      }),
-    });
+    if (Deno.env.get("SMS_ENABLED") !== "true") return;
+    const apiKey = Deno.env.get("BMS_API_KEY");
+    const sender = Deno.env.get("BMS_SENDER_ID");
+    if (!apiKey || !sender) {
+      await db.from("audit_logs").insert({
+        actor_id: null,
+        action: "sms.payment_confirmation_failed",
+        target_table: "transactions",
+        target_id: transaction.id,
+        details: { provider: "BMS", reason: "SMS enabled but BMS credentials are not configured." },
+      });
+      return;
+    }
+
+    const digits = String(phone ?? "").replace(/\D/g, "");
+    const localPhone = digits.startsWith("233")
+      ? "0" + digits.slice(3)
+      : digits.startsWith("0")
+        ? digits
+        : digits.length === 9
+          ? "0" + digits
+          : "";
+    if (!/^0\d{9}$/.test(localPhone)) {
+      await db.from("audit_logs").insert({
+        actor_id: null,
+        action: "sms.payment_confirmation_failed",
+        target_table: "transactions",
+        target_id: transaction.id,
+        details: { provider: "BMS", reason: "Invalid Ghanaian recipient number." },
+      });
+      return;
+    }
+
+    const amount = Number(transaction.total_charged_ghs ?? 0).toFixed(2);
+    const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending");
+    const votes = Number(transaction.vote_count ?? 0);
+    const message = "SteezeVotes: Payment confirmed. " + votes + " vote(s) added for " +
+      nomineeName + " in " + contestTitle + ". Amount: GHS " + amount +
+      ". Receipt: " + receipt + ". Thank you.";
+
+    // The timeout bounds provider latency; this task is also scheduled in the background.
+    const response = await fetch(
+      "https://api.mnotify.com/api/sms/quick?key=" + encodeURIComponent(apiKey),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipient: [localPhone],
+          sender,
+          message,
+          is_schedule: false,
+          schedule_date: "",
+        }),
+        signal: AbortSignal.timeout(2500),
+      },
+    );
     let payload: any = null;
     try { payload = await response.json(); } catch { /* provider response was not JSON */ }
     const accepted = response.ok && payload?.status === "success" &&
@@ -92,16 +95,113 @@ async function sendPaymentConfirmationSms(
       target_id: transaction.id,
       details: accepted
         ? { provider: "BMS", campaignId: payload?.summary?._id ?? payload?._id ?? null }
-        : { provider: "BMS", httpStatus: response.status, providerCode: payload?.code ?? null, reason: String(payload?.message ?? payload?.error ?? "BMS rejected the SMS request.") },
+        : {
+          provider: "BMS",
+          httpStatus: response.status,
+          providerCode: payload?.code ?? null,
+          reason: String(payload?.message ?? payload?.error ?? "BMS rejected the SMS request."),
+        },
     });
   } catch (error) {
-    await db.from("audit_logs").insert({
-      actor_id: null,
-      action: "sms.payment_confirmation_failed",
-      target_table: "transactions",
-      target_id: transaction.id,
-      details: { provider: "BMS", reason: error instanceof Error ? error.message : "SMS provider request failed." },
-    });
+    try {
+      await db.from("audit_logs").insert({
+        actor_id: null,
+        action: "sms.payment_confirmation_failed",
+        target_table: "transactions",
+        target_id: transaction.id,
+        details: {
+          provider: "BMS",
+          reason: error instanceof Error ? error.message : "SMS provider request failed.",
+        },
+      });
+    } catch {
+      // SMS and SMS audit failures must never affect payment verification or vote crediting.
+    }
+  }
+}
+
+function scheduleBackground(work: Promise<unknown>) {
+  const safeWork = work.catch(() => undefined);
+  try {
+    EdgeRuntime.waitUntil(safeWork);
+  } catch {
+    // The request still must not wait on SMS; the work remains safely detached as a fallback.
+    void safeWork;
+  }
+}
+
+async function flagForReview(
+  db: any,
+  reference: string,
+  reason: string,
+  details: Record<string, unknown> = {},
+) {
+  try {
+    const { data: existing } = await db.from("audit_logs")
+      .select("id,action,details")
+      .in("action", ["payment.paid_not_credited", "payment.webhook_review_required"])
+      .contains("details", { reference })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const oldDetails = existing?.details && typeof existing.details === "object"
+      ? existing.details
+      : {};
+    const oldActions = Array.isArray(oldDetails.reviewActions)
+      ? oldDetails.reviewActions.filter((value: unknown) => typeof value === "string")
+      : [];
+    const reviewActions = [...new Set([
+      ...oldActions,
+      ...(existing?.action ? [existing.action] : []),
+      "payment.paid_not_credited",
+    ])];
+
+    const nextDetails = {
+      ...oldDetails,
+      ...details,
+      reference,
+      reason,
+      reviewActions,
+      updatedAt: new Date().toISOString(),
+    };
+    if (existing?.id) {
+      await db.from("audit_logs").update({
+        action: "payment.paid_not_credited",
+        target_table: "transactions",
+        target_id: null,
+        details: nextDetails,
+      }).eq("id", existing.id);
+    } else {
+      await db.from("audit_logs").insert({
+        actor_id: null,
+        action: "payment.paid_not_credited",
+        target_table: "transactions",
+        target_id: null,
+        details: nextDetails,
+      });
+    }
+  } catch {
+    // Review logging must never block a verified-payment safety response.
+  }
+}
+
+async function resolvePaymentReview(db: any, reference: string) {
+  try {
+    const { data: entries } = await db.from("audit_logs")
+      .select("id,action,details")
+      .in("action", ["payment.paid_not_credited", "payment.webhook_review_required"])
+      .contains("details", { reference })
+      .limit(10);
+    for (const entry of entries ?? []) {
+      const previousDetails = entry.details && typeof entry.details === "object" ? entry.details : {};
+      await db.from("audit_logs").update({
+        action: "payment.review_resolved",
+        details: { ...previousDetails, resolvedAt: new Date().toISOString() },
+      }).eq("id", entry.id);
+    }
+  } catch {
+    // Stale review entries are non-critical and must not hold up payment responses.
   }
 }
 
@@ -172,7 +272,10 @@ Deno.serve(async (req: Request) => {
   const { data: existing, error: existingError } = await db.from("transactions")
     .select(TX_COLUMNS).eq("paystack_reference", reference).maybeSingle();
   if (existingError) return reply(503, { error: "Could not inspect existing payment records." });
-  if (existing?.status === "success") return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: existing });
+  if (existing?.status === "success") {
+    scheduleBackground(resolvePaymentReview(db, reference));
+    return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: existing });
+  }
 
   let payment: any;
   try { payment = await paystackVerify(reference, secret); }
@@ -206,30 +309,76 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: contest, error: contestError } = await db.from("contests")
-    .select("id,title,status,contest_type,price_per_vote,start_date,end_date").eq("id", contestId).maybeSingle();
+    .select("id,title,status,contest_type,price_per_vote,start_date,end_date,is_locked_for_audit,admin_frozen,escrow_released,payout_status").eq("id", contestId).maybeSingle();
   if (contestError) return reply(503, { error: "Could not check the contest. Try again shortly.", retry: true });
 
-  const now = Date.now();
-  const paidAtParsed = Date.parse(String(payment.paid_at ?? payment.paidAt ?? ""));
-  const paidAt = Number.isFinite(paidAtParsed) ? paidAtParsed : now;
-  const startMs = contest ? Date.parse(String(contest.start_date)) : NaN;
-  const endMs = contest ? Date.parse(String(contest.end_date)) : NaN;
-  const statusAllowed = !!contest && (
-    contest.status === "active" ||
-    (contest.status === "ended" && Number.isFinite(endMs) && now <= endMs + LATE_VERIFY_GRACE_MS)
-  );
-  if (!contest || contest.contest_type !== "paid" || !statusAllowed) {
-    await flagForReview(db, reference, "contest_not_eligible", { contestId, status: contest?.status ?? null });
-    return reply(409, { error: "Contest is not eligible to receive paid votes. If you were charged, support will review this payment." });
+  if (!contest || contest.contest_type !== "paid") {
+    await flagForReview(db, reference, "contest_not_eligible", {
+      contestId,
+      contestStatus: contest?.status ?? null,
+    });
+    return reply(409, {
+      error: "This payment does not belong to an eligible paid contest. If you were charged, support will review it.",
+    });
   }
-  // The payment time decides eligibility, so a payment made before the deadline is still honoured if verification arrives a little later.
-  if (Number.isFinite(endMs) && paidAt > endMs) {
-    await flagForReview(db, reference, "paid_after_deadline", { contestId, paidAt: new Date(paidAt).toISOString(), endDate: contest.end_date });
-    return reply(409, { error: "Voting had already ended when this payment was made. No votes were credited. Support will review this payment." });
+
+  const paymentWindow = evaluatePaymentWindow({
+    paidAt: payment.paid_at,
+    startDate: contest.start_date,
+    endDate: contest.end_date,
+  });
+  if (!paymentWindow.eligible) {
+    const reason = paymentWindow.reason;
+    await flagForReview(db, reference, reason, {
+      contestId,
+      paidAt: payment.paid_at ?? null,
+      startDate: contest.start_date,
+      endDate: contest.end_date,
+      contestStatus: contest.status,
+    });
+    const message = reason === "paid_before_start"
+      ? "Payment was made before voting opened. No votes were credited; support will review this payment."
+      : reason === "paid_after_deadline"
+        ? "Payment was made after voting closed. No votes were credited; support will review this payment."
+        : "Paystack did not provide a valid payment timestamp or the voting period is invalid. No votes were credited; support will review this payment.";
+    return reply(409, { error: message });
   }
-  if (Number.isFinite(startMs) && paidAt < startMs) {
-    await flagForReview(db, reference, "paid_before_start", { contestId });
-    return reply(409, { error: "Voting had not started when this payment was made. No votes were credited. Support will review this payment." });
+
+  const { count: payoutRequestCount, error: payoutCountError } = await db
+    .from("payout_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("contest_id", contestId);
+  if (payoutCountError) {
+    await flagForReview(db, reference, "payout_check_failed", {
+      contestId,
+      paidAt: payment.paid_at,
+      detail: payoutCountError.message,
+    });
+    return reply(503, {
+      error: "Could not safely confirm whether a payout has already been requested. No votes were credited yet; retry shortly.",
+      retry: true,
+    });
+  }
+
+  const protectionReason = paymentProtectionReviewReason({
+    isLockedForAudit: contest.is_locked_for_audit === true,
+    adminFrozen: contest.admin_frozen === true,
+    payoutRequestExists: Number(payoutRequestCount ?? 0) > 0,
+    escrowReleased: contest.escrow_released === true,
+    payoutStatus: String(contest.payout_status ?? "pending"),
+  });
+  if (protectionReason) {
+    await flagForReview(db, reference, protectionReason, {
+      contestId,
+      paidAt: payment.paid_at,
+      contestStatus: contest.status,
+      payoutRequestCount: Number(payoutRequestCount ?? 0),
+      escrowReleased: contest.escrow_released === true,
+      payoutStatus: contest.payout_status ?? "pending",
+    });
+    return reply(409, {
+      error: "Payment was received, but the contest is frozen, locked, or has entered payout processing. No votes were credited automatically; admin review is required.",
+    });
   }
 
   const { data: nominee, error: nomineeError } = await db.from("nominees")
@@ -295,8 +444,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: transaction } = await db.from("transactions").select(TX_COLUMNS).eq("paystack_reference", reference).maybeSingle();
+  scheduleBackground(resolvePaymentReview(db, reference));
   if (transaction) {
-    await sendPaymentConfirmationSms(db, voterPhone, transaction, String(contest.title ?? "your contest"), String(nominee.name ?? "your nominee"));
+    scheduleBackground(sendPaymentConfirmationSms(
+      db,
+      voterPhone,
+      transaction,
+      String(contest.title ?? "your contest"),
+      String(nominee.name ?? "your nominee"),
+    ));
   }
   return reply(200, { success: true, message: "Payment verified and votes credited.", transaction });
 });
