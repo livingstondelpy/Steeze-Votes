@@ -65,7 +65,7 @@ export default async function handler(req: any, res: any) {
         // A server-side token raises the rate limit and is preferred for production monitoring.
         if (githubToken) githubHeaders.Authorization = `Bearer ${githubToken}`;
         const data = await getJson(
-          `https://api.github.com/repos/${REPO}/actions/runs?branch=integration%2Fsteeze-votes-consolidation&per_page=5`,
+          `https://api.github.com/repos/${REPO}/actions/runs?branch=main&per_page=5`,
           githubHeaders,
         );
         return {
