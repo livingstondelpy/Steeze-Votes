@@ -160,7 +160,7 @@ export const NomineeCard: React.FC<NomineeCardProps> = ({
 
               <button
                 onClick={() => setShowDetailsModal(true)}
-                aria-label="View nominee details"
+                aria-label="View contestant details"
                 className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors shadow-2xs flex items-center justify-center shrink-0 active:scale-98"
               >
                 <Eye className="w-4 h-4" />
@@ -219,7 +219,7 @@ export const NomineeCard: React.FC<NomineeCardProps> = ({
                     Category: <span className="text-slate-900 font-medium">{nominee.category || contest.category}</span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Nomination Code: <strong className="font-mono text-slate-900">{nominee.nomineeCode}</strong>
+                    Contestant Code: <strong className="font-mono text-slate-900">{nominee.nomineeCode}</strong>
                   </p>
                 </div>
               </div>
@@ -229,7 +229,7 @@ export const NomineeCard: React.FC<NomineeCardProps> = ({
                 <span className="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">
                   Candidate Bio
                 </span>
-                <p className="whitespace-pre-wrap">{nominee.bio || 'No candidate bio provided.'}</p>
+                <p className="whitespace-pre-wrap">{nominee.bio || 'No contestant bio provided.'}</p>
               </div>
 
               {/* Standing Progress */}
