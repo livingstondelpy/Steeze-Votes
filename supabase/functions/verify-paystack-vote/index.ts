@@ -62,11 +62,17 @@ async function sendPaymentConfirmationSms(
     }
 
     const amount = Number(transaction.total_charged_ghs ?? 0).toFixed(2);
-    const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending");
-    // Keep the message strictly transactional. The previous promotional/voting wording
-    // was rejected by BMS's content screening (HTTP 419).
-    const message = "SteezeVotes receipt. Amount: GHS " + amount +
-      ". Reference: " + receipt + ". Thank you.";
+    const receipt = String(transaction.receipt_code ?? transaction.reference ?? "pending").slice(0, 24);
+    const votes = Math.max(1, Number(transaction.vote_count ?? 1));
+    // ASCII-only wording plus a capped nominee name keeps this transactional
+    // confirmation within a single standard 160-character GSM SMS segment.
+    const safeNominee = String(nomineeName || "your nominee")
+      .replace(/[^A-Za-z0-9 .'-]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 28) || "your nominee";
+    const message = ("SteezeVotes: Vote confirmed! " + votes + " vote(s) for " + safeNominee +
+      ". Paid GHS " + amount + ". Receipt: " + receipt + ".").slice(0, 150);
 
     // The timeout bounds provider latency; this task is also scheduled in the background.
     const response = await fetch(
