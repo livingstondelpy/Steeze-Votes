@@ -2,6 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const appOrigin = Deno.env.get("APP_ORIGIN") ?? "https://steezevotes.vercel.app";
+// Only this project's own Vercel preview addresses may be used as a return address, so test payments can come back to a preview.
+const PREVIEW_ORIGIN_RE = /^https:\/\/steezevotes(-[a-z0-9-]+)?-livingstondelpys-projects\.vercel\.app$/;
 const headers = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version, x-requested-with",
@@ -63,9 +65,37 @@ Deno.serve(async (req: Request) => {
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: contest, error: contestError } = await db.from("contests")
-    .select("id,title,status,contest_type,price_per_vote").eq("id", contestId).maybeSingle();
+    .select("id,title,status,contest_type,price_per_vote,start_date,end_date,is_locked_for_audit,admin_frozen,escrow_released,payout_status").eq("id", contestId).maybeSingle();
   if (contestError || !contest || contest.status !== "active" || contest.contest_type !== "paid") {
     return reply(409, { error: "This paid contest is not currently accepting votes." });
+  }
+  // Contests are not switched to "ended" automatically, so the dates must be enforced here.
+  const nowMs = Date.now();
+  const startMs = Date.parse(String(contest.start_date));
+  const endMs = Date.parse(String(contest.end_date));
+  if (Number.isFinite(startMs) && nowMs < startMs) {
+    return reply(409, { error: "Voting has not started yet for this contest." });
+  }
+  if (Number.isFinite(endMs) && nowMs > endMs) {
+    return reply(409, { error: "Voting has ended for this contest." });
+  }
+
+  // Match verification safeguards before opening a paid checkout. Once a contest
+  // is frozen, locked, settled, or has a payout request, do not initiate a new charge.
+  if (contest.is_locked_for_audit === true || contest.admin_frozen === true ||
+      contest.escrow_released === true ||
+      ["processing", "paid", "held"].includes(String(contest.payout_status ?? "").toLowerCase())) {
+    return reply(409, { error: "Voting is temporarily unavailable while this contest is under review or payout processing." });
+  }
+  const { count: payoutRequestCount, error: payoutCountError } = await db
+    .from("payout_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("contest_id", contestId);
+  if (payoutCountError) {
+    return reply(503, { error: "Could not safely check payout status. Please retry shortly." });
+  }
+  if (Number(payoutRequestCount ?? 0) > 0) {
+    return reply(409, { error: "Voting is closed while this contest has a payout request under review." });
   }
   const { data: nominee, error: nomineeError } = await db.from("nominees")
     .select("id,contest_id,name,stage_name,status").eq("id", nomineeId).maybeSingle();
@@ -100,6 +130,9 @@ Deno.serve(async (req: Request) => {
     platform: "steeze-votes",
   };
 
+  const requestedOrigin = String(body?.returnOrigin ?? "").trim().replace(/\/$/, "");
+  const returnOrigin = PREVIEW_ORIGIN_RE.test(requestedOrigin) ? requestedOrigin : appOrigin.replace(/\/$/, "");
+
   const response = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
@@ -108,10 +141,10 @@ Deno.serve(async (req: Request) => {
       amount: Math.round(totalGhs * 100),
       currency: "GHS",
       reference,
-      callback_url: `${appOrigin.replace(/\/$/, "")}/?paystack=verify`,
+      callback_url: `${returnOrigin}/?paystack=verify`,
       channels: ["mobile_money"],
       metadata,
-      mobile_money: { phone: phoneLocal, provider: networkRaw === "MTN" ? "mtn" : networkRaw === "Telecel" ? "vod" : "atl" },
+      mobile_money: { phone: phoneLocal, provider: momoNetwork === "MTN" ? "mtn" : momoNetwork === "Telecel" ? "vod" : "atl" },
     }),
   });
   let result: any;
