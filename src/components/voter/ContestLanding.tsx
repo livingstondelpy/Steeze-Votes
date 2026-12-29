@@ -146,7 +146,17 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
     setActiveTx(tx);
   };
 
+  const isVotingBlocked = contest.status !== 'active' || contest.adminFrozen === true || contest.isLockedForAudit === true;
+  const votingBlockMessage = contest.status === 'ended' || contest.status === 'settled'
+    ? 'Voting has closed for this contest.'
+    : contest.adminFrozen
+    ? 'Voting is temporarily paused by the platform while this contest is under review.'
+    : contest.isLockedForAudit
+    ? 'Voting is temporarily paused while contest records are being audited.'
+    : 'Voting is temporarily paused. Please check back later.';
+
   const handleVoteAction = (nominee: Nominee) => {
+    if (isVotingBlocked) return;
     if (contest.contestType === 'free') {
       setSelectedNomineeForFree(nominee);
     } else {
@@ -157,6 +167,12 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
   return (
     <div className="min-h-screen pb-28 sm:pb-32 bg-[#fafafa] text-slate-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 relative z-10 space-y-6">
+        {isVotingBlocked && (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <strong>{contest.status === 'ended' || contest.status === 'settled' ? 'Voting closed' : 'Voting paused'}</strong>
+            <p className="mt-1 text-xs">{votingBlockMessage}</p>
+          </div>
+        )}
         
         {/* Navigation Breadcrumb & Share Trigger */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
