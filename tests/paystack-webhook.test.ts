@@ -94,23 +94,23 @@ test("missing paid_at never falls back to current time", () => {
 
 test("locked, admin-frozen and payout-processed contests require review", () => {
   assert.equal(paymentProtectionReviewReason({
-    isLockedForAudit: true, adminFrozen: false, payoutRequestExists: false,
+    contestStatus: "active", isLockedForAudit: true, adminFrozen: false, payoutRequestExists: false,
     escrowReleased: false, payoutStatus: "pending",
   }), "contest_locked_for_audit");
   assert.equal(paymentProtectionReviewReason({
-    isLockedForAudit: false, adminFrozen: true, payoutRequestExists: false,
+    contestStatus: "active", isLockedForAudit: false, adminFrozen: true, payoutRequestExists: false,
     escrowReleased: false, payoutStatus: "pending",
   }), "contest_admin_frozen");
   assert.equal(paymentProtectionReviewReason({
-    isLockedForAudit: false, adminFrozen: false, payoutRequestExists: true,
+    contestStatus: "active", isLockedForAudit: false, adminFrozen: false, payoutRequestExists: true,
     escrowReleased: false, payoutStatus: "pending",
   }), "payout_exists_or_already_calculated");
   assert.equal(paymentProtectionReviewReason({
-    isLockedForAudit: false, adminFrozen: false, payoutRequestExists: false,
+    contestStatus: "active", isLockedForAudit: false, adminFrozen: false, payoutRequestExists: false,
     escrowReleased: true, payoutStatus: "pending",
   }), "payout_exists_or_already_calculated");
   assert.equal(paymentProtectionReviewReason({
-    isLockedForAudit: false, adminFrozen: false, payoutRequestExists: false,
+    contestStatus: "active", isLockedForAudit: false, adminFrozen: false, payoutRequestExists: false,
     escrowReleased: false, payoutStatus: "paid",
   }), "payout_exists_or_already_calculated");
 });
