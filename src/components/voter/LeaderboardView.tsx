@@ -73,7 +73,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/75 text-[11px] font-semibold text-slate-500">
                 <th className="py-3 px-4 font-semibold">Rank</th>
-                <th className="py-3 px-4 font-semibold">Candidate</th>
+                <th className="py-3 px-4 font-semibold">Contestant</th>
                 <th className="py-3 px-4 font-semibold hidden md:table-cell">Code</th>
                 <th className="py-3 px-4 font-semibold">Votes &amp; Share</th>
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
