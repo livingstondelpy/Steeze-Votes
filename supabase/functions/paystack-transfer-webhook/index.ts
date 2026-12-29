@@ -178,7 +178,14 @@ Deno.serve(async (req: Request) => {
     await db.from("paystack_webhook_events").update({ processing_error: "No payout matched reference" }).eq("event_key", eventKey);
     return reply(200, { received: true, matched: false });
   }
-  if (Number(data?.amount) !== Number(payout.transfer_amount_pesewas) || String(data?.currency ?? "").toUpperCase() !== "GHS") {
+  const expectedAmountPesewas = Number(payout.transfer_amount_pesewas);
+  const receivedAmountPesewas = Number(data?.amount);
+  if (
+    !Number.isSafeInteger(expectedAmountPesewas) || expectedAmountPesewas < 100 ||
+    !Number.isSafeInteger(receivedAmountPesewas) || receivedAmountPesewas < 100 ||
+    receivedAmountPesewas !== expectedAmountPesewas ||
+    String(data?.currency ?? "").toUpperCase() !== "GHS"
+  ) {
     await db.from("paystack_webhook_events").update({ processing_error: "Amount or currency mismatch" }).eq("event_key", eventKey);
     return reply(200, { received: true, matched: true, rejected: "amount_currency_mismatch" });
   }
@@ -188,7 +195,12 @@ Deno.serve(async (req: Request) => {
   }
 
   const statusMap = TRANSFER_STATUS_MAP;
-  const providerStatus = String(data?.status ?? eventType.replace("transfer.", ""));
+  const providerStatus = String(data?.status ?? "").toLowerCase();
+  const expectedProviderStatus = eventType.slice("transfer.".length).toLowerCase();
+  if (providerStatus !== expectedProviderStatus) {
+    await db.from("paystack_webhook_events").update({ processing_error: "Transfer event/status mismatch" }).eq("event_key", eventKey);
+    return reply(200, { received: true, matched: true, rejected: "transfer_status_mismatch" });
+  }
 
   // Never let an out-of-order success/failure event silently overwrite a held payout.
   // A reversal is the only provider event allowed to move an already-paid payout to held.
