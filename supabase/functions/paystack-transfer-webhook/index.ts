@@ -6,6 +6,7 @@ import {
   hmacSha512,
   isSteezeVotesChargeReference,
   validatePaystackWebhookSignature,
+  TRANSFER_STATUS_MAP,
 } from "./paystack-webhook-utils.ts";
 
 const headers = { "Content-Type": "application/json" };
@@ -186,11 +187,7 @@ Deno.serve(async (req: Request) => {
     return reply(200, { received: true, matched: true, rejected: "transfer_code_mismatch" });
   }
 
-  const statusMap: Record<string, string> = {
-    "transfer.success": "paid",
-    "transfer.failed": "held",
-    "transfer.reversed": "held",
-  };
+  const statusMap = TRANSFER_STATUS_MAP;
   const providerStatus = String(data?.status ?? eventType.replace("transfer.", ""));
 
   // Never let an out-of-order success/failure event silently overwrite a held payout.
