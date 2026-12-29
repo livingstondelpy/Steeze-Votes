@@ -241,7 +241,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
 
     // Check max active contests cap
     if (activeContestsCount >= maxContestsCap) {
-      alert(`Limit Reached: Your organization currently has ${activeContestsCount} active or pending contest(s). The platform cap is set to ${maxContestsCap} maximum. Please wait for an existing contest to finish or contact RSS Admin.`);
+      alert(`Limit Reached: Your organization currently has ${activeContestsCount} active or pending contest(s). The platform cap is set to ${maxContestsCap} maximum. Please wait for an existing contest to finish or contact SteezeVotes Admin.`);
       return;
     }
 
@@ -298,7 +298,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
 
       setActiveContestId(created.id);
       setActiveTab('dashboard');
-      alert(`Contest "${created.title}" submitted successfully! It is pending RSS Admin review. Only real contestants you entered were saved.`);
+      alert(`Contest "${created.title}" submitted successfully! It is pending SteezeVotes Admin review. Only real contestants you entered were saved.`);
     } catch (error: any) {
       alert(error?.message || 'Contest could not be saved. Please check your connection and try again.');
     }
