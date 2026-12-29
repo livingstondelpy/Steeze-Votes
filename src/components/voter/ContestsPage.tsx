@@ -81,13 +81,13 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600 mb-1">
                 <Trophy className="w-3.5 h-3.5" />
-                <span>Verified Contests</span>
+                <span>Available Contests</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                 {selectedStatus === 'active' ? 'Active Contests' : 'Closed Contests'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                {selectedStatus === 'active' ? 'Explore active contests and cast verified votes.' : 'Voting has closed for these contests. View results where available.'}
+                {selectedStatus === 'active' ? 'Explore active contests and cast votes verified by the platform.' : 'Voting has closed for these contests. View results where available.'}
               </p>
             </div>
 
