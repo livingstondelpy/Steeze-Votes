@@ -23,6 +23,74 @@
     {
       "source": "/organizer/:path*",
       "destination": "/"
+    },
+    {
+      "source": "/about",
+      "destination": "/"
+    },
+    {
+      "source": "/contests",
+      "destination": "/"
+    },
+    {
+      "source": "/contest/:path*",
+      "destination": "/"
+    },
+    {
+      "source": "/live-results",
+      "destination": "/"
+    },
+    {
+      "source": "/live-results/:path*",
+      "destination": "/"
+    },
+    {
+      "source": "/results/:path*",
+      "destination": "/"
+    },
+    {
+      "source": "/my-votes",
+      "destination": "/"
+    },
+    {
+      "source": "/receipts",
+      "destination": "/"
+    },
+    {
+      "source": "/receipts/:path*",
+      "destination": "/"
+    },
+    {
+      "source": "/explainer",
+      "destination": "/"
+    },
+    {
+      "source": "/trust",
+      "destination": "/"
+    },
+    {
+      "source": "/integrity",
+      "destination": "/"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/"
+    },
+    {
+      "source": "/terms-of-use",
+      "destination": "/"
+    },
+    {
+      "source": "/payments-policy",
+      "destination": "/"
+    },
+    {
+      "source": "/cookies-notice",
+      "destination": "/"
+    },
+    {
+      "source": "/verification-standards",
+      "destination": "/"
     }
   ]
 }
