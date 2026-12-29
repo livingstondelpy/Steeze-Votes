@@ -33,11 +33,13 @@ Deno.serve(async (req: Request) => {
   if (!organizer.momo_number || !organizer.momo_network || organizer.momo_number.replace(/\D/g, "").length < 9) {
     return reply(409, { error: "Add valid MoMo details to your organizer profile before requesting payout." });
   }
-  const { data: contest, error: contestError } = await db.from("contests").select("id,title,organizer_id,status,end_date,dispute_hold_until,dispute_deadline,is_locked_for_audit").eq("id", contestId).maybeSingle();
+  const { data: contest, error: contestError } = await db.from("contests").select("id,title,organizer_id,status,end_date,dispute_hold_until,dispute_deadline,is_locked_for_audit,admin_frozen,escrow_released").eq("id", contestId).maybeSingle();
   if (contestError || !contest || contest.organizer_id !== userData.user.id) return reply(404, { error: "Contest not found for this organizer." });
   const endedByTime = contest.end_date && Date.parse(contest.end_date) <= Date.now();
   if (!endedByTime && !["ended", "settled"].includes(String(contest.status))) return reply(409, { error: "Payouts can only be requested after voting has ended." });
   if (contest.is_locked_for_audit) return reply(409, { error: "This contest is locked for audit." });
+  if (contest.admin_frozen) return reply(409, { error: "This contest is frozen by an administrator." });
+  if (contest.escrow_released) return reply(409, { error: "Escrow has already been released for this contest." });
   const { data: existing, error: existingError } = await db.from("payout_requests").select("id,status").eq("contest_id", contestId).in("status", ["pending", "processing", "paid", "held"]).limit(1).maybeSingle();
   if (existingError) return reply(503, { error: "Could not check existing payout requests." });
   if (existing) return reply(409, { error: `A payout request already exists with status ${existing.status} for this contest. Review or resolve the existing request instead of creating another.` });
