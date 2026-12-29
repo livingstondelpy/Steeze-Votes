@@ -33,6 +33,8 @@ export const NomineeCard: React.FC<NomineeCardProps> = ({
   const isSecond = rank === 2 && nominee.voteCount > 0;
   const isThird = rank === 3 && nominee.voteCount > 0;
   const isClosed = contest.status === 'ended' || contest.status === 'settled';
+  const isVotingBlocked = contest.status !== 'active' || contest.adminFrozen === true || contest.isLockedForAudit === true;
+  const votingBlockedLabel = isClosed ? 'Voting Closed' : 'Voting Paused for Review';
 
   const handleVoteClick = () => {
     if (contest.contestType === 'free') {
@@ -140,14 +142,15 @@ export const NomineeCard: React.FC<NomineeCardProps> = ({
 
         {/* Card Actions: Primary Button + View Details (Strict 44px min touch target) */}
         <div className="pt-3 mt-2 border-t border-slate-100 flex items-center gap-2">
-          {isClosed ? (
+          {isVotingBlocked ? (
             <div className="w-full min-h-[44px] py-2 text-center text-xs font-medium text-slate-400 bg-slate-100 rounded-xl flex items-center justify-center">
-              Voting Closed
+              {votingBlockedLabel}
             </div>
           ) : (
             <>
               <button
                 onClick={handleVoteClick}
+                disabled={isVotingBlocked}
                 className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98"
               >
                 {contest.contestType === 'free' ? (
