@@ -85,7 +85,6 @@ Deno.serve(async (req: Request) => {
 
   const raw = await req.text();
   const received = req.headers.get("x-paystack-signature") ?? "";
-  const expected = await hmacSha512(secret, raw);
   if (!(await validatePaystackWebhookSignature(secret, raw, received))) return reply(401, { error: "Invalid signature" });
 
   let event: any;
