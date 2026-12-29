@@ -68,7 +68,6 @@ class AppStore {
     maintenanceMode: false,
     defaultCommissionRate: 0.10, // matches backend platform_settings.default_commission_rate
   };
-  otpStore: Map<string, { otp: string; expires: number; attempts: number }> = new Map();
   lowDataMode: boolean = false;
   listeners: Set<() => void> = new Set();
   loadState: 'loading' | 'ready' | 'error' = 'loading';
@@ -485,49 +484,18 @@ class AppStore {
     this.saveState();
   }
 
-  // OTP Handling (Rate limited, 6-digit SMS simulation)
-  sendOtp(phone: string, contestId: string): { success: boolean; message: string; simulatedOtp?: string } {
-    if (isProductionRuntime()) {
-      return { success: false, message: 'Free voting is temporarily unavailable until real SMS verification is connected. Please use paid voting if available.' };
+  // All free-vote OTP work is performed by the trusted Edge Function.
+  async sendOtp(phone: string, contestId: string): Promise<{ success: boolean; message: string; challengeId?: string }> {
+    if (!isSupabaseConfigured()) {
+      return { success: false, message: 'Secure SMS verification is unavailable. Please try again later.' };
     }
-    const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
-    if (cleanPhone.length < 9) {
-      return { success: false, message: 'Please enter a valid 9 or 10 digit Ghanaian phone number.' };
-    }
-
-    // Check if phone already voted free in this contest
-    const phoneHash = hashPhoneNumber(cleanPhone);
-    const existingFreeVote = this.votes.find(
-      (v) => v.contestId === contestId && v.voterPhoneHashed === phoneHash && v.voteType === 'free'
-    );
-    if (existingFreeVote) {
-      return {
-        success: false,
-        message: 'This phone number has already used its 1 free verified vote for this contest. You can still support with paid vote bundles!',
-      };
-    }
-
-    const key = `${cleanPhone}_${contestId}`;
-    const existing = this.otpStore.get(key);
-    const now = Date.now();
-
-    if (existing && existing.attempts >= 4 && now < existing.expires) {
-      return { success: false, message: 'Too many attempts. Please wait 5 minutes before trying again.' };
-    }
-
-    // Generate 6-digit verification code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    this.otpStore.set(key, {
-      otp,
-      expires: now + 5 * 60 * 1000, // 5 min expiry
-      attempts: (existing?.attempts || 0) + 1,
+    const { data, error } = await supabase.functions.invoke('free-vote-otp', {
+      body: { action: 'request_free_vote_otp', phone, contestId },
     });
-
-    return {
-      success: true,
-      message: `Free Vote code sent via SMS to +233 ${cleanPhone.slice(-9)}.`,
-      simulatedOtp: otp, // For rapid testing & verification in UI banner
-    };
+    if (error || !data?.success || !data?.challengeId) {
+      return { success: false, message: data?.message || error?.message || 'Could not send a verification code.' };
+    }
+    return { success: true, message: data.message || 'Verification code sent.', challengeId: data.challengeId };
   }
 
   async verifyAndCastFreeVote(
@@ -535,87 +503,43 @@ class AppStore {
     contestId: string,
     nomineeId: string,
     otpCode: string,
-    consentedMarketing: boolean
+    consentedMarketing: boolean,
+    challengeId?: string
   ): Promise<{ success: boolean; message: string; receipt?: VoteRecord }> {
-    if (isProductionRuntime()) {
-      return { success: false, message: 'Free voting is disabled until real SMS OTP verification is connected. No vote was recorded.' };
+    if (!isSupabaseConfigured()) {
+      return { success: false, message: 'Secure free voting is unavailable. No vote was recorded.' };
     }
-    const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
-    const key = `${cleanPhone}_${contestId}`;
-    const stored = this.otpStore.get(key);
-    const now = Date.now();
-
-    if (!stored || now > stored.expires) {
-      return { success: false, message: 'Verification code expired or not requested. Please request a fresh Free Vote code.' };
+    if (!challengeId) {
+      return { success: false, message: 'Request a new verification code before voting.' };
     }
-
-    if (stored.otp !== (otpCode || '').trim()) {
-      return { success: false, message: 'Invalid 6-digit code entered. Please check and re-enter.' };
+    const { data, error } = await supabase.functions.invoke('free-vote-otp', {
+      body: { action: 'verify_free_vote_otp', phone, contestId, nomineeId, code: otpCode, challengeId },
+    });
+    if (error || !data?.success || !data?.receipt) {
+      return { success: false, message: data?.message || error?.message || 'The free vote could not be verified.' };
     }
 
-    const phoneHash = hashPhoneNumber(cleanPhone);
     const contest = this.contests.find((c) => c.id === contestId);
     const nominee = this.nominees.find((n) => n.id === nomineeId);
-
-    if (contest && contest.status !== 'active') {
-      return { success: false, message: 'Voting is currently paused or has ended for this contest.' };
-    }
-
-    // Call Supabase RPC cast_free_vote if connected
-    if (isSupabaseConfigured()) {
-      try {
-        const { error } = await supabase.rpc('cast_free_vote', {
-          p_contest_id: contestId,
-          p_nominee_id: nomineeId,
-          p_phone: cleanPhone.startsWith('233') ? `+${cleanPhone}` : `+233${cleanPhone.slice(-9)}`,
-        });
-
-        if (error) {
-          return { success: false, message: formatRpcVoteError(error) };
-        }
-      } catch (rpcErr: any) {
-        return { success: false, message: formatRpcVoteError(rpcErr) };
-      }
-    } else {
-      // Local deduplication check if offline
-      const existingFree = this.votes.find(
-        (v) => v.contestId === contestId && v.voterPhoneHashed === phoneHash && v.voteType === 'free'
-      );
-      if (existingFree) {
-        return { success: false, message: 'Your phone number has already cast its free verified vote for this contest. Only 1 free vote is permitted per voter.' };
-      }
-    }
-
-    const receiptCode = generateReceiptCode();
-    const newVote: VoteRecord = {
-      id: `vote-free-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+    const serverReceipt = data.receipt;
+    const receipt: VoteRecord = {
+      id: serverReceipt.receiptCode,
       contestId,
       contestTitle: contest?.title || 'Contest',
       nomineeId,
       nomineeName: nominee ? (nominee.stageName || nominee.name) : 'Contestant',
       voteType: 'free',
       voteCount: 1,
-      voterPhoneHashed: phoneHash,
-      voterPhoneMasked: maskPhoneNumber(cleanPhone),
-      voterPhoneRaw: consentedMarketing ? `+233${cleanPhone.slice(-9)}` : undefined,
-      consentedMarketing,
-      receiptCode,
+      voterPhoneHashed: '',
+      voterPhoneMasked: maskPhoneNumber(phone),
+      voterPhoneRaw: undefined,
+      consentedMarketing: Boolean(consentedMarketing),
+      receiptCode: serverReceipt.receiptCode,
       amountPaidGhs: 0,
       feeGhs: 0,
-      createdAt: new Date().toISOString(),
+      createdAt: serverReceipt.createdAt || new Date().toISOString(),
     };
-
-    // Update local nominee tallies
-    if (nominee) {
-      nominee.voteCount = (nominee.voteCount || 0) + 1;
-      nominee.freeVoteCount = (nominee.freeVoteCount || 0) + 1;
-    }
-
-    this.votes.unshift(newVote);
-    this.otpStore.delete(key);
-    this.saveState();
-
-    return { success: true, message: 'Free verified vote cast successfully!', receipt: newVote };
+    return { success: true, message: data.message || 'Free vote recorded successfully.', receipt };
   }
 
   async processPaidVote(params: {
