@@ -123,6 +123,8 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
         >
           {featuredNominees.map((nominee, idx) => {
             const contest = contests.find((c) => c.id === nominee.contestId) || currentContest;
+            const isVotingBlocked = contest.status !== 'active' || contest.adminFrozen === true || contest.isLockedForAudit === true;
+            const votingBlockedLabel = contest.status === 'ended' || contest.status === 'settled' ? 'Voting Closed' : 'Voting Paused';
             const position = (idx - activeIndex + featuredNominees.length) % featuredNominees.length;
             
             // Determine relative position
@@ -213,12 +215,13 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          onVoteAction(nominee, contest);
+                          if (!isVotingBlocked) onVoteAction(nominee, contest);
                         }}
+                        disabled={isVotingBlocked}
                         className="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 active:scale-98"
                       >
                         <Smartphone className="w-3.5 h-3.5" />
-                        Vote For {nominee.stageName || nominee.name}
+                        {isVotingBlocked ? votingBlockedLabel : `Vote For ${nominee.stageName || nominee.name}`}
                       </button>
 
                       {onViewDetails && (
