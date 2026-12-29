@@ -1375,7 +1375,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 type="submit"
                 className="w-full min-h-[48px] py-3.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-sm transition-colors shadow-xs inline-flex items-center justify-center active:scale-98"
               >
-                Submit Contest for RSS Admin Review
+                Submit Contest for SteezeVotes Admin Review
               </button>
             </form>
           </div>
