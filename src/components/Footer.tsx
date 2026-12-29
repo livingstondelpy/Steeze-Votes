@@ -20,7 +20,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenTrustModal, is
               className="flex items-center gap-2 cursor-pointer" 
               onClick={() => onNavigate('home', 'voter')}
             >
-              <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0" />
+              <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-28 h-28 sm:w-32 sm:h-32 object-contain shrink-0" />
 
             </div>
             
