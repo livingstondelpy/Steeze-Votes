@@ -100,7 +100,10 @@ Deno.serve(async (req: Request) => {
 
   const data = json.data;
   const providerStatus = String(data.status ?? "").toLowerCase();
-  const amountMatches = Number(data.amount) === Number(payout.transfer_amount_pesewas);
+  const expectedAmountPesewas = Number(payout.transfer_amount_pesewas);
+  const amountMatches = Number.isSafeInteger(expectedAmountPesewas)
+    && expectedAmountPesewas >= 100
+    && Number(data.amount) === expectedAmountPesewas;
   const currencyMatches = String(data.currency ?? "").toUpperCase() === "GHS";
   const referenceMatches = String(data.reference ?? "").toLowerCase() === reference.toLowerCase();
   const codeMatches = !payout.paystack_transfer_code || !data.transfer_code || payout.paystack_transfer_code === data.transfer_code;
