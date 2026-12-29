@@ -49,3 +49,18 @@ test("My Votes uses OTP for phone lookup and exact reference lookup", () => {
   assert.doesNotMatch(lookup, /lookupVotesByPhoneOrReceipt/);
   assert.match(migration, /reserve_my_votes_lookup/);
 });
+
+test("OTP challenge is persisted before SMS delivery and removed if delivery fails", () => {
+  const insertAt = edge.indexOf('from("phone_otp_challenges").insert');
+  const sendAt = edge.indexOf("await bmsSendOtp(phone, otp)");
+  assert.ok(insertAt >= 0 && sendAt > insertAt, "challenge must exist before sending SMS");
+  assert.match(edge, /from\("phone_otp_challenges"\)\.delete\(\)\.eq\("id", challengeId\)/);
+});
+
+test("free vote cast preserves production uniqueness and administrative contest locks", () => {
+  assert.match(migration, /on conflict \(contest_id, phone_hash\) do nothing/i);
+  assert.match(migration, /is_locked_for_audit/);
+  assert.match(migration, /admin_frozen/);
+  assert.match(migration, /contest_type <> 'free'/);
+  assert.match(migration, /status <> 'active'/);
+});
