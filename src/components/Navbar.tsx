@@ -188,9 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2 cursor-pointer shrink-0" 
               onClick={() => handleNav('home', 'voter')}
             >
-              <div className="w-8 h-8 rounded-lg bg-rose-600 flex items-center justify-center text-white shadow-xs">
-                <Trophy className="w-4 h-4" />
-              </div>
+              <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-9 h-9 object-contain shrink-0" />
               <div className="flex items-baseline gap-1.5">
                 <span className="text-base font-display font-bold tracking-tight text-slate-900">
                   Steeze<span className="text-rose-600">Votes</span>
