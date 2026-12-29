@@ -295,6 +295,7 @@ class AppStore {
           status: c.status,
           escrowReleased: c.escrow_released ?? false,
           isLockedForAudit: c.is_locked_for_audit ?? false,
+          adminFrozen: c.admin_frozen ?? false,
           payoutStatus: c.payout_status,
           termsAndConditions: c.terms_and_conditions,
           bannerOrder: c.banner_order,
@@ -941,7 +942,15 @@ class AppStore {
       })),
       showPublic: row.show_public, showPublicResults: row.show_public_results,
       collectVoterContacts: row.collect_voter_contacts, status: row.status,
-      escrowReleased: row.escrow_released, createdAt: row.created_at, updatedAt: row.updated_at,
+      escrowReleased: row.escrow_released,
+      isLockedForAudit: row.is_locked_for_audit ?? false,
+      adminFrozen: row.admin_frozen ?? false,
+      payoutStatus: row.payout_status,
+      featured: row.featured,
+      bannerOrder: row.banner_order,
+      disputeDeadline: row.dispute_deadline,
+      rejectionReason: row.rejection_reason,
+      createdAt: row.created_at, updatedAt: row.updated_at,
     };
     this.contests = [newContest, ...this.contests.filter((c) => c.id !== newContest.id)];
     this.saveState();
@@ -960,6 +969,7 @@ class AppStore {
       if (updates.status !== undefined) dbUpdates.status = updates.status;
       if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
       if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
+      if (updates.adminFrozen !== undefined) dbUpdates.admin_frozen = updates.adminFrozen;
       if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
       if (updates.payoutStatus !== undefined) dbUpdates.payout_status = updates.payoutStatus;
       if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
@@ -1157,11 +1167,19 @@ class AppStore {
   }
 
   async freezeContest(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { status: 'paused' });
+    // Keep an explicit admin freeze marker so organizers cannot resume this pause.
+    await this.updateContest(contestId, { status: 'paused', adminFrozen: true });
   }
 
   async unfreezeContest(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { status: 'active' });
+    const contest = this.contests.find((item) => item.id === contestId);
+    if (!contest) throw new Error('Contest could not be found. Refresh and try again.');
+
+    const hasEnded = new Date(contest.endDate).getTime() <= Date.now();
+    await this.updateContest(contestId, {
+      status: hasEnded ? 'ended' : 'active',
+      adminFrozen: false,
+    });
   }
 
   async suspendContest(contestId: string): Promise<void> {
