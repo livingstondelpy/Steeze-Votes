@@ -8,6 +8,12 @@ export function classifyPaystackWebhookEvent(eventType: string): WebhookEventKin
   return "ignore";
 }
 
+export const TRANSFER_STATUS_MAP: Record<string, "paid" | "held"> = {
+  "transfer.success": "paid",
+  "transfer.failed": "held",
+  "transfer.reversed": "held",
+};
+
 export function isSteezeVotesChargeReference(reference: string): boolean {
   return /^STZV-[a-f0-9]{32}$/i.test(String(reference ?? "").trim());
 }
