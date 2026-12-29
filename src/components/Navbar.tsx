@@ -145,7 +145,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="flex flex-col">
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm sm:text-base font-display font-bold tracking-tight text-white">
-                      Steeze<span className="text-rose-500">Admin</span>
+                      SteezeVotes<span className="text-rose-500"> Admin</span>
                     </span>
                     <span className="hidden sm:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">
                       Super Admin
@@ -500,7 +500,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <ShieldCheck className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-white">Rooted Steeze Master Admin</h3>
+                      <h3 className="text-sm font-bold text-white">SteezeVotes Admin Portal</h3>
                       <p className="text-[11px] text-slate-400">Supervisory control panel &amp; integrity tools</p>
                     </div>
                   </div>
@@ -541,7 +541,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <FileCheck className="w-4 h-4 text-amber-400" />
                       <div className="text-left">
                         <span className="block font-bold">2. Contest Review Queue</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Approve / Reject new awards</span>
+                        <span className="block text-[10px] text-slate-400 font-normal">Approve or reject contest submissions</span>
                       </div>
                     </div>
                     {adminBadges.pendingReviews > 0 ? (
@@ -639,7 +639,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <Sliders className="w-4 h-4 text-purple-400" />
                       <div className="text-left">
                         <span className="block font-bold">7. Platform Controls &amp; Settings</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Maintenance mode, fee split (10/90), caps</span>
+                        <span className="block text-[10px] text-slate-400 font-normal">Maintenance mode, commission rate, contest limits</span>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
@@ -937,7 +937,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <div className="flex items-center gap-2.5">
                       <Lock className="w-4 h-4 text-rose-500" />
-                      <span>RSS Admin Console</span>
+                      <span>SteezeVotes Admin Portal</span>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </button>
