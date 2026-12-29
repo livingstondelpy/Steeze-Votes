@@ -7,6 +7,7 @@ import {
   isSteezeVotesChargeReference,
   TRANSFER_STATUS_MAP,
   validatePaystackWebhookSignature,
+  validatePaystackTransferWebhook,
 } from "../supabase/functions/paystack-transfer-webhook/paystack-webhook-utils";
 import {
   evaluatePaymentWindow,
@@ -176,4 +177,24 @@ test("a late retry receives a retryable result when canonical verification is un
   });
   assert.equal(result.status, 503);
   assert.equal(result.body.retry, true);
+});
+
+test("validates Paystack transfer amount in pesewas, GHS currency, and event status", () => {
+  const base = {
+    eventType: "transfer.success",
+    expectedAmountPesewas: 12500,
+    amount: 12500,
+    currency: "GHS",
+    status: "success",
+  };
+  assert.equal(validatePaystackTransferWebhook(base), null);
+  assert.equal(validatePaystackTransferWebhook({ ...base, amount: 12501 }), "amount_currency_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, amount: 0 }), "amount_currency_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, expectedAmountPesewas: 99 }), "amount_currency_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, expectedAmountPesewas: Number.NaN }), "amount_currency_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, currency: "USD" }), "amount_currency_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, status: "failed" }), "transfer_status_mismatch");
+  assert.equal(validatePaystackTransferWebhook({ ...base, eventType: "transfer.failed", status: "failed" }), null);
+  assert.equal(validatePaystackTransferWebhook({ ...base, eventType: "transfer.reversed", status: "reversed" }), null);
+  assert.equal(validatePaystackTransferWebhook({ ...base, eventType: "charge.success", status: "success" }), "transfer_status_mismatch");
 });
