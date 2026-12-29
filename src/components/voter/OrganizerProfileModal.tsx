@@ -24,15 +24,15 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
 
   const allContests = propContests || store.contests;
   const organizer: OrganizerAccount | null = propOrganizer || (contest ? (store.organizers.find(o => o.id === contest.organizerId) || {
-    id: contest.organizerId || 'org-default',
-    organizationName: contest.organizerName || 'Verified Organizer',
-    email: 'contact@organizer.com',
-    contactPhone: '+233 24 000 0000',
-    momoNumber: '0240000000',
+    id: contest.organizerId || 'org-unavailable',
+    organizationName: contest.organizerName || 'Organizer',
+    email: '',
+    contactPhone: '',
+    momoNumber: '',
     momoNetwork: 'MTN',
-    status: 'approved',
-    createdAt: '2025-01-01',
-    bio: 'Official event organizer hosting verified voting contests on SteezeVotes platform.'
+    status: 'pending',
+    createdAt: '',
+    bio: ''
   }) : null);
 
   if (!organizer) return null;
@@ -70,9 +70,9 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
           <div>
             <div className="flex items-center justify-center gap-1.5">
               <h2 className="text-lg font-bold text-gray-900">{organizer.organizationName}</h2>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Verified Organizer" />
+              {organizer.status === 'approved' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Approved Organizer" />}
             </div>
-            <p className="text-xs text-amber-700 font-medium">Verified Ghanaian Event Organizer</p>
+            <p className="text-xs text-amber-700 font-medium">{organizer.status === 'approved' ? 'Approved SteezeVotes Organizer' : organizer.status === 'suspended' ? 'Organizer account suspended' : 'Organizer status pending review'}</p>
           </div>
         </div>
 
@@ -80,7 +80,7 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
         <div className="py-4 border-b border-gray-100 space-y-2">
           <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">About Organizer</h3>
           <p className="text-xs text-gray-700 leading-relaxed">
-            {organizer.bio || 'Official event organizer hosting verified voting contests on SteezeVotes platform.'}
+            {organizer.bio || 'Organizer information has not been added yet.'}
           </p>
         </div>
 
