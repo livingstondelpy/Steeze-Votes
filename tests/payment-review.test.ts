@@ -43,7 +43,7 @@ test("admin payment review groups duplicate actions under one reference", () => 
     ["payment.paid_not_credited", "payment.webhook_review_required"],
   );
   assert.deepEqual(grouped[0].reasons.sort(), ["admin review required", "contest_admin_frozen"]);
-  assert.equal(grouped[1].reference, "STZ-two");
+  assert.equal(grouped[1].reference, "STZV-two");
 });
 
 test("a review log without a reference stays visible as its own entry", () => {
