@@ -21,6 +21,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
 
   const sortedNominees = [...nominees].sort((a, b) => b.voteCount - a.voteCount);
+  const isVotingBlocked = contest.status !== 'active' || contest.adminFrozen === true || contest.isLockedForAudit === true;
+  const votingBlockedLabel = contest.status === 'ended' || contest.status === 'settled' ? 'Voting Closed' : 'Voting Paused';
 
   return (
     <div className="space-y-4">
@@ -167,6 +169,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     <td className="py-3 px-4 text-right">
                       <button
                         onClick={() => onVoteAction(nominee)}
+                        disabled={isVotingBlocked}
                         className="py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors inline-flex items-center gap-1 shadow-2xs"
                       >
                         {contest.contestType === 'free' ? (
@@ -174,7 +177,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         ) : (
                           <Smartphone className="w-3 h-3" />
                         )}
-                        Vote
+                        {isVotingBlocked ? votingBlockedLabel : 'Vote'}
                       </button>
                     </td>
                   </tr>
@@ -247,10 +250,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
                 <button
                   onClick={() => onVoteAction(nominee)}
+                  disabled={isVotingBlocked}
                   className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors flex items-center justify-center gap-1 shadow-2xs"
                 >
                   <Smartphone className="w-3 h-3" />
-                  Vote
+                  {isVotingBlocked ? votingBlockedLabel : 'Vote'}
                 </button>
               </div>
             );
