@@ -227,6 +227,56 @@ $;
 revoke all on function public.reserve_my_votes_lookup(text, text) from public, anon, authenticated;
 grant execute on function public.reserve_my_votes_lookup(text, text) to service_role, postgres;
 
+create or replace function public.verify_phone_otp_challenge(
+  p_challenge_id uuid,
+  p_purpose text,
+  p_phone_hash text,
+  p_contest_id uuid,
+  p_code_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $
+declare
+  v_challenge public.phone_otp_challenges%rowtype;
+begin
+  select * into v_challenge
+  from public.phone_otp_challenges
+  where id = p_challenge_id
+  for update;
+
+  if not found or v_challenge.purpose <> p_purpose
+     or v_challenge.phone_hash <> p_phone_hash
+     or v_challenge.contest_id is distinct from p_contest_id
+     or v_challenge.consumed_at is not null
+     or v_challenge.verified_at is not null
+     or v_challenge.expires_at <= now() then
+    return jsonb_build_object('success', false, 'error', 'invalid_or_expired');
+  end if;
+
+  if v_challenge.attempts >= 5 then
+    return jsonb_build_object('success', false, 'error', 'attempt_limit');
+  end if;
+
+  if v_challenge.otp_hash <> p_code_hash then
+    update public.phone_otp_challenges
+    set attempts = attempts + 1
+    where id = v_challenge.id;
+    return jsonb_build_object('success', false, 'error', 'incorrect_code');
+  end if;
+
+  update public.phone_otp_challenges
+  set verified_at = now()
+  where id = v_challenge.id;
+
+  return jsonb_build_object('success', true);
+end;
+$;
+revoke all on function public.verify_phone_otp_challenge(uuid, text, text, uuid, text) from public, anon, authenticated;
+grant execute on function public.verify_phone_otp_challenge(uuid, text, text, uuid, text) to service_role, postgres;
+
 -- Replace the old RPC so only a verified server-side challenge can authorize a free vote.
 drop function if exists public.cast_free_vote(uuid, uuid, text);
 
