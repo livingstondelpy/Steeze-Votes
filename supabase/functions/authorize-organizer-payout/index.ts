@@ -86,12 +86,14 @@ Deno.serve(async (req: Request) => {
   if (payout.held_for_dispute) return reply(409, { error: "This payout is held for a dispute." });
 
   const { data: contest, error: contestError } = await db.from("contests")
-    .select("id, organizer_id, status, dispute_deadline, dispute_hold_until, escrow_released, is_locked_for_audit")
+    .select("id, organizer_id, status, dispute_deadline, dispute_hold_until, escrow_released, is_locked_for_audit, admin_frozen")
     .eq("id", payout.contest_id).maybeSingle();
   if (contestError || !contest) return reply(409, { error: "Contest eligibility could not be verified." });
   if (contest.organizer_id !== payout.organizer_id) return reply(409, { error: "Payout organizer does not match contest owner." });
   if (!["ended", "settled"].includes(contest.status)) return reply(409, { error: "Contest must be ended before payout." });
   if (contest.is_locked_for_audit) return reply(409, { error: "Contest is locked for audit." });
+  if (contest.admin_frozen) return reply(409, { error: "Contest is frozen by an administrator." });
+  if (contest.escrow_released) return reply(409, { error: "Escrow has already been released for this contest." });
   const holdUntil = contest.dispute_hold_until ?? contest.dispute_deadline;
   if (holdUntil && Date.parse(holdUntil) > Date.now()) return reply(409, { error: "The dispute window has not expired." });
 
