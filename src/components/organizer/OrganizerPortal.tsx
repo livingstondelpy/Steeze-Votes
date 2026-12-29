@@ -1087,7 +1087,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               {/* Quick Add Contestant Box (1 Col) */}
               <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-xs space-y-4">
                 <h3 className="text-base font-bold text-gray-900">
-                  Add Nominee to Contest
+                  Add Contestant to Contest
                 </h3>
 
                 <form onSubmit={handleAddNomineeToActive} className="space-y-3">
@@ -1115,7 +1115,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Nominee Code</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Contestant Code</label>
                     <input
                       type="text"
                       value={quickNomineeCode}
@@ -1160,7 +1160,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     type="submit"
                     className="w-full min-h-[44px] py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
                   >
-                    <Plus className="w-4 h-4" /> Add Nominee
+                    <Plus className="w-4 h-4" /> Add Contestant
                   </button>
                 </form>
               </div>
