@@ -36,8 +36,11 @@ const keyedHash = async (value: string) => {
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value))));
 };
 const getClientIp = (req: Request) => {
-  // Use edge-populated headers only. Never accept an IP supplied in the JSON body.
-  return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
+  // Prefer proxy-populated client IP headers; if X-Forwarded-For is used,
+  // take the last hop appended by the platform rather than the first client-supplied value.
+  const forwarded = req.headers.get("x-forwarded-for");
+  const lastForwardedHop = forwarded?.split(",").map((value) => value.trim()).filter(Boolean).at(-1);
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || lastForwardedHop || "unknown";
 };
 const phoneHashVariantsFor = async (db: any, phone: string) => {
   const local = "0" + phone.slice(3);
