@@ -133,6 +133,18 @@ Deno.serve(async (req: Request) => {
         }
       }
       const phoneHash = await phoneHashFor(db, phone);
+      if (purpose === "free_vote") {
+        const { data: existingFreeVote, error: existingFreeVoteError } = await db.from("free_vote_records")
+          .select("receipt_code").eq("contest_id", contestId).eq("phone_hash", phoneHash).maybeSingle();
+        if (existingFreeVoteError) throw new Error("Could not check free-vote eligibility. Please try again.");
+        if (existingFreeVote) {
+          return reply(200, {
+            success: false,
+            code: "already_voted",
+            message: "This phone number has already used its free vote for this contest.",
+          });
+        }
+      }
       const ipHash = await keyedHash("ip:" + getClientIp(req));
       await reserveSend(db, purpose, phoneHash, ipHash, contestId);
 
@@ -162,6 +174,16 @@ Deno.serve(async (req: Request) => {
       if (!/^\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
 
       const phoneHash = await phoneHashFor(db, phone);
+      const { data: existingFreeVote, error: existingFreeVoteError } = await db.from("free_vote_records")
+        .select("receipt_code").eq("contest_id", contestId).eq("phone_hash", phoneHash).maybeSingle();
+      if (existingFreeVoteError) throw new Error("Could not check free-vote eligibility. Please try again.");
+      if (existingFreeVote) {
+        return reply(200, {
+          success: false,
+          code: "already_voted",
+          message: "This phone number has already used its free vote for this contest.",
+        });
+      }
       const expected = await keyedHash("otp:" + challengeId + ":" + phone + ":" + code);
       const { data: verification, error: verifyError } = await db.rpc("verify_phone_otp_challenge", {
         p_challenge_id: challengeId, p_purpose: "free_vote", p_phone_hash: phoneHash,
@@ -192,7 +214,11 @@ Deno.serve(async (req: Request) => {
           otp_not_verified: "Verify your phone number before voting.",
           otp_already_used: "This code has already been used.",
         };
-        return reply(400, { success: false, message: messages[result?.error] || "The vote could not be recorded." });
+        return reply(result?.error === "already_voted" ? 200 : 400, {
+          success: false,
+          code: result?.error || "vote_failed",
+          message: messages[result?.error] || "The vote could not be recorded.",
+        });
       }
       return reply(200, { success: true, receipt: {
         receiptCode: result.receipt_code, contestId, nomineeId, voteCount: 1, voteType: "free",
