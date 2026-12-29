@@ -150,8 +150,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   // Financial calculations for active contest
   const contestTransactions = transactions.filter((t) => t.contestId === activeContest?.id && t.status === 'success');
   const totalRevenueGross = contestTransactions.reduce((sum, t) => sum + t.amountGhs, 0);
-  const organizerNetPayout = +(totalRevenueGross * 0.90).toFixed(2); // 90% payout rule
-  const rssPlatformCommission = +(totalRevenueGross * 0.10).toFixed(2); // 10% fee
+  const commissionRate = Number(store.systemSettings.defaultCommissionRate ?? 0.10);
+  const organizerNetPayout = +(totalRevenueGross * (1 - commissionRate)).toFixed(2);
+  const rssPlatformCommission = +(totalRevenueGross * commissionRate).toFixed(2);
 
   const activeNominees = nominees
     .filter((n) => n.contestId === activeContest?.id)
@@ -424,7 +425,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Manage awards, monitor live votes, download certified results, and track Mobile Money earnings.
+              Manage contests, monitor votes, download checked results, and track estimated earnings and payout status.
             </p>
           </div>
 
@@ -869,7 +870,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Gross revenue</p><p className="text-lg font-bold">GHS {totalRevenueGross.toFixed(2)}</p></div>
-                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Platform fee estimate (10%)</p><p className="text-lg font-bold">GHS {rssPlatformCommission.toFixed(2)}</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Platform fee estimate ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</p><p className="text-lg font-bold">GHS {rssPlatformCommission.toFixed(2)}</p></div>
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Estimated organizer share</p><p className="text-lg font-bold">GHS {organizerNetPayout.toFixed(2)}</p></div>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -892,7 +893,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
             </section>
             <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7">
-              <h3 className="text-lg font-bold text-slate-900 mb-3">Nominee leaderboard</h3>
+              <h3 className="text-lg font-bold text-slate-900 mb-3">Contestant leaderboard</h3>
               <div className="space-y-3">
                 {activeNominees.map((nominee, index) => {
                   const pct = totalVotesInContest > 0 ? Math.round((nominee.voteCount / totalVotesInContest) * 100) : 0;
@@ -902,7 +903,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     <span className="text-sm font-bold">{nominee.voteCount.toLocaleString()} ({pct}%)</span>
                   </div>;
                 })}
-                {activeNominees.length === 0 && <p className="text-sm text-slate-500">No nominees are configured for this contest yet.</p>}
+                {activeNominees.length === 0 && <p className="text-sm text-slate-500">No contestants have been added to this contest yet.</p>}
               </div>
             </section>
           </div>
@@ -922,7 +923,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">90% Net Payout</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">{((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}% Net Payout</span>
                 <p className="text-xl sm:text-2xl font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</p>
                 <p className="text-[11px] text-slate-500 truncate">{currentOrg.momoNetwork} ({currentOrg.momoNumber})</p>
               </div>
@@ -938,7 +939,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 <p className={`text-base sm:text-lg font-bold truncate ${activeContest.status === 'ended' || activeContest.status === 'settled' ? 'text-amber-700' : 'text-emerald-700'}`}>
                   {activeContest.status === 'ended' || activeContest.status === 'settled' ? 'In Review' : 'Live & Protected'}
                 </p>
-                <p className="text-[11px] text-slate-500">Auto-release after 24h</p>
+                <p className="text-[11px] text-slate-500">Subject to payout review</p>
               </div>
 
             </div>
@@ -952,7 +953,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     Mobile Money Payout Settlement
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    90% of all gross voting revenue is disbursed directly to your registered Mobile Money wallet.
+                    Your estimated share is calculated after the current platform commission. Payouts require eligibility checks and review, and the transfer status is updated after Paystack confirms it.
                   </p>
                 </div>
 
@@ -970,11 +971,11 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   <span className="text-sm font-bold text-gray-900">GHS {totalRevenueGross.toFixed(2)}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">RSS Platform Fee (10%):</span>
+                  <span className="text-gray-500 block">RSS Platform Fee ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%):</span>
                   <span className="text-sm font-bold text-gray-700">GHS {rssPlatformCommission.toFixed(2)}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Your Net Payout (90%):</span>
+                  <span className="text-gray-500 block">Your Estimated Share ({((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%):</span>
                   <span className="text-sm font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</span>
                 </div>
               </div>
@@ -993,7 +994,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   <p className="text-[11px] text-gray-500">
                     {isContestEnded
                       ? 'Voting has ended. Revenue is protected in escrow and eligible for withdrawal.'
-                      : `Voting ends on ${new Date(activeContest.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Payout requests unlock immediately after voting ends.`}
+                      : `Voting ends on ${new Date(activeContest.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Payout requests become eligible after voting ends and are subject to platform review and eligibility checks.`}
                   </p>
                 </div>
 
@@ -1046,7 +1047,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               <div className="lg:col-span-2 bg-white rounded-3xl border border-gray-200 p-6 shadow-xs space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-gray-900">
-                    Live Leaderboard ({activeNominees.length} Nominees)
+                    Live Leaderboard ({activeNominees.length} Contestants)
                   </h3>
                   <span className="text-xs text-gray-500 font-medium">Ranked by vote count</span>
                 </div>
@@ -1085,7 +1086,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                               setEditNomineePhoto(nom.photoUrl);
                             }}
                             className="min-h-[44px] min-w-[44px] p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-colors flex items-center justify-center shrink-0"
-                            title="Edit Nominee Photo/Bio"
+                            title="Edit contestant photo or bio"
                             aria-label={`Edit ${nom.stageName || nom.name}`}
                           >
                             <Edit3 className="w-4 h-4" />
@@ -1097,7 +1098,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Quick Add Nominee Box (1 Col) */}
+              {/* Quick Add Contestant Box (1 Col) */}
               <div className="bg-white rounded-3xl border border-gray-200 p-6 shadow-xs space-y-4">
                 <h3 className="text-base font-bold text-gray-900">
                   Add Nominee to Contest
@@ -1188,7 +1189,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
           <div className="bg-white rounded-3xl border border-gray-200 p-6 sm:p-8 shadow-xs max-w-3xl mx-auto space-y-6">
             <div>
               <h2 className="text-xl font-bold text-gray-900">Create New Contest</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Set up awards, pageants, or talent voting with instant MoMo processing.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Set up an award, pageant, or talent contest. Paid votes are processed through Paystack.</p>
             </div>
 
             <form onSubmit={handleCreateContestSubmit} className="space-y-5">
@@ -1445,9 +1446,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
 
               <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-1">
-                <span className="text-xs font-semibold text-gray-500 uppercase">Organizer Net (90%)</span>
+                <span className="text-xs font-semibold text-gray-500 uppercase">Organizer Share ({((1 - commissionRate) * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</span>
                 <p className="text-2xl font-bold text-emerald-600">GHS {organizerNetPayout.toFixed(2)}</p>
-                <p className="text-[11px] text-gray-500">10% RSS platform fee applied</p>
+                <p className="text-[11px] text-gray-500">{(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}% RSS platform commission applied</p>
               </div>
             </div>
 
@@ -1682,7 +1683,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             <div>
               <h2 className="text-xl font-bold text-gray-900">Organizer Account Profile</h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                Voters can view your organization logo, bio, and verified Mobile Money payout credentials on public contest pages.
+                Voters can view your organization logo and bio. Your registered Mobile Money details are used for eligible payouts and are not displayed as public contact information.
               </p>
             </div>
 
@@ -1731,7 +1732,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 <p className="text-amber-900 font-mono">
                   Network: <strong>{currentOrg.momoNetwork}</strong> • MoMo Number: <strong>{currentOrg.momoNumber}</strong>
                 </p>
-                <p className="text-[11px] text-amber-800">Payouts are settled automatically to this wallet 24 hours after contest end date.</p>
+                <p className="text-[11px] text-amber-800">Approved payouts are sent to this registered Mobile Money wallet through Paystack. Final payment status depends on provider confirmation.</p>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
