@@ -23,6 +23,7 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
   if (isOpen === false) return null;
 
   const allContests = propContests || store.contests;
+  const organizerRecordAvailable = Boolean(propOrganizer || (contest && store.organizers.some((o) => o.id === contest.organizerId)));
   const organizer: OrganizerAccount | null = propOrganizer || (contest ? (store.organizers.find(o => o.id === contest.organizerId) || {
     id: contest.organizerId || 'org-unavailable',
     organizationName: contest.organizerName || 'Organizer',
@@ -72,7 +73,7 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
               <h2 className="text-lg font-bold text-gray-900">{organizer.organizationName}</h2>
               {organizer.status === 'approved' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" title="Approved Organizer" />}
             </div>
-            <p className="text-xs text-amber-700 font-medium">{organizer.status === 'approved' ? 'Approved SteezeVotes Organizer' : organizer.status === 'suspended' ? 'Organizer account suspended' : 'Organizer status pending review'}</p>
+            <p className="text-xs text-amber-700 font-medium">{!organizerRecordAvailable ? 'Organizer details unavailable' : organizer.status === 'approved' ? 'Approved SteezeVotes Organizer' : organizer.status === 'suspended' ? 'Organizer account suspended' : 'Organizer status pending review'}</p>
           </div>
         </div>
 
