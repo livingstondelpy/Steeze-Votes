@@ -873,7 +873,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     <p>Net payout: <strong>GHS {Number(activeContestPayout.netPayoutGhs || 0).toFixed(2)}</strong></p>
                   </div>
                 ) : <p className="text-sm text-slate-500 mt-2">No payout request is recorded for this contest yet. Available payout actions remain subject to platform eligibility checks.</p>}
-                {activeContestPayout?.status !== 'paid' && !isContestEnded && (
+                {!activeContestPayout && isContestEnded && (
                   <button onClick={handleRequestPayout} className="mt-3 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold">Request payout review</button>
                 )}
               </div>
@@ -979,7 +979,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   </div>
                   <p className="text-[11px] text-gray-500">
                     {isContestEnded
-                      ? 'Voting has ended. Revenue is protected in escrow and eligible for withdrawal.'
+                      ? 'Voting has ended. The platform will check payout eligibility and any applicable review requirements.'
                       : `Voting ends on ${new Date(activeContest.endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Payout requests become eligible after voting ends and are subject to platform review and eligibility checks.`}
                   </p>
                 </div>
@@ -1000,7 +1000,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                         {activeContestPayout.status === 'pending' && <Clock className="w-4 h-4" />}
                         {activeContestPayout.status === 'processing' && <Clock className="w-4 h-4" />}
                         Status: {activeContestPayout.status.toUpperCase()}
-                        {activeContestPayout.status === 'pending' && ' (24h Escrow Review)'}
+                        {activeContestPayout.status === 'pending' && ' (Awaiting review)'}
                       </span>
                     </div>
                   ) : isContestEnded ? (
