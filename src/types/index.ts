@@ -60,6 +60,7 @@ export interface Contest {
   status: ContestStatus;
   escrowReleased: boolean;
   isLockedForAudit?: boolean;
+  adminFrozen?: boolean; // dedicated admin freeze; distinct from audit lock
   payoutStatus?: PayoutStatus;
   termsAndConditions?: string; // backend contests.terms_and_conditions
   bannerOrder?: number; // backend contests.banner_order
