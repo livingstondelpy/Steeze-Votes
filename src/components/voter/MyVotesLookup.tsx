@@ -25,7 +25,6 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
   const [query, setQuery] = useState(initialQuery);
   const [code, setCode] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [lookupToken, setLookupToken] = useState<string | null>(null);
   const [step, setStep] = useState<'search' | 'otp'>('search');
   const [results, setResults] = useState<VoteLookupResult[]>([]);
   const [searched, setSearched] = useState(false);
@@ -41,7 +40,6 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
     setError(null);
     setResults([]);
     setSearched(false);
-    setLookupToken(null);
 
     if (!isSupabaseConfigured()) {
       setError('Secure vote lookup is temporarily unavailable.');
@@ -94,7 +92,6 @@ export const MyVotesLookup: React.FC<MyVotesLookupProps> = ({
     }
 
     const token = verifyData.lookupToken as string;
-    setLookupToken(token);
     const { data, error: lookupError } = await supabase.functions.invoke('free-vote-otp', {
       body: { action: 'lookup_my_votes_by_phone', lookupToken: token },
     });
