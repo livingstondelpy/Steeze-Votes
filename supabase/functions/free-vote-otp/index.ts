@@ -78,7 +78,9 @@ const bmsSendOtp = async (phone: string, code: string) => {
       signal: controller.signal,
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data || data.status === "error" || data.code === "error") {
+    const accepted = response.ok && data?.status === "success" &&
+      (String(data?.code) === "2000" || String(data?.code) === "200");
+    if (!accepted) {
       throw new Error("The SMS provider could not accept the OTP. Please try again later.");
     }
   } finally {
