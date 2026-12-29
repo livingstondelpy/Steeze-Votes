@@ -229,6 +229,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               const count = getNomineeCount(contest.id);
               const votes = getTotalVotes(contest.id);
               const isClosed = contest.status === 'ended' || contest.status === 'settled';
+              const isVotingPaused = contest.status === 'paused' || contest.adminFrozen === true || contest.isLockedForAudit === true;
 
               return (
                 <div
@@ -253,9 +254,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </div>
                       <div className="absolute top-3 right-3">
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-semibold shadow-2xs ${
-                          isClosed ? 'bg-slate-800 text-slate-200' : 'bg-emerald-600 text-white'
+                          isClosed ? 'bg-slate-800 text-slate-200' : isVotingPaused ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
                         }`}>
-                          {isClosed ? 'Closed' : formatDaysLeft(contest.endDate)}
+                          {isClosed ? 'Closed' : isVotingPaused ? 'Voting Paused' : formatDaysLeft(contest.endDate)}
                         </span>
                       </div>
                     </div>
@@ -280,7 +281,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <span className="font-semibold text-slate-800">{votes.toLocaleString()}</span> votes • {count} contestants
                     </div>
                     <span className="text-xs font-semibold text-rose-600 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-0.5">
-                      Enter Ballot <ChevronRight className="w-4 h-4" />
+                      View Contest <ChevronRight className="w-4 h-4" />
                     </span>
                   </div>
                 </div>
