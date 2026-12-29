@@ -196,7 +196,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
           </button>
         </div>
 
-        {/* Candidate Context Pill */}
+        {/* Contestant Context Pill */}
         <div className="mt-3.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img
@@ -210,7 +210,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
                 {nominee.stageName || nominee.name}
               </p>
               <p className="text-[10px] text-slate-500 font-mono">
-                Code: <strong className="text-slate-800">{nominee.nomineeCode}</strong>
+                Contestant code: <strong className="text-slate-800">{nominee.nomineeCode}</strong>
               </p>
             </div>
           </div>
