@@ -42,8 +42,17 @@ test("payment window rejects payments before start or after deadline", () => {
   assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T13:00:01.000Z" })), "paid_after_deadline");
 });
 
+test("contest payment protection blocks inactive contest states", () => {
+  const base = { contestStatus: "active", isLockedForAudit: false, adminFrozen: false, payoutRequestExists: false, escrowReleased: false, payoutStatus: "pending" };
+  for (const contestStatus of ["draft", "pending_review", "paused", "ended", "disputed", "settled", "unknown", null]) {
+    assert.equal(paymentProtectionReviewReason({ ...base, contestStatus }), "contest_not_active");
+  }
+  assert.equal(paymentProtectionReviewReason(base), null);
+});
+
 test("contest payment protection blocks audit locks and admin freezes", () => {
   const base = {
+    contestStatus: "active",
     isLockedForAudit: false,
     adminFrozen: false,
     payoutRequestExists: false,
@@ -71,6 +80,7 @@ test("contest payment protection blocks payout requests, released escrow and ter
 
 test("an active contest with no payout protection flags remains eligible for review", () => {
   assert.equal(paymentProtectionReviewReason({
+    contestStatus: "active",
     isLockedForAudit: false,
     adminFrozen: false,
     payoutRequestExists: false,
