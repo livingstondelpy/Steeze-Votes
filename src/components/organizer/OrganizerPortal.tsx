@@ -71,8 +71,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   onTabChange,
 }) => {
   // Current active organizer
-  const [selectedOrgId, setSelectedOrgId] = useState<string>(currentOrganizer?.id || organizers[0]?.id || 'org-rss-01');
-  const currentOrg = currentOrganizer || organizers.find((o) => o.id === selectedOrgId) || organizers[0];
+  const currentOrg = currentOrganizer || organizers[0];
 
   // Active Tab state (controlled or uncontrolled)
   const [localActiveTab, setLocalActiveTab] = useState<'dashboard' | 'create' | 'analytics' | 'milestones' | 'profile' | 'controls'>('dashboard');
@@ -107,8 +106,8 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const activeContestsCount = orgContests.filter((c) => c.status === 'active' || c.status === 'pending_review').length;
   const maxContestsCap = store.systemSettings.maxActiveContestsPerOrganizer;
 
-  const [activeContestId, setActiveContestId] = useState<string>(orgContests[0]?.id || contests[0]?.id || '');
-  const activeContest = contests.find((c) => c.id === activeContestId) || orgContests[0] || contests[0];
+  const [activeContestId, setActiveContestId] = useState<string>(orgContests[0]?.id || '');
+  const activeContest = orgContests.find((c) => c.id === activeContestId) || orgContests[0];
 
   // State for Create Contest Form
   const [newTitle, setNewTitle] = useState('');
@@ -151,8 +150,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const contestTransactions = transactions.filter((t) => t.contestId === activeContest?.id && t.status === 'success');
   const totalRevenueGross = contestTransactions.reduce((sum, t) => sum + t.amountGhs, 0);
   const commissionRate = Number(store.systemSettings.defaultCommissionRate ?? 0.10);
-  const organizerNetPayout = +(totalRevenueGross * (1 - commissionRate)).toFixed(2);
-  const rssPlatformCommission = +(totalRevenueGross * commissionRate).toFixed(2);
+  // Show the commission split recorded on completed transactions, not today's rate applied retroactively.
+  const organizerNetPayout = +contestTransactions.reduce((sum, transaction) => sum + Number(transaction.organizerRevenueGhs || 0), 0).toFixed(2);
+  const rssPlatformCommission = +contestTransactions.reduce((sum, transaction) => sum + Number(transaction.rssCommissionGhs || 0), 0).toFixed(2);
 
   const activeNominees = nominees
     .filter((n) => n.contestId === activeContest?.id)
@@ -430,22 +430,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Organizer Account Switcher */}
-            <select
-              value={selectedOrgId}
-              onChange={(e) => {
-                setSelectedOrgId(e.target.value);
-                const first = contests.find((c) => c.organizerId === e.target.value);
-                if (first) setActiveContestId(first.id);
-              }}
-              className="min-h-[44px] bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            >
-              {organizers.map((org) => (
-                <option key={org.id} value={org.id}>
-                  {org.organizationName} ({org.momoNetwork} MoMo: {org.momoNumber})
-                </option>
-              ))}
-            </select>
+            <div className="min-h-[44px] inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
+              Organization: {currentOrg.organizationName}
+            </div>
 
             {/* Preview Public Contest Link */}
             {activeContest && (
@@ -547,7 +534,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               }`}
             >
               <UserCheck className="w-4 h-4" />
-              Organizer Profile &amp; KYC
+              Organization Profile &amp; Verification
             </button>
           </div>
 
@@ -687,7 +674,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                       <UserCheck className="w-4 h-4 text-rose-600" />
                       <div className="text-left">
                         <span className="block font-bold">5. Profile &amp; KYC</span>
-                        <span className="block text-[10px] text-slate-400 font-normal">Public bio &amp; verified MoMo wallet</span>
+                        <span className="block text-[10px] text-slate-400 font-normal">Public bio &amp; registered payout wallet</span>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -866,7 +853,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 space-y-4">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Results and finance report</h3>
-                <p className="text-sm text-slate-500">Based on successful transactions and the nominee vote totals currently loaded for this contest.</p>
+                <p className="text-sm text-slate-500">Based on completed paid-vote transactions and the contestant vote totals currently loaded for this contest.</p>
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Gross revenue</p><p className="text-lg font-bold">GHS {totalRevenueGross.toFixed(2)}</p></div>
@@ -1024,13 +1011,13 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                       className="min-h-[44px] px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-xs transition-colors inline-flex items-center justify-center gap-2 active:scale-98"
                     >
                       <DollarSign className="w-4 h-4" />
-                      Request Mobile Money Payout (GHS {organizerNetPayout.toFixed(2)})
+                      Request Paystack Mobile Money Payout (GHS {organizerNetPayout.toFixed(2)})
                     </button>
                   ) : (
                     <button
                       disabled
                       className="min-h-[44px] px-5 py-2.5 bg-gray-100 text-gray-400 cursor-not-allowed text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 border border-gray-200"
-                      title="Payout requests unlock automatically after voting ends"
+                      title="Payout requests become eligible after voting ends, subject to review and eligibility checks"
                     >
                       <Lock className="w-3.5 h-3.5" />
                       Payout Request (Locked Until Contest Ends)
@@ -1040,7 +1027,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
             </div>
 
-            {/* Nominees Leaderboard & Quick Add */}
+            {/* Contestant Leaderboard & Quick Add */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Leaderboard Table (2 Cols) */}
@@ -1067,7 +1054,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                              onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied) return; image.dataset.fallbackApplied = 'true'; image.src = createTitleCardImage(nom.stageName || nom.name, 'CONTESTANT'); }} alt={nom.name} className="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0" />
                           <div className="min-w-0">
                             <h4 className="text-sm font-bold text-gray-900 truncate">{nom.stageName || nom.name}</h4>
-                            <p className="text-xs text-gray-500 font-mono">Code: {nom.nomineeCode}</p>
+                            <p className="text-xs text-gray-500 font-mono">Contestant code: {nom.nomineeCode}</p>
                           </div>
                         </div>
 
@@ -1728,7 +1715,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               </div>
 
               <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1 text-xs">
-                <h5 className="font-bold text-amber-950">Verified Mobile Money Payout Wallet</h5>
+                <h5 className="font-bold text-amber-950">Registered Mobile Money Payout Wallet</h5>
                 <p className="text-amber-900 font-mono">
                   Network: <strong>{currentOrg.momoNetwork}</strong> • MoMo Number: <strong>{currentOrg.momoNumber}</strong>
                 </p>
