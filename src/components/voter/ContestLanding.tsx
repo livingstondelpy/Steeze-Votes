@@ -273,7 +273,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
 
                 <div>
                   <span className="text-[11px] text-slate-500 block">
-                    Candidates
+                    Contestants
                   </span>
                   <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5 block">
                     {contestNominees.length} Contenders
@@ -303,7 +303,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
           </div>
         </div>
 
-        {/* View Tabs: Nominee Ballot vs. Live Standings Table */}
+        {/* View Tabs: Contestant Ballot vs. Live Standings Table */}
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -314,7 +314,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              Candidate Ballot ({contestNominees.length})
+              Contestant Ballot ({contestNominees.length})
             </button>
 
             {contest.showPublicResults && (
