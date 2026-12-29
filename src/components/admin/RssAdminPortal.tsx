@@ -199,8 +199,8 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     .reduce((sum, t) => sum + t.amountGhs, 0);
 
   const commissionRate = Number(systemSettings.defaultCommissionRate ?? 0.10);
-  const totalRssCommissionGhs = +(totalPlatformPaidGmv * commissionRate).toFixed(2);
-  const totalOrganizerPayoutsGhs = +(totalPlatformPaidGmv * (1 - commissionRate)).toFixed(2);
+  const totalRssCommissionGhs = +transactions.filter((t) => t.status === 'success').reduce((sum, t) => sum + Number(t.rssCommissionGhs || 0), 0).toFixed(2);
+  const totalOrganizerPayoutsGhs = +transactions.filter((t) => t.status === 'success').reduce((sum, t) => sum + Number(t.organizerRevenueGhs || 0), 0).toFixed(2);
   const totalPlatformVotes = nominees.reduce((sum, nominee) => sum + Number(nominee.voteCount || 0), 0);
   const unresolvedAnomalies = anomalies.filter((a) => !a.resolved);
 
@@ -716,7 +716,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1"><Scale className="w-5 h-5 text-slate-600" /><h3 className="font-bold text-slate-900">Payment Integrity Reconciliation</h3></div>
-                    <p className="text-sm text-slate-600">Read-only checks against transaction and nominee records already loaded into this admin session.</p>
+                    <p className="text-sm text-slate-600">Read-only checks against transaction and contestant records already loaded into this admin session.</p>
                   </div>
                   <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${paymentAuditStatus === 'ATTENTION' ? 'bg-rose-100 text-rose-800' : paymentAuditStatus === 'NO LOCAL MISMATCHES' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{paymentAuditStatus}</span>
                 </div>
@@ -1172,7 +1172,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                     }}
                     className="w-24 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                   />
-                  <span className="text-xs text-slate-600">Active Contests Limit (Default: 4)</span>
+                  <span className="text-xs text-slate-600">Active Contests Limit</span>
                 </div>
               </div>
 
@@ -1298,7 +1298,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS 10% Fee</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS Commission</span>
                 <p className="text-xl sm:text-2xl font-bold text-amber-600">GHS {totalRssCommissionGhs.toFixed(2)}</p>
                 <p className="text-[11px] text-slate-500 truncate">Platform revenue</p>
               </div>
@@ -1325,7 +1325,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   <DollarSign className="w-10 h-10 text-slate-300 mx-auto" />
                   <p className="text-sm font-semibold text-slate-700">No payout requests in this filter</p>
                   <p className="text-xs text-slate-400">
-                    Payout requests are initiated by organizers after their contest voting concludes.
+                    Organizers can request a payout after voting closes. Requests remain subject to eligibility checks and review.
                   </p>
                 </div>
               ) : (
@@ -1334,6 +1334,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                   .map((payout) => {
                     const contest = contests.find((c) => c.id === payout.contestId);
                     const organizer = organizers.find((o) => o.id === payout.organizerId);
+                    const payoutCommissionRate = payout.grossRevenueGhs > 0 ? payout.rssFeeGhs / payout.grossRevenueGhs : commissionRate;
 
                     return (
                       <div
@@ -1385,7 +1386,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             <span className="font-mono font-bold text-slate-700 text-sm">GHS {payout.rssFeeGhs.toFixed(2)}</span>
                           </div>
                           <div>
-                            <span className="text-slate-500 block text-[11px]">Net Payout (90%):</span>
+                            <span className="text-slate-500 block text-[11px]">Net Payout ({((1 - payoutCommissionRate) * 100).toFixed(1)}%):</span>
                             <span className="font-mono font-bold text-emerald-600 text-sm sm:text-base">GHS {payout.netPayoutGhs.toFixed(2)}</span>
                           </div>
                           <div>
@@ -1515,7 +1516,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-6">
             <div>
               <h2 className="text-xl font-bold text-slate-900">Registered Organizers & MoMo Wallets</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Verified Mobile Money payout destinations across MTN, Telecel, and AT Ghana.</p>
+              <p className="text-xs text-slate-500 mt-0.5">Registered Mobile Money payout destinations across MTN, Telecel, and AT Money.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
