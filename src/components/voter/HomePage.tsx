@@ -277,7 +277,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   {/* Clean Footer Bar */}
                   <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between min-h-[48px]">
                     <div className="text-xs text-slate-500">
-                      <span className="font-semibold text-slate-800">{votes.toLocaleString()}</span> votes • {count} contenders
+                      <span className="font-semibold text-slate-800">{votes.toLocaleString()}</span> votes • {count} contestants
                     </div>
                     <span className="text-xs font-semibold text-rose-600 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-0.5">
                       Enter Ballot <ChevronRight className="w-4 h-4" />
