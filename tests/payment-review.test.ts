@@ -35,7 +35,7 @@ test("admin payment review groups duplicate actions under one reference", () => 
   ]);
 
   assert.equal(grouped.length, 2);
-  assert.equal(grouped[0].reference, "STZ-one");
+  assert.equal(grouped[0].reference, "STZV-one");
   assert.equal(grouped[0].latest.id, "newer");
   assert.equal(grouped[0].entries.length, 2);
   assert.deepEqual(
