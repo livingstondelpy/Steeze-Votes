@@ -56,7 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const filteredContests = contests.filter((c) => {
-    const isPublic = c.status === 'active';
+    const isPublic = c.showPublic !== false && c.status === 'active';
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
     const matchesSearch = 
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -199,8 +199,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-1">
               {categories.map((cat) => {
                 const count = cat === 'All' 
-                  ? contests.filter((c) => c.status === 'active').length
-                  : contests.filter((c) => c.category === cat && c.status === 'active').length;
+                  ? contests.filter((c) => c.showPublic !== false && c.status === 'active').length
+                  : contests.filter((c) => c.showPublic !== false && c.category === cat && c.status === 'active').length;
                 const isActive = selectedCategory === cat;
 
                 return (
