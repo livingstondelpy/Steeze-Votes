@@ -882,6 +882,9 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                     {contests.map((c) => {
                       const cTxs = transactions.filter((t) => t.contestId === c.id && t.status === 'success');
                       const gmv = cTxs.reduce((sum, t) => sum + t.amountGhs, 0);
+                      const isAdminFrozen = c.adminFrozen === true;
+                      const isAuditLocked = c.isLockedForAudit === true;
+                      const displayedStatus = isAdminFrozen ? 'ADMIN FROZEN' : isAuditLocked ? 'AUDIT LOCKED' : c.status === 'paused' ? 'PAUSED' : c.status.toUpperCase();
 
                       return (
                         <tr key={c.id} className="hover:bg-gray-50">
@@ -893,13 +896,13 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                           <td className="p-3 text-gray-600">{c.category}</td>
                           <td className="p-3">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              c.status === 'active'
+                              c.status === 'active' && !isAdminFrozen && !isAuditLocked
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : (c.status === 'frozen' || c.status === 'paused')
+                                : (isAdminFrozen || isAuditLocked || c.status === 'paused')
                                 ? 'bg-red-100 text-red-800'
                                 : 'bg-gray-100 text-gray-800'
                             }`}>
-                              {c.status.toUpperCase()}
+                              {displayedStatus}
                             </span>
                           </td>
                           <td className="p-3 font-bold text-gray-900">GHS {gmv.toFixed(2)}</td>
@@ -910,14 +913,14 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             >
                               Preview
                             </button>
-                            {c.status === 'active' ? (
+                            {c.status === 'active' && !isAdminFrozen && !isAuditLocked ? (
                               <button
                                 onClick={() => handleFreezeContest(c.id)}
                                 className="text-red-600 hover:text-red-700 font-semibold"
                               >
                                 Freeze
                               </button>
-                            ) : (c.status === 'frozen' || c.status === 'paused') ? (
+                            ) : isAdminFrozen ? (
                               <button
                                 onClick={() => handleUnfreezeContest(c.id)}
                                 className="text-emerald-600 hover:text-emerald-700 font-semibold"
