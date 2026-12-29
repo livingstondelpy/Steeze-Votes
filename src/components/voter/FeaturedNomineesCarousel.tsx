@@ -88,10 +88,10 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
               <span>Front-Runners</span>
             </div>
             <h2 className="text-lg sm:text-xl font-display font-bold text-slate-900 tracking-tight">
-              Leading Candidates
+              Leading Contestants
             </h2>
             <p className="text-xs text-slate-500">
-              Top verified contenders currently leading public polls.
+              Current leaders based on recorded vote totals.
             </p>
           </div>
 
