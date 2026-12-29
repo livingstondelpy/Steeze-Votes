@@ -128,7 +128,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search contest, nominee, or organizer..."
+                  placeholder="Search contest, contestant, or organizer..."
                   className="w-full min-h-[44px] pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-rose-500 focus:bg-white transition-all shadow-2xs"
                 />
                 <button
@@ -191,7 +191,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 Active Contests
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Select a category to view nominees and cast your ballot.
+                Select a category to view contestants and cast your ballot.
               </p>
             </div>
 
