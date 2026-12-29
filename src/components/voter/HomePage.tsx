@@ -169,8 +169,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               <p className="text-sm leading-relaxed text-slate-600">Each ballot generates a verifiable transaction code and QR code for confirmation.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 space-y-2">
-              <h2 className="text-base font-display font-bold text-slate-900">Official MoMo Gateways</h2>
-              <p className="text-sm leading-relaxed text-slate-600">Pay through supported mobile money services with automated payment confirmation.</p>
+              <h2 className="text-base font-display font-bold text-slate-900">Paystack Mobile Money Checkout</h2>
+              <p className="text-sm leading-relaxed text-slate-600">Pay for votes through Paystack using supported mobile money options. Paid votes are credited after payment confirmation.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 sm:p-6 space-y-2">
               <h2 className="text-base font-display font-bold text-slate-900">Escrow &amp; Safe Payouts</h2>
