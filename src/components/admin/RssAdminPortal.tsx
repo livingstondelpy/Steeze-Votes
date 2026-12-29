@@ -292,14 +292,14 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             )}
             <div className="flex items-center gap-2">
               <span className="text-xl font-bold text-slate-900 tracking-tight">
-                Rooted Steeze Studios Master Admin
+                SteezeVotes Admin Portal
               </span>
               <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
                 Super Admin Access
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              RSS Admin control panel: approve contests, check platform earnings, monitor fraud alerts, and manage settings.
+              SteezeVotes administration: review contest submissions, reconcile payments, manage payouts, monitor integrity alerts, and configure platform settings.
             </p>
           </div>
 
@@ -838,15 +838,15 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS 10% Fee Earned</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS Commission Earned ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</span>
                 <p className="text-xl sm:text-2xl font-bold text-amber-600">GHS {totalRssCommissionGhs.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 truncate">Net 10% platform commission</p>
+                <p className="text-[11px] text-slate-500 truncate">Current platform commission rate</p>
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Verified Ballots</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Votes Recorded</span>
                 <p className="text-xl sm:text-2xl font-bold text-slate-900">{totalPlatformVotes.toLocaleString()}</p>
-                <p className="text-[11px] text-slate-500 truncate">Across {nominees.length} registered nominees</p>
+                <p className="text-[11px] text-slate-500 truncate">Across {nominees.length} registered contestants</p>
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
@@ -970,7 +970,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                           }`}>
                             {a.severity.toUpperCase()} SEVERITY
                           </span>
-                          <span className="text-xs font-bold text-slate-900">{a.nomineeName || 'Nominee Alert'}</span>
+                          <span className="text-xs font-bold text-slate-900">{a.nomineeName || 'Contestant alert'}</span>
                         </div>
                         <p className="text-xs text-slate-700 mt-1.5">{a.reason}</p>
                       </div>
@@ -1256,7 +1256,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Mobile Money Payout Requests</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Review and disburse 90% organizer payouts to verified MTN, Telecel, and AT wallets via Paystack or direct MoMo bulk transfer.
+                  Review eligible organizer payouts to registered MTN, Telecel, and AT Money wallets through Paystack. Payout amounts follow the current platform commission setting; final status requires provider confirmation.
                 </p>
               </div>
 
