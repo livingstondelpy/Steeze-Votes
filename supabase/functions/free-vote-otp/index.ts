@@ -39,6 +39,11 @@ const getClientIp = (req: Request) => {
   // Use edge-populated headers only. Never accept an IP supplied in the JSON body.
   return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
 };
+const phoneHashFor = async (db: any, phone: string) => {
+  const { data, error } = await db.rpc("hash_phone", { p_phone: phone });
+  if (error || typeof data !== "string" || !data) throw new Error("Could not securely process the phone number.");
+  return data;
+};
 const getDb = () => {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -99,7 +104,7 @@ Deno.serve(async (req: Request) => {
       if (purpose === "free_vote" && !/^[0-9a-f-]{36}$/i.test(contestId || "")) {
         return reply(400, { success: false, message: "Choose a valid contest." });
       }
-      const phoneHash = await keyedHash("phone:" + phone);
+      const phoneHash = await phoneHashFor(db, phone);
       const ipHash = await keyedHash("ip:" + getClientIp(req));
       await reserveSend(db, purpose, phoneHash, ipHash, contestId);
 
