@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
       const code = String(body.code || "").trim();
       if (!/^\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
 
-      const phoneHash = await keyedHash("phone:" + phone);
+      const phoneHash = await phoneHashFor(db, phone);
       const { data: challenge, error } = await db.from("phone_otp_challenges")
         .select("id,purpose,phone_hash,contest_id,otp_hash,expires_at,attempts,verified_at,consumed_at")
         .eq("id", challengeId).maybeSingle();
