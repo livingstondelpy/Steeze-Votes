@@ -705,7 +705,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div className="bg-white p-5 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2 mb-3"><RefreshCw className="w-5 h-5 text-slate-500" /><h3 className="font-bold text-slate-900">Database / app data</h3></div>
                 <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${store.loadState === 'ready' ? 'bg-emerald-100 text-emerald-800' : store.loadState === 'error' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>{store.loadState.toUpperCase()}</span>
-                <p className="text-sm text-slate-600 mt-3">{store.loadState === 'ready' ? 'Contest and nominee data finished loading in this session.' : store.loadState === 'error' ? (store.loadError || 'Data loading failed. Check Supabase connectivity and policies.') : 'Data loading is still in progress.'}</p>
+                <p className="text-sm text-slate-600 mt-3">{store.loadState === 'ready' ? 'Contest and contestant data finished loading in this session.' : store.loadState === 'error' ? (store.loadError || 'Data loading failed. Check Supabase connectivity and policies.') : 'Data loading is still in progress.'}</p>
               </div>
               <div className="bg-white p-5 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2 mb-3"><ShieldCheck className="w-5 h-5 text-slate-500" /><h3 className="font-bold text-slate-900">Admin operational signals</h3></div>
@@ -838,9 +838,9 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS Commission Earned ({(commissionRate * 100).toLocaleString('en-GH', { maximumFractionDigits: 2 })}%)</span>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">RSS Commission Recorded</span>
                 <p className="text-xl sm:text-2xl font-bold text-amber-600">GHS {totalRssCommissionGhs.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 truncate">Current platform commission rate</p>
+                <p className="text-[11px] text-slate-500 truncate">Recorded on completed paid-vote transactions</p>
               </div>
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
@@ -1256,7 +1256,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Mobile Money Payout Requests</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Review eligible organizer payouts to registered MTN, Telecel, and AT Money wallets through Paystack. Payout amounts follow the current platform commission setting; final status requires provider confirmation.
+                  Review eligible organizer payouts to registered MTN, Telecel, and AT Money wallets through Paystack. Payout amounts follow the commission recorded when each payout was requested; final status requires provider confirmation.
                 </p>
               </div>
 
