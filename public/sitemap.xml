@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://steezevotes.vercel.app/</loc>
-    <lastmod>2026-12-29</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
+  <url><loc>https://steezevotes.vercel.app/</loc><lastmod>2026-12-29</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://steezevotes.vercel.app/about</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://steezevotes.vercel.app/contests</loc><lastmod>2026-12-29</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://steezevotes.vercel.app/explainer</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://steezevotes.vercel.app/privacy-policy</loc><lastmod>2026-12-29</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://steezevotes.vercel.app/terms-of-use</loc><lastmod>2026-12-29</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://steezevotes.vercel.app/payments-policy</loc><lastmod>2026-12-29</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://steezevotes.vercel.app/cookies-notice</loc><lastmod>2026-12-29</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://steezevotes.vercel.app/verification-standards</loc><lastmod>2026-12-29</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
 </urlset>
