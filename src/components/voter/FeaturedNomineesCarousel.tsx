@@ -201,7 +201,7 @@ export const FeaturedNomineesCarousel: React.FC<FeaturedNomineesCarouselProps> =
                         {nominee.stageName || nominee.name}
                       </h3>
                       <div className="flex items-center justify-between text-xs pt-0.5">
-                        <span className="text-slate-300 text-[10px]">Verified Standing</span>
+                        <span className="text-slate-300 text-[10px]">Current Standing</span>
                         <span className="font-bold text-white tabular-nums text-xs">
                           {nominee.voteCount.toLocaleString()} votes
                         </span>
