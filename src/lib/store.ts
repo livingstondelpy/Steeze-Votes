@@ -289,7 +289,7 @@ class AppStore {
             createdAt: b.created_at,
           })),
           showPublic: c.show_public ?? true,
-          showPublicResults: c.show_public ?? true,
+          showPublicResults: c.show_public_results ?? true,
           collectVoterContacts: c.collect_voter_contacts ?? false,
           status: c.status,
           escrowReleased: c.escrow_released ?? false,
