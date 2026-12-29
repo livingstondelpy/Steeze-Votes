@@ -39,7 +39,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Total {totalVotes.toLocaleString()} votes cast across {sortedNominees.length} contenders
+            Total {totalVotes.toLocaleString()} votes cast across {sortedNominees.length} contestants
           </p>
         </div>
 
