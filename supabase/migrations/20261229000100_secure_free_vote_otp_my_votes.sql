@@ -55,6 +55,9 @@ create table if not exists public.my_votes_lookup_sessions (
   consumed_at timestamptz null,
   created_at timestamptz not null default now()
 );
+alter table public.my_votes_lookup_sessions
+  add column if not exists phone_hash_variants text[] not null default '{}';
+
 create index if not exists my_votes_lookup_sessions_expiry_idx
   on public.my_votes_lookup_sessions (expires_at);
 
