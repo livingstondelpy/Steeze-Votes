@@ -39,6 +39,17 @@ const getClientIp = (req: Request) => {
   // Use edge-populated headers only. Never accept an IP supplied in the JSON body.
   return req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
 };
+const phoneHashVariantsFor = async (db: any, phone: string) => {
+  const local = "0" + phone.slice(3);
+  const national = phone.slice(3);
+  const variants = [...new Set([phone, "+" + phone, local, national, "+" + local])];
+  const hashes = await Promise.all(variants.map(async (value) => {
+    const { data, error } = await db.rpc("hash_phone", { p_phone: value });
+    if (error || typeof data !== "string" || !data) throw new Error("Could not securely process the phone number.");
+    return data;
+  }));
+  return [...new Set(hashes)];
+};
 const phoneHashFor = async (db: any, phone: string) => {
   const { data, error } = await db.rpc("hash_phone", { p_phone: phone });
   if (error || typeof data !== "string" || !data) throw new Error("Could not securely process the phone number.");
@@ -173,6 +184,7 @@ Deno.serve(async (req: Request) => {
       const code = String(body.code || "").trim();
       if (!/^\d{6}$/.test(code)) return reply(400, { success: false, message: "Enter the 6-digit code." });
       const phoneHash = await phoneHashFor(db, phone);
+      const phoneHashVariants = await phoneHashVariantsFor(db, phone);
       const expected = await keyedHash("otp:" + challengeId + ":" + phone + ":" + code);
       const { data: verification, error: verifyError } = await db.rpc("verify_phone_otp_challenge", {
         p_challenge_id: challengeId, p_purpose: "my_votes", p_phone_hash: phoneHash,
@@ -190,7 +202,7 @@ Deno.serve(async (req: Request) => {
       const token = randomHex(32);
       const tokenHash = await keyedHash("lookup-token:" + token);
       const { error: sessionError } = await db.from("my_votes_lookup_sessions").insert({
-        token_hash: tokenHash, phone_hash: phoneHash,
+        token_hash: tokenHash, phone_hash: phoneHash, phone_hash_variants: phoneHashVariants,
         expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
       });
       if (sessionError) throw new Error("Could not create a secure lookup session.");
@@ -209,7 +221,7 @@ Deno.serve(async (req: Request) => {
       if (!/^[a-f0-9]{64}$/i.test(token)) return reply(400, { success: false, message: "Verify your phone number first." });
       const tokenHash = await keyedHash("lookup-token:" + token);
       const { data: session, error } = await db.from("my_votes_lookup_sessions")
-        .select("id,phone_hash,expires_at,consumed_at").eq("token_hash", tokenHash).maybeSingle();
+        .select("id,phone_hash,phone_hash_variants,expires_at,consumed_at").eq("token_hash", tokenHash).maybeSingle();
       if (error || !session || session.consumed_at || new Date(session.expires_at).getTime() <= Date.now()) {
         return reply(400, { success: false, message: "The verification session expired or was already used. Verify your phone again." });
       }
@@ -226,11 +238,14 @@ Deno.serve(async (req: Request) => {
         .gt("expires_at", new Date().toISOString()).select("id").maybeSingle();
       if (consumeError || !consumed) return reply(409, { success: false, message: "This lookup token has already been used." });
 
+      const phoneHashes = Array.isArray(session.phone_hash_variants) && session.phone_hash_variants.length
+        ? session.phone_hash_variants
+        : [session.phone_hash];
       const [freeResult, paidResult] = await Promise.all([
         db.from("free_vote_records").select("receipt_code,voted_at,contests(title),nominees(name)")
-          .eq("phone_hash", session.phone_hash).order("voted_at", { ascending: false }).limit(50),
+          .in("phone_hash", phoneHashes).order("voted_at", { ascending: false }).limit(50),
         db.from("transactions").select("receipt_code,reference,paystack_reference,vote_count,created_at,status,contests(title),nominees(name)")
-          .eq("voter_phone_hash", session.phone_hash).in("status", ["success", "successful", "completed", "paid"])
+          .in("voter_phone_hash", phoneHashes).in("status", ["success", "successful", "completed", "paid"])
           .order("created_at", { ascending: false }).limit(50),
       ]);
       if (freeResult.error || paidResult.error) throw new Error("Could not securely retrieve vote records.");
