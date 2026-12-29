@@ -38,7 +38,7 @@ export const OrganizerProfileModal: React.FC<OrganizerProfileModalProps> = ({
 
   if (!organizer) return null;
 
-  const orgContests = allContests.filter((c) => c.organizerId === organizer.id && c.status === 'active');
+  const orgContests = allContests.filter((c) => c.organizerId === organizer.id && c.status === 'active' && c.adminFrozen !== true && c.isLockedForAudit !== true);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
