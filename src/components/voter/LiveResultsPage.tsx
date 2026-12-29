@@ -49,6 +49,17 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
     second: '2-digit',
   });
 
+  if (contest.showPublicResults === false) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-6">
+        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <h1 className="text-xl font-bold">Results are not public</h1>
+          <p className="mt-2 text-sm text-slate-600">The organizer has not made this contest's results public.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col font-sans selection:bg-rose-600">
       {/* Top Telemetry Presentation Header */}
