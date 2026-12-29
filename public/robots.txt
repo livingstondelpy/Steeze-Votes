@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /rss-admin
+Disallow: /organizer
+
+Sitemap: https://steezevotes.vercel.app/sitemap.xml
