@@ -65,6 +65,7 @@ test("contest payment protection blocks audit locks and admin freezes", () => {
 
 test("contest payment protection blocks payout requests, released escrow and terminal payout states", () => {
   const base = {
+    contestStatus: "active",
     isLockedForAudit: false,
     adminFrozen: false,
     payoutRequestExists: false,
