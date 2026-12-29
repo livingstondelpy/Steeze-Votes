@@ -95,7 +95,7 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
           <div className="flex items-center gap-6">
             <div className="hidden sm:block text-right">
               <span className="text-[11px] text-slate-400 uppercase tracking-wider block">
-                Total Verified Votes
+                Total Votes Recorded
               </span>
               <span className="text-xl sm:text-2xl font-bold text-white tabular-nums">
                 {totalVotes.toLocaleString()}
