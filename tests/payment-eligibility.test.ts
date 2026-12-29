@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import {
   evaluatePaymentWindow,
   paymentProtectionReviewReason,
+  type PaymentWindowDecision,
 } from "../supabase/functions/verify-paystack-vote/payment-eligibility.ts";
+
+function reason(result: PaymentWindowDecision): string | undefined {
+  return "reason" in result ? result.reason : undefined;
+}
 
 test("payment window accepts a payment inside the inclusive voting period", () => {
   const result = evaluatePaymentWindow({
@@ -15,17 +20,17 @@ test("payment window accepts a payment inside the inclusive voting period", () =
 });
 
 test("payment window rejects missing timestamps and invalid voting periods", () => {
-  assert.equal(evaluatePaymentWindow({
+  assert.equal(reason(evaluatePaymentWindow({
     paidAt: null,
     startDate: "2026-12-10T12:00:00.000Z",
     endDate: "2026-12-10T13:00:00.000Z",
-  }).reason, "missing_or_invalid_paid_at");
+  })), "missing_or_invalid_paid_at");
 
-  assert.equal(evaluatePaymentWindow({
+  assert.equal(reason(evaluatePaymentWindow({
     paidAt: "2026-12-10T12:30:00.000Z",
     startDate: "not-a-date",
     endDate: "2026-12-10T13:00:00.000Z",
-  }).reason, "invalid_voting_period");
+  })), "invalid_voting_period");
 });
 
 test("payment window rejects payments before start or after deadline", () => {
@@ -33,8 +38,8 @@ test("payment window rejects payments before start or after deadline", () => {
     startDate: "2026-12-10T12:00:00.000Z",
     endDate: "2026-12-10T13:00:00.000Z",
   };
-  assert.equal(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T11:59:59.000Z" }).reason, "paid_before_start");
-  assert.equal(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T13:00:01.000Z" }).reason, "paid_after_deadline");
+  assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T11:59:59.000Z" })), "paid_before_start");
+  assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T13:00:01.000Z" })), "paid_after_deadline");
 });
 
 test("contest payment protection blocks audit locks and admin freezes", () => {
