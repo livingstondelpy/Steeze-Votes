@@ -35,7 +35,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               Live Standings
             </h3>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Audited
+              Current
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
