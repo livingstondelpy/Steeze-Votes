@@ -1256,7 +1256,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               <div>
                 <h2 className="text-xl font-bold text-slate-900">Mobile Money Payout Requests</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Review eligible organizer payouts to registered MTN, Telecel, and AT Money wallets through Paystack. Payout amounts follow the commission recorded when each payout was requested; final status requires provider confirmation.
+                  Review eligible organizer payouts to registered MTN, Telecel, and AT Money wallets through Paystack. Each request retains its recorded commission and net amount; final status requires provider confirmation.
                 </p>
               </div>
 
