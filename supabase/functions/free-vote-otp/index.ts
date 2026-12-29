@@ -262,7 +262,7 @@ Deno.serve(async (req: Request) => {
         db.from("free_vote_records").select("receipt_code,voted_at,contests(title),nominees(name)")
           .in("phone_hash", phoneHashes).order("voted_at", { ascending: false }).limit(50),
         db.from("transactions").select("receipt_code,reference,paystack_reference,vote_count,created_at,status,contests(title),nominees(name)")
-          .in("voter_phone_hash", phoneHashes).in("status", ["success", "successful", "completed", "paid"])
+          .in("voter_phone_hash", phoneHashes).eq("status", "success")
           .order("created_at", { ascending: false }).limit(50),
       ]);
       if (freeResult.error || paidResult.error) throw new Error("Could not securely retrieve vote records.");
@@ -308,7 +308,7 @@ Deno.serve(async (req: Request) => {
       for (const field of ["receipt_code", "reference", "paystack_reference"]) {
         const { data } = await db.from("transactions")
           .select("receipt_code,reference,paystack_reference,vote_count,created_at,status,contests(title),nominees(name)")
-          .eq(field, reference).in("status", ["success", "successful", "completed", "paid"]).maybeSingle();
+          .eq(field, reference).eq("status", "success").maybeSingle();
         if (data) { paid = data; break; }
       }
       if (!paid) return reply(404, { success: false, message: "No vote record was found for that receipt or reference." });
