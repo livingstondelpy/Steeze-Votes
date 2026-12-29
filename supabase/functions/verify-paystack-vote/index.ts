@@ -231,19 +231,6 @@ async function paystackVerify(reference: string, secret: string) {
   return json.data;
 }
 
-// When money was taken but votes could not be credited, leave a clear record for the admin to review or refund.
-async function flagForReview(db: any, reference: string, reason: string, details: Record<string, unknown> = {}) {
-  try {
-    await db.from("audit_logs").insert({
-      actor_id: null,
-      action: "payment.paid_not_credited",
-      target_table: "transactions",
-      target_id: null,
-      details: { reference, reason, ...details },
-    });
-  } catch { /* never block the response */ }
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
@@ -431,14 +418,20 @@ Deno.serve(async (req: Request) => {
   if (creditError) {
     // A concurrent verifier may have committed the same reference first.
     const { data: concurrent } = await db.from("transactions").select(TX_COLUMNS).eq("paystack_reference", reference).maybeSingle();
-    if (concurrent?.status === "success") return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: concurrent });
+    if (concurrent?.status === "success") {
+      scheduleBackground(resolvePaymentReview(db, reference));
+      return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: concurrent });
+    }
     await flagForReview(db, reference, "credit_failed", { detail: creditError.message });
     // A database fault is not the voter's mistake and can be retried safely, so ask the app and Paystack to try again.
     return reply(503, { error: "Payment was verified but votes could not be saved yet. Do not pay again. We will retry automatically.", retry: true });
   }
   if (!credited?.success) {
     const { data: concurrent } = await db.from("transactions").select(TX_COLUMNS).eq("paystack_reference", reference).maybeSingle();
-    if (concurrent?.status === "success") return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: concurrent });
+    if (concurrent?.status === "success") {
+      scheduleBackground(resolvePaymentReview(db, reference));
+      return reply(200, { success: true, alreadyProcessed: true, message: "Payment was already verified.", transaction: concurrent });
+    }
     await flagForReview(db, reference, "credit_rejected", { detail: String(credited?.error ?? "") });
     return reply(409, { error: String(credited?.error ?? "Payment could not be credited safely.") });
   }
