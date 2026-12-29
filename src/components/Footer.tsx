@@ -21,9 +21,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenTrustModal, is
               onClick={() => onNavigate('home', 'voter')}
             >
               <img src="https://i.ibb.co/KxMvnxFv/20261229-140616.png" alt="SteezeVotes official logo" className="w-8 h-8 object-contain shrink-0" />
-              <span className="text-lg font-bold tracking-tight text-slate-900">
-                Steeze<span className="text-rose-600">Votes</span>
-              </span>
+
             </div>
             
             <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
