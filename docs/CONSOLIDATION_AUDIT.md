@@ -2,58 +2,82 @@
 
 **Reviewed:** 30 December 2026  
 **Target branch:** `main`  
-**Production site:** https://steezevotes.vercel.app
+**Production site:** https://steezevotes.vercel.app  
+**Verified runtime code:** `6802e20d7c93e269aa5f74d6bf46191e46bb4967`  
+**CI evidence:** [Run #565](https://github.com/livingstondelpy/Steeze-Votes/actions/runs/52671954454) — 122 tests passed, 0 failed; production build succeeded.
 
-This document replaces earlier consolidation snapshots that described a different branch, no live contests, disabled free-vote OTP, and undeployed Google functions. Those statements are historical and must not be used as the current system inventory.
+This audit distinguishes source implementation, database deployment, production deployment, and end-to-end provider testing. A feature is not considered end-to-end verified solely because its source test passes.
 
-## Current operating settings
+## Current production and database snapshot
 
-| Setting | Live value |
+| Setting or control | Confirmed value |
 |---|---:|
 | Platform live | Yes |
-| Default commission | 10% |
-| Active/pending-review contest cap | 4 |
+| Maintenance mode | Off |
+| Default platform commission | 10% |
+| Global active/pending contest cap | 4 |
 | Dispute-review window | 48 hours |
 | Organizer payout requests | Disabled |
-| Successful transaction records | 6 |
+| Organizer records | 6 |
+| Organizer cap values | All 6 set to 4 |
+| Contests | 3 |
+| Successful transaction rows | 6 |
 | Payout requests | 0 |
 
-Live data snapshot: 3 contests, 6 organizer records, 6 successful transaction records, and no payout requests. Do not describe those records as a completed end-to-end payment test. No real payout transfer was initiated during this audit.
+The code-bearing commit `6802e20` has a READY Vercel production-target deployment, `dpl_32ejnhbqhx4xLL887mqoh4Nbd6cH`, and the `steezevotes.vercel.app` alias was confirmed on that deployment. The Supabase `verify-paystack-vote` Edge Function is ACTIVE at v24 with the existing `verify_jwt=false` setting. No live Paystack charge or payout transfer was initiated.
 
-## Corrections implemented on main
+## Shared settings and rules
 
-- Added a shared frontend contest-lifecycle helper for open, upcoming, paused, closed and unavailable voting states. Public, organizer and admin surfaces now use the effective voting state rather than relying only on the stored status.
-- Enforced the scheduled end instant consistently for free-vote OTP and paid checkout initialization. Voting is blocked when `now >= end_date`.
-- Corrected public-results visibility persistence so `show_public_results` updates reach Supabase independently of public listing.
-- Aligned platform-setting reads through an explicit allowlist for non-secret controls. Public and organizer interfaces can read the active cap and payout-availability flag without exposing unrestricted platform settings.
-- Aligned the frontend active-contest cap fallback with the database default of four. Admin cap changes synchronize the global settings and organizer-level limits.
-- Added an Admin-controlled payout-request availability toggle. The organizer interface, request Edge Function, and payout authorization path respect the disabled setting. The live value remains false.
-- Removed dispute-panel actions that misleadingly marked escrow as settled or represented a contest suspension as a payout-only action.
-- Updated the Paystack transfer webhook and reconciliation function to synchronize the contest payout status and `escrow_released` flag only from verified final transfer outcomes: success marks paid/released; failure or reversal leaves the payout held and escrow unreleased.
-- Replaced the hard-coded 10%/90% organizer terms and automatic-after-48-hours payout promise with configurable commission and review/authorization language.
-- Historical organizer-share reports now use recorded transaction splits rather than applying the current commission rate retroactively.
-- Kept the existing 1.95%/GHS 0.20-minimum fee calculation aligned between the current live checkout and the Paystack initialization/verification functions. A more precise gross-up formula is deferred until the frontend can be deployed together with both server functions; Vercel's daily deployment quota currently blocks that coordinated rollout.
-- Fixed organizer logout to terminate the Supabase session before clearing the local organizer state.
-- Tightened contestant management: organizers cannot add contestants after a contest goes live, and contestants with recorded votes cannot be deleted through authenticated UI actions.
-- Added regression tests for shared lifecycle states, public-results persistence, payout availability, terms alignment, fee calculation, nominee integrity, organizer logout, and zero-commission handling.
+- **Atomic active-contest cap:** Admin settings now call the Admin-only `admin_update_platform_settings(jsonb)` RPC. Commission, cap, payout availability, and maintenance updates use one transaction per save. When the cap changes, both global cap keys and organizer-level `active_contest_limit` values commit together. Database validation rejects invalid values, unknown keys, and non-Admin callers.
+- **Failed-save consistency:** The UI only updates local system settings after the database RPC succeeds. A failed RPC leaves displayed local settings unchanged and presents an error.
+- **Results visibility:** Public listing and public-results visibility remain separate settings. Approve & Publish updates listing status without overriding results visibility.
+- **Commission:** Verified new paid-vote crediting reads the current `default_commission_rate`, records the platform and organizer split on the transaction, and payout calculation uses those recorded splits. Changing the rate does not retroactively recalculate prior transactions. Zero commission remains valid.
+- **Processor fee:** The current formula remains 1.95% with a GHS 0.20 minimum and is kept aligned across checkout, initialization and verification. A more precise gross-up fee formula is not implemented and must not be represented as completed.
+- **Dispute window:** The database trigger reads `dispute_window_hours` and has a 48-hour fallback; existing hold/deadline values are never shortened. The payout authorization function checks the stored hold/deadline. The 48-hour period is a review window, not a guarantee of automatic payout.
+- **Payout controls:** `paystack_payouts_enabled=false` is enforced by the organizer interface and server-side request/authorization functions. Disabled payout requests do not initiate a transfer.
+- **Voting schedule:** Public, Organizer Studio, Admin, paid initialization and free-vote OTP use the same effective lifecycle rules for schedules, pauses, admin freezes and audit locks. The scheduled end instant is exclusive: new voting is blocked at `now >= end_date`, and a payment timestamp at or after the end instant is not automatically credited.
 
-## Active server-side payment and identity controls
+## Data integrity and authentication
 
-The current Supabase project has active Edge Functions for Paystack initialization and verification, payout requests and authorization, transfer webhooks and reconciliation, free-vote OTP, and Google organizer flows. The critical Paystack functions are versioned in Supabase and tracked in the repository.
+- Organizers cannot add contestants after a contest goes live.
+- Contestants with recorded votes cannot be deleted through authenticated UI actions.
+- Database nominee guards remain the final authority even where a stale client UI is present.
+- Organizer logout signs out from Supabase before local organizer state is cleared.
+- Paystack transfer webhook/reconciliation updates contest payout status and escrow release only from verified final transfer outcomes.
+- Admin actions are recorded with the authenticated actor; audit-log failure is surfaced as a warning so operators do not repeat a state-changing action blindly.
+- Maintenance mode is enforced server-side for new paid checkout and free-vote OTP requests.
 
-Payout transfers remain protected by provider confirmation, idempotency, amount/currency validation, audit/freeze checks, and reconciliation. Enabling payout requests does not initiate a transfer. No live transfer or live charge was initiated during this review.
+## Regression coverage added or confirmed
+
+Run #565 passed 122/122 tests and the production build. Tests include:
+- Atomic Admin settings RPC, Admin authorization and cap synchronization.
+- Failed settings save does not optimistically modify local state.
+- Current commission applies to new transaction splits while prior recorded splits stay intact.
+- Public-results visibility remains separate from public listing.
+- Scheduled start/end boundaries, including a payment timestamp exactly at the end instant.
+- Shared interface lifecycle and frozen/audit-locked voting.
+- Payout-disabled guards for organizer requests and Admin authorization.
+- Dispute-window setting, fallback and authorization checks.
+- Nominee protections, organizer logout, payout webhook/reconciliation consistency, maintenance enforcement and Admin audit logging.
+
+These are automated regression/contract tests. They do not replace real mobile/desktop workflow testing or provider-backed end-to-end payment and SMS testing.
+
+## Active server-side safeguards
+
+The Supabase project has active Paystack initialization, payment verification, payout request/authorization, transfer webhook/reconciliation, and free-vote OTP functions. The verification function is v24. Previously confirmed payout request and authorization functions are v11 and v12 respectively. The current payout request flag remains disabled.
+
+Provider safeguards include payment reference/amount/currency validation, webhook signature verification, idempotency, contest freeze/audit-lock checks, and payout reconciliation. Enabling payout requests is a separate control and does not itself execute a transfer.
 
 ## Remaining release gates
 
-1. GitHub Actions run #534 passed for code commit `dc6f589619acaea5ce08959d3d24cc5bf828df7b`; the later commit is documentation-only. Vercel rejected the deployment request for an earlier main commit because the team exceeded its 100-deployments-per-day API limit and returned a 24-hour retry window. Main now contains later code commits that still need a coordinated production deployment after the quota resets. The latest confirmed production deployment is commit `e7f6fae0da161689b5e8a1d88d903804a9d12584`, which owns the `steezevotes.vercel.app` alias. It includes the ballot-level voting-state fix, but later Home/Contests/Organizer/Admin UI changes are not confirmed live. Do not describe the current main head as live until it is deployed and checked.
-2. Complete a controlled paid-voting test with confirmed Paystack test credentials, covering checkout amount, fee cover, successful verification, duplicate references, late webhooks, and failed/reversed events. Do not use a real charge without owner approval.
-3. Test free-vote SMS OTP end to end, including rate limits, invalid/expired OTPs, duplicate phone numbers, and scheduled contest boundaries.
-4. Test the complete Google/Clerk organizer signup, approval, login, logout, and session-restoration journey using non-production test accounts.
-5. Exercise admin approval, rejection, pause/resume, freeze/unfreeze, results visibility, active-cap changes, payout enable/disable, and payout authorization on mobile and desktop.
-6. Confirm Vercel production monitoring credentials and validate the monitoring panel.
-7. Keep `paystack_payouts_enabled = false` until payout test cases and operational sign-off pass. Never certify production readiness from a frontend build alone.
-8. Keep the application-level breached-password screening workaround in place. Supabase native leaked-password protection remains a separate Auth configuration capability and is not replaced by the application workaround.
+1. Run a controlled Paystack **test-mode** checkout suite with confirmed test credentials: amount/fee preview, verification, duplicate references, late webhook, failure and reversal. No real charge without explicit owner approval.
+2. Exercise SMS OTP end to end with BMS/mNotify: real send, expiry, replay protection, rate limits, duplicate phone and schedule cutoff cases.
+3. Test Google/Clerk organizer signup, approval, login, logout, invite completion and session restoration using non-production test accounts.
+4. Exercise Admin/Organizer/public cross-interface flows on mobile and desktop: approval/rejection, results visibility, pauses, freeze/unfreeze, audit locks, cap changes, failed saves and denied actions.
+5. Confirm Vercel runtime monitoring credentials and validate alerting.
+6. Keep `paystack_payouts_enabled=false` until provider-backed payout authorization/reconciliation tests and operational sign-off pass.
+7. Keep application-level breached-password screening in place; it is distinct from Supabase's native leaked-password-protection configuration.
 
 ## Verification standard
 
-Report a feature as **implemented**, **deployed**, or **end-to-end tested** according to evidence for that specific state. Do not treat these labels as interchangeable.
+Report a feature as **implemented**, **deployed**, or **end-to-end tested** only when the evidence supports that specific state. Record exact code commit, deployment and test run for each release gate.
