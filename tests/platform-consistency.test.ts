@@ -19,6 +19,8 @@ test('shared contest lifecycle distinguishes open, upcoming, closed and paused c
   assert.equal(getContestVotingState(baseContest, now), 'open');
   assert.equal(getContestVotingState({ ...baseContest, startDate: '2026-12-31T00:00:00.000Z' }, now), 'upcoming');
   assert.equal(getContestVotingState({ ...baseContest, endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
+  assert.equal(getContestVotingState({ ...baseContest, status: 'paused', endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
+  assert.equal(getContestVotingState({ ...baseContest, adminFrozen: true, endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
   assert.equal(getContestVotingState({ ...baseContest, status: 'paused' }, now), 'paused');
   assert.equal(getContestVotingState({ ...baseContest, adminFrozen: true }, now), 'paused');
   assert.equal(getContestVotingState({ ...baseContest, isLockedForAudit: true }, now), 'paused');
@@ -183,4 +185,10 @@ test('Admin active-contest metric and status badge use the effective lifecycle s
   const admin = read('../src/components/admin/RssAdminPortal.tsx');
   assert.match(admin, /contests\.filter\(\(contest\) => \['open', 'upcoming'\]\.includes\(getContestVotingState\(contest\)\)\)\.length/);
   assert.match(admin, /votingState === 'open'[\s\S]*bg-emerald-100[\s\S]*votingState === 'upcoming'[\s\S]*bg-blue-100[\s\S]*votingState === 'paused'[\s\S]*bg-red-100/);
+});
+
+
+test('Admin closed status label respects scheduled end for an organizer-paused contest', () => {
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  assert.match(admin, /votingState === 'closed' \? \(c\.status === 'ended' \|\| c\.status === 'settled' \? c\.status\.toUpperCase\(\) : 'VOTING CLOSED'\)/);
 });
