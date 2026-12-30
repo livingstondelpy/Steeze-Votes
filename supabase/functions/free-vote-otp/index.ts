@@ -113,6 +113,27 @@ Deno.serve(async (req: Request) => {
     const action = String(body?.action || "");
     const db = getDb();
 
+    // Keep the maintenance switch enforced on the server for new free-vote challenges
+    // and vote casting. My Votes OTP remains available, and paid checkout verification
+    // is intentionally handled by a separate endpoint so completed payments can reconcile.
+    if (action === "request_free_vote_otp" || action === "verify_free_vote_otp") {
+      const { data: platformSettings, error: platformSettingsError } = await db
+        .from("platform_settings")
+        .select("key,value")
+        .in("key", ["maintenance_mode", "platform_live"]);
+      if (platformSettingsError) {
+        return reply(503, { success: false, message: "Platform status could not be verified. Free voting is temporarily unavailable." });
+      }
+      const platformSetting = (key: string) => (platformSettings ?? []).find((row: any) => row.key === key)?.value;
+      const maintenanceMode = platformSetting("maintenance_mode") === true ||
+        platformSetting("maintenance_mode") === "true" ||
+        platformSetting("platform_live") === false ||
+        platformSetting("platform_live") === "false";
+      if (maintenanceMode) {
+        return reply(503, { success: false, message: "Free voting is temporarily unavailable while SteezeVotes is under maintenance." });
+      }
+    }
+
     if (action === "request_free_vote_otp" || action === "request_my_votes_otp") {
       const purpose = action === "request_free_vote_otp" ? "free_vote" : "my_votes";
       const phone = normalizePhone(String(body.phone || ""));
