@@ -124,29 +124,30 @@ test('Admin approve-and-publish makes the contest publicly listed without changi
 });
 
 
-test('Admin audit lock action awaits persistence and preserves an independent Admin freeze', () => {
+test('Admin audit lock action awaits persistence without overwriting the underlying contest status', () => {
   const store = read('../src/lib/store.ts');
   const admin = read('../src/components/admin/RssAdminPortal.tsx');
   const lockStart = store.indexOf('async toggleDisputeLock(');
   const lockEnd = store.indexOf('// Authentication is handled by src/lib/auth.ts', lockStart);
   const lock = lockStart >= 0 && lockEnd > lockStart ? store.slice(lockStart, lockEnd) : '';
-  assert.match(lock, /await this\.updateContest\(contestId, \{ isLockedForAudit: true, status: 'paused' \}\)/);
-  assert.match(lock, /const status = adminFrozen \? 'paused' : hasEnded \? 'ended' : 'active'/);
+  assert.match(lock, /await this\.updateContest\(contestId, \{ isLockedForAudit: true \}\)/);
   assert.match(lock, /await this\.updateContest\(contestId, \{ isLockedForAudit: false, status \}\)/);
+  assert.doesNotMatch(lock, /status: 'paused'/);
   assert.match(admin, /await store\.toggleDisputeLock\(contestId\)/);
   assert.match(admin, /Lock for Audit/);
   assert.match(admin, /Unlock Audit/);
 });
 
 
-test('Unfreezing Admin state preserves an independent audit lock', () => {
+test('Unfreezing Admin state preserves an independent audit lock and organizer pause', () => {
   const store = read('../src/lib/store.ts');
   const start = store.indexOf('async unfreezeContest(');
   const end = store.indexOf('async suspendContest(', start);
   const unfreeze = start >= 0 && end > start ? store.slice(start, end) : '';
-  assert.match(unfreeze, /select\('end_date,is_locked_for_audit'\)/);
-  assert.match(unfreeze, /const status = isLockedForAudit \? 'paused' : hasEnded \? 'ended' : 'active'/);
-  assert.match(unfreeze, /await this\.updateContest\(contestId, \{\s*status,\s*adminFrozen: false,/);
+  assert.match(unfreeze, /select\('end_date,status'\)/);
+  assert.match(unfreeze, /if \(status === 'active' && new Date\(endDate\)\.getTime\(\) <= Date\.now\(\)\) status = 'ended'/);
+  assert.match(unfreeze, /await this\.updateContest\(contestId, \{ status, adminFrozen: false \}\)/);
+  assert.doesNotMatch(unfreeze, /isLockedForAudit/);
 });
 
 
