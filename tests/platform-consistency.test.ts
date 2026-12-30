@@ -177,3 +177,10 @@ test('Approving a rejected contest clears the stored rejection reason', () => {
   const approve = store.match(/async approveContest\(contestId: string\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] || '';
   assert.match(approve, /rejectionReason: undefined/);
 });
+
+
+test('Admin active-contest metric and status badge use the effective lifecycle state', () => {
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  assert.match(admin, /contests\.filter\(\(contest\) => \['open', 'upcoming'\]\.includes\(getContestVotingState\(contest\)\)\)\.length/);
+  assert.match(admin, /votingState === 'open'[\s\S]*bg-emerald-100[\s\S]*votingState === 'upcoming'[\s\S]*bg-blue-100[\s\S]*votingState === 'paused'[\s\S]*bg-red-100/);
+});
