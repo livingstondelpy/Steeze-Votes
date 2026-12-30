@@ -33,22 +33,14 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const paystackMode = Deno.env.get("PAYSTACK_MODE") ?? "test";
-  const paystackSecret = paystackMode === "test"
-    ? Deno.env.get("PAYSTACK_TEST_SECRET_KEY")
-    : paystackMode === "live"
-      ? Deno.env.get("PAYSTACK_LIVE_SECRET_KEY")
-      : undefined;
-  if (paystackMode !== "test" && paystackMode !== "live") {
-    return reply(503, { error: "PAYSTACK_MODE must be set to test or live." });
+  // This deployment is intentionally test-only. Live transfers remain disabled
+  // until a separately reviewed production-readiness change is explicitly approved.
+  if (paystackMode !== "test") {
+    return reply(409, { error: "SteezeVotes is locked to Paystack test mode. Live transfers are disabled during testing." });
   }
-  if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
-    return reply(503, { error: "Payout service is not configured for the selected Paystack mode." });
-  }
-  if (paystackMode === "test" && !paystackSecret.startsWith("sk_test_")) {
-    return reply(503, { error: "Test mode requires a Paystack test secret key." });
-  }
-  if (paystackMode === "live" && !paystackSecret.startsWith("sk_live_")) {
-    return reply(503, { error: "Live mode requires a Paystack live secret key." });
+  const paystackSecret = Deno.env.get("PAYSTACK_TEST_SECRET_KEY");
+  if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret || !paystackSecret.startsWith("sk_test_")) {
+    return reply(503, { error: "Payout service requires a configured Paystack test secret key while test mode is enabled." });
   }
 
   const authorization = req.headers.get("Authorization");
