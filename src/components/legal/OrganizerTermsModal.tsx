@@ -81,7 +81,7 @@ export const OrganizerTermsModal: React.FC<OrganizerTermsModalProps> = ({
           <div>
             <h3 className="font-bold text-gray-900 text-sm mb-1">5. CONTEST LIMITS</h3>
             <p>
-              You may run up to 4 active contests at the same time. There is no limit to how many contests you can run over time.
+              You may run up to the platform's current limit of active or pending-review contests at the same time. Organizer Studio displays the current limit. There is no limit to how many contests you can run over time.
             </p>
           </div>
 
