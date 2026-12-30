@@ -89,6 +89,13 @@ export const LiveResultsPage: React.FC<LiveResultsPageProps> = ({
               <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white mt-0.5">
                 {contest.title}
               </h1>
+              <nav aria-label="Breadcrumb" className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <button type="button" onClick={onBackToContest} disabled={!onBackToContest} className="hover:text-white underline-offset-2 hover:underline disabled:no-underline">
+                  Voting Page
+                </button>
+                <span aria-hidden="true">›</span>
+                <span aria-current="page" className="font-semibold text-slate-200">Live Results</span>
+              </nav>
             </div>
           </div>
 
