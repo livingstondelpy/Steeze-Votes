@@ -28,6 +28,11 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "A valid contest is required." });
   }
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: payoutSetting, error: payoutSettingError } = await db.from("platform_settings").select("value").eq("key", "paystack_payouts_enabled").maybeSingle();
+  if (payoutSettingError) return reply(503, { error: "Could not verify payout availability. Try again later." });
+  if (!(payoutSetting?.value === true || payoutSetting?.value === "true")) {
+    return reply(409, { error: "Payout requests are temporarily disabled by SteezeVotes Admin. Your recorded earnings remain unchanged." });
+  }
   const { data: organizer, error: orgError } = await db.from("organizers").select("id,organization_name,status,momo_number,momo_network").eq("id", userData.user.id).maybeSingle();
   if (orgError || !organizer || organizer.status !== "approved") return reply(403, { error: "An approved organizer account is required." });
   if (!organizer.momo_number || !organizer.momo_network || organizer.momo_number.replace(/\D/g, "").length < 9) {
