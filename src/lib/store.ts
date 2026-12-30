@@ -994,7 +994,8 @@ class AppStore {
   }
 
   async approveContest(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { status: 'active', rejectionReason: undefined });
+    // This Admin action is explicitly “Approve & Publish”; keep public results visibility independent.
+    await this.updateContest(contestId, { status: 'active', showPublic: true, rejectionReason: undefined });
   }
 
   async rejectContest(contestId: string, reason: string): Promise<void> {
