@@ -6,7 +6,7 @@
 
 ## Current status
 
-**Not yet fully launch-verified.** GitHub Actions run #522 passed for `main` commit `8707bd907883924445e33de326947914fed382a1`. Vercel rejected a deployment for this commit because the team exceeded its 100-deployments-per-day API limit, with a 24-hour retry window. The latest confirmed production deployment remains commit `3a04c2564e214ddd835849ff8230600cca878e14`. The latest frontend changes are committed and built, but are not confirmed live.
+**Not yet fully launch-verified.** GitHub Actions run #534 passed for code commit `dc6f589619acaea5ce08959d3d24cc5bf828df7b`; the later commit is documentation-only. Vercel rejected a deployment attempt because the team exceeded its 100-deployments-per-day API limit, with a 24-hour retry window. The latest confirmed production deployment remains commit `3a04c2564e214ddd835849ff8230600cca878e14`. Main contains newer frontend changes that are built but not confirmed live.
 
 ## Current settings and data
 
@@ -38,7 +38,7 @@ These records are operational data, not evidence that all end-to-end payment flo
 
 | Area | Required evidence |
 |---|---|
-| Latest code deployment | GitHub Actions run #522 passed; deployment of the exact latest commit is blocked by Vercel's daily deployment API quota. The current live deployment is older. |
+| Latest code deployment | GitHub Actions run #534 passed for the latest code-bearing commit; deploying current main is blocked by Vercel's daily deployment API quota. The current live deployment is older. |
 | Paystack checkout | Confirm test mode/credentials, exact expected amount and fee, verification, duplicate handling, late webhook and failure/reversal behavior |
 | Payouts | Test authorization and reconciliation in a safe provider-supported setup; keep payout requests disabled until approved |
 | Free voting | Real SMS OTP send/verify, expiry, replay protection, rate limits and contest schedule enforcement |
