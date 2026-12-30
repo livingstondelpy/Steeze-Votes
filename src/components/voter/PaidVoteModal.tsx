@@ -52,8 +52,8 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
   const unitRate = Number(contest.pricePerVote || 1);
   const activeVotes = Math.min(100000, Math.max(1, Number(customVoteCount) || 1));
   const priceGhs = +(activeVotes * unitRate).toFixed(2);
-  const paystackFeeGhs = calculatePaystackFee(priceGhs);
-  const totalChargedGhs = +(priceGhs + paystackFeeGhs).toFixed(2);
+  const serviceChargeGhs = calculatePaystackFee(priceGhs);
+  const totalChargedGhs = +(priceGhs + serviceChargeGhs).toFixed(2);
 
   const handleGoToCheckout = () => {
     setError(null);
@@ -254,8 +254,8 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
                 <span>GHS {priceGhs.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>Payment processing fee</span>
-                <span>GHS {paystackFeeGhs.toFixed(2)}</span>
+                <span>SteezeVotes service charge (3%, min. GHS 0.30)</span>
+                <span>GHS {serviceChargeGhs.toFixed(2)}</span>
               </div>
               <div className="border-t border-slate-200 pt-3 flex items-center justify-between">
                 <span className="text-sm font-semibold text-slate-900">Total to pay</span>
@@ -346,8 +346,8 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
                 <span className="text-slate-900 font-mono">GHC {priceGhs.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-500">
-                <span>Standard Processor Fee (1.95%):</span>
-                <span className="text-slate-700 font-mono">GHC {paystackFeeGhs.toFixed(2)}</span>
+                <span>SteezeVotes Service Charge (3%, min. GHS 0.30):</span>
+                <span className="text-slate-700 font-mono">GHC {serviceChargeGhs.toFixed(2)}</span>
               </div>
               <div className="flex justify-between pt-1 border-t border-slate-200 font-semibold">
                 <span className="text-slate-900">Total Deducted:</span>
