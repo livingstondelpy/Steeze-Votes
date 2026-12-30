@@ -1,9 +1,10 @@
 /**
- * Current Paystack Ghana fee markup used by the live checkout flow.
- * Keep this formula identical in the voter modal, initialization and verification.
- * Any formula change must be rolled out to the frontend and both server functions together.
+ * SteezeVotes service charge for paid-vote checkout.
+ * Charge 3% of the vote subtotal, with a GHS 0.30 minimum to protect
+ * low-value transactions. This is a platform service charge, not Paystack's
+ * provider fee. Keep the same formula in initialization and verification.
  */
 export function calculatePaystackFee(amountGhs: number): number {
-  const fee = +(amountGhs * 0.0195).toFixed(2);
-  return Math.max(0.20, fee);
+  const percentageCharge = Math.round(amountGhs * 0.03 * 100) / 100;
+  return Math.max(0.30, percentageCharge);
 }
