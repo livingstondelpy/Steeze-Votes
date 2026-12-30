@@ -38,11 +38,17 @@ Deno.serve(async (req: Request) => {
     : paystackMode === "live"
       ? Deno.env.get("PAYSTACK_LIVE_SECRET_KEY")
       : undefined;
-  if (paystackMode !== "live") {
-    return reply(409, { error: "Automated transfers are blocked in test mode. Use test mode for checkout validation only." });
+  if (paystackMode !== "test" && paystackMode !== "live") {
+    return reply(503, { error: "PAYSTACK_MODE must be set to test or live." });
   }
   if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
-    return reply(503, { error: "Payout service is not configured" });
+    return reply(503, { error: "Payout service is not configured for the selected Paystack mode." });
+  }
+  if (paystackMode === "test" && !paystackSecret.startsWith("sk_test_")) {
+    return reply(503, { error: "Test mode requires a Paystack test secret key." });
+  }
+  if (paystackMode === "live" && !paystackSecret.startsWith("sk_live_")) {
+    return reply(503, { error: "Live mode requires a Paystack live secret key." });
   }
 
   const authorization = req.headers.get("Authorization");
@@ -184,7 +190,7 @@ Deno.serve(async (req: Request) => {
       target_id: payout.id,
       details: { amount_ghs: amountGhs, amount_pesewas: amountPesewas, network: organizer.momo_network, transfer_reference: transferReference, provider_status: transfer.status ?? "pending" },
     });
-    return reply(200, { success: true, status: "processing", reference: transferReference, message: "Transfer initiated. The payout remains processing until Paystack confirms its final outcome." });
+    return reply(200, { success: true, mode: paystackMode, testOnly: paystackMode === "test", status: "processing", reference: transferReference, message: paystackMode === "test" ? "Paystack test transfer initiated. No real money moves in test mode; the payout remains processing until reconciliation confirms the provider result." : "Transfer initiated. The payout remains processing until Paystack confirms its final outcome." });
   } catch (error) {
     // Keep the request processing with the same reference: never generate a new reference after a timeout.
     const message = error instanceof Error ? error.message : "Provider response was inconclusive.";
