@@ -41,6 +41,7 @@ import { auditContestResults } from '../../lib/contestResults';
 import { processAndCompressImage } from '../../lib/imageUtils';
 import { createTitleCardImage } from '../../lib/titleCardImage';
 import { OrganizerTermsModal } from '../legal/OrganizerTermsModal';
+import { Breadcrumb } from '../Breadcrumb';
 
 interface OrganizerPortalProps {
   contests: Contest[];
@@ -468,6 +469,20 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
             )}
           </div>
         </div>
+
+        <Breadcrumb
+          className="py-1"
+          items={[
+            { label: 'Home', onClick: onBackToHome },
+            { label: 'Organizer Studio', onClick: () => setActiveTab('dashboard') },
+            ...(activeTab === 'dashboard' ? [{ label: 'Dashboard' }] : []),
+            ...(activeTab === 'create' ? [{ label: 'Create Contest' }] : []),
+            ...(activeTab === 'analytics' ? [{ label: 'Analytics & Reports' }] : []),
+            ...(activeTab === 'milestones' ? [{ label: 'Milestones & Results' }] : []),
+            ...(activeTab === 'profile' ? [{ label: 'Organizer Profile' }] : []),
+            ...(activeTab === 'controls' ? [{ label: 'Contest Controls' }] : []),
+          ]}
+        />
 
         {/* Navigation Tabs & In-Portal Hamburger Menu */}
         <div className="flex items-center justify-between gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs">
