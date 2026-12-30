@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Contest, Nominee } from '../../types';
 import { getContestVotingState } from '../../lib/contestLifecycle';
+import { Breadcrumb } from '../Breadcrumb';
 
 interface ContestsPageProps {
   contests: Contest[];
@@ -74,12 +75,13 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
         
         {/* Top Header & Breadcrumb */}
         <div className="space-y-3 mb-6">
-          <button
-            onClick={onBackToHome}
-            className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Home
-          </button>
+          <Breadcrumb
+            items={[
+              { label: 'Home', onClick: onBackToHome },
+              { label: 'Categories & Contests' },
+              { label: selectedStatus === 'active' ? 'Active Contests' : 'Closed Contests' },
+            ]}
+          />
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
