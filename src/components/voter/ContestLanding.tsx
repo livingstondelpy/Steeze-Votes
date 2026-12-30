@@ -22,6 +22,7 @@ import {
   Building2
 } from 'lucide-react';
 import { Contest, Nominee, VoteRecord, Transaction } from '../../types';
+import { getContestVotingState } from '../../lib/contestLifecycle';
 import { Breadcrumb } from '../Breadcrumb';
 import { NomineeCard } from './NomineeCard';
 import { FreeVoteModal } from './FreeVoteModal';
@@ -146,14 +147,20 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
     setActiveTx(tx);
   };
 
-  const isVotingBlocked = contest.status !== 'active' || contest.adminFrozen === true || contest.isLockedForAudit === true;
-  const votingBlockMessage = contest.status === 'ended' || contest.status === 'settled'
+  const votingState = getContestVotingState(contest);
+  const isVotingBlocked = votingState !== 'open';
+  const votingBlockMessage = votingState === 'closed'
     ? 'Voting has closed for this contest.'
-    : contest.adminFrozen
+    : votingState === 'upcoming'
+    ? `Voting opens on ${new Date(contest.startDate).toLocaleString()}.`
+    : votingState === 'paused' && contest.adminFrozen
     ? 'Voting is temporarily paused by the platform while this contest is under review.'
-    : contest.isLockedForAudit
+    : votingState === 'paused' && contest.isLockedForAudit
     ? 'Voting is temporarily paused while contest records are being audited.'
-    : 'Voting is temporarily paused. Please check back later.';
+    : votingState === 'paused'
+    ? 'Voting is temporarily paused. Please check back later.'
+    : 'Voting is not available for this contest.';
+  const votingBlockTitle = votingState === 'closed' ? 'Voting closed' : votingState === 'upcoming' ? 'Voting not open yet' : votingState === 'paused' ? 'Voting paused' : 'Voting unavailable';
 
   const handleVoteAction = (nominee: Nominee) => {
     if (isVotingBlocked) return;
@@ -169,7 +176,7 @@ export const ContestLanding: React.FC<ContestLandingProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 relative z-10 space-y-6">
         {isVotingBlocked && (
           <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            <strong>{contest.status === 'ended' || contest.status === 'settled' ? 'Voting closed' : 'Voting paused'}</strong>
+            <strong>{votingBlockTitle}</strong>
             <p className="mt-1 text-xs">{votingBlockMessage}</p>
           </div>
         )}
