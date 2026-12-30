@@ -1143,7 +1143,7 @@ class AppStore {
     if (!isSupabaseConfigured()) {
       throw new Error('Secure payout requests require the connected Supabase backend. Local-only payout requests are disabled.');
     }
-    const { data, error } = await supabase.functions.invoke('request-organizer-payout',
+    const { data, error } = await supabase.functions.invoke('request-organizer-payout', {
       body: { contestId },
     });
     if (error) throw new Error(error.message || 'Could not submit the payout request.');
