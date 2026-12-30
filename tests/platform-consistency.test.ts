@@ -87,3 +87,30 @@ test('contestant management UI and database guard preserve published contest int
   assert.match(guard, /New contestants can only be added before a contest goes live/);
   assert.match(guard, /A contestant with recorded votes cannot be deleted/);
 });
+
+
+test('Admin maintenance mode blocks new paid checkout and free-vote actions server-side', () => {
+  const paid = read('../supabase/functions/initialize-paystack-vote/index.ts');
+  const free = read('../supabase/functions/free-vote-otp/index.ts');
+  assert.match(paid, /platform_settings[\s\S]*maintenance_mode[\s\S]*platform_live/);
+  assert.match(paid, /No new payment was initiated/);
+  assert.match(free, /request_free_vote_otp" \|\| action === "verify_free_vote_otp"/);
+  assert.match(free, /Free voting is temporarily unavailable while SteezeVotes is under maintenance/);
+});
+
+test('Admin actions do not offer unsupported payout transitions and can freeze organizer-paused contests', () => {
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  const store = read('../src/lib/store.ts');
+  assert.match(admin, /\(c\.status === 'active' \|\| c\.status === 'paused'\) && !isAdminFrozen && !isAuditLocked/);
+  assert.match(admin, /payout\.status === 'pending'[\s\S]*?Hold \(Dispute\)/);
+  assert.match(admin, /payout\.status === 'held'[\s\S]*?Re-Open Review/);
+  assert.doesNotMatch(admin, /payout\.status !== 'held' \?/);
+  assert.match(store, /Only pending\/held requests can be manually held or released/);
+});
+
+test('Admin reconciliation copy distinguishes the active payment verifier from the disabled admin shortcut', () => {
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  assert.match(admin, /standard checkout callback uses an active server-side Paystack verification endpoint/i);
+  assert.match(admin, /Admin Reconciliation Disabled/);
+  assert.doesNotMatch(admin, /unavailable until the server-side verification endpoint is configured/i);
+});
