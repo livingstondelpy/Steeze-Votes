@@ -30,6 +30,7 @@ import { store } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 import { auditPaymentIntegrity } from '../../lib/paymentReconciliation';
 import { groupPaymentReviewLogs } from '../../lib/paymentReview';
+import { getContestVotingState } from '../../lib/contestLifecycle';
 
 interface RssAdminPortalProps {
   contests: Contest[];
@@ -878,7 +879,8 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                       const gmv = cTxs.reduce((sum, t) => sum + t.amountGhs, 0);
                       const isAdminFrozen = c.adminFrozen === true;
                       const isAuditLocked = c.isLockedForAudit === true;
-                      const displayedStatus = isAdminFrozen ? 'ADMIN FROZEN' : isAuditLocked ? 'AUDIT LOCKED' : c.status === 'paused' ? 'PAUSED' : c.status.toUpperCase();
+                      const votingState = getContestVotingState(c);
+                      const displayedStatus = isAdminFrozen ? 'ADMIN FROZEN' : isAuditLocked ? 'AUDIT LOCKED' : votingState === 'upcoming' ? 'SCHEDULED' : votingState === 'closed' && c.status === 'active' ? 'VOTING CLOSED' : votingState === 'paused' ? 'VOTING PAUSED' : c.status.toUpperCase();
 
                       return (
                         <tr key={c.id} className="hover:bg-gray-50">
