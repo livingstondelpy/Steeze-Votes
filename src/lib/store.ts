@@ -75,6 +75,49 @@ class AppStore {
     this.loadLocalPreferences();
   }
 
+  private async recordAdminAuditLog(
+    action: string,
+    targetTable: string | null,
+    targetId: string | null = null,
+    details: Record<string, unknown> = {},
+  ): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      throw new Error('The change was saved, but its audit record could not be written because the Admin session could not be verified. Do not repeat the action; refresh the Admin Portal.');
+    }
+
+    const { data: entry, error: auditError } = await supabase
+      .from('audit_logs')
+      .insert({
+        actor_id: authData.user.id,
+        action,
+        target_table: targetTable,
+        target_id: targetId,
+        details,
+      })
+      .select('*')
+      .maybeSingle();
+
+    if (auditError || !entry) {
+      throw new Error(`The change was saved, but its audit record could not be written. Do not repeat the action; refresh the Admin Portal. ${auditError?.message || 'No audit entry was returned.'}`);
+    }
+
+    const auditEntry: AdminAuditLog = {
+      id: entry.id,
+      actorId: entry.actor_id || undefined,
+      action: entry.action || action,
+      targetTable: entry.target_table || undefined,
+      targetId: entry.target_id || undefined,
+      details: entry.details && typeof entry.details === 'object' ? entry.details : undefined,
+      createdAt: entry.created_at || new Date().toISOString(),
+    };
+    this.auditLogs = [auditEntry, ...this.auditLogs.filter((item) => item.id !== auditEntry.id)].slice(0, 500);
+    this.saveState();
+    this.notify();
+  }
+
   async initSupabaseSync() {
     await this.retryLoad();
     if (this.loadState === 'error') return;
@@ -991,15 +1034,30 @@ class AppStore {
     this.systemSettings = { ...this.systemSettings, ...updates };
     this.saveState();
     this.notify();
+
+    const changedSettings: Record<string, unknown> = {};
+    if (updates.defaultCommissionRate !== undefined) changedSettings.default_commission_rate = updates.defaultCommissionRate;
+    if (updates.maxActiveContestsPerOrganizer !== undefined) changedSettings.max_active_contests_per_organizer = updates.maxActiveContestsPerOrganizer;
+    if (updates.paystackPayoutsEnabled !== undefined) changedSettings.paystack_payouts_enabled = updates.paystackPayoutsEnabled;
+    if (updates.maintenanceMode !== undefined) changedSettings.maintenance_mode = updates.maintenanceMode;
+    if (Object.keys(changedSettings).length > 0) {
+      await this.recordAdminAuditLog('admin.platform_settings.updated', 'platform_settings', null, { changes: changedSettings });
+    }
   }
 
   async approveContest(contestId: string): Promise<void> {
     // This Admin action is explicitly “Approve & Publish”; keep public results visibility independent.
     await this.updateContest(contestId, { status: 'active', showPublic: true, rejectionReason: undefined });
+    await this.recordAdminAuditLog('admin.contest.approved_and_published', 'contests', contestId, {
+      status: 'active', show_public: true, public_results_changed: false,
+    });
   }
 
   async rejectContest(contestId: string, reason: string): Promise<void> {
-    await this.updateContest(contestId, { status: 'draft', rejectionReason: reason });
+    await this.updateContest(contestId, { status: 'draft', showPublic: false, rejectionReason: reason });
+    await this.recordAdminAuditLog('admin.contest.rejected', 'contests', contestId, {
+      status: 'draft', show_public: false, rejection_reason_provided: Boolean(reason.trim()),
+    });
   }
 
   async updateOrganizerStatus(organizerId: string, status: OrganizerAccount['status']): Promise<void> {
@@ -1019,6 +1077,7 @@ class AppStore {
     this.organizers = this.organizers.map((o) => o.id === organizerId ? { ...o, status } : o);
     this.saveState();
     this.notify();
+    await this.recordAdminAuditLog('admin.organizer.status_changed', 'organizers', organizerId, { status });
   }
 
   async updateOrganizerProfile(organizerId: string, updates: { profilePictureUrl?: string; bio?: string }): Promise<void> {
@@ -1098,11 +1157,15 @@ class AppStore {
     );
     this.saveState();
     this.notify();
+    await this.recordAdminAuditLog('admin.anomaly.resolved', 'anomalies', anomalyId, {
+      investigation_note_provided: Boolean(actionTaken.trim()),
+    });
   }
 
   async freezeContest(contestId: string): Promise<void> {
     // Keep the underlying contest status intact; the shared lifecycle derives "paused" from this flag.
     await this.updateContest(contestId, { adminFrozen: true });
+    await this.recordAdminAuditLog('admin.contest.frozen', 'contests', contestId, { admin_frozen: true });
   }
 
   async unfreezeContest(contestId: string): Promise<void> {
@@ -1126,11 +1189,13 @@ class AppStore {
 
     if (status === 'active' && new Date(endDate).getTime() <= Date.now()) status = 'ended';
     await this.updateContest(contestId, { status, adminFrozen: false });
+    await this.recordAdminAuditLog('admin.contest.unfrozen', 'contests', contestId, { admin_frozen: false, status });
   }
 
   async suspendContest(contestId: string): Promise<void> {
     // An audit lock blocks voting through the shared lifecycle without overwriting the underlying status.
     await this.updateContest(contestId, { isLockedForAudit: true });
+    await this.recordAdminAuditLog('admin.contest.audit_locked', 'contests', contestId, { is_locked_for_audit: true });
   }
 
   // Payout Management Methods
@@ -1216,6 +1281,9 @@ class AppStore {
     await this.updateContest(payout.contestId, { payoutStatus: status });
     this.saveState();
     this.notify();
+    await this.recordAdminAuditLog('admin.payout.status_changed', 'payout_requests', payoutId, {
+      from_status: payout.status, to_status: status, held_for_dispute: status === 'held',
+    });
   }
 
   async toggleDisputeLock(contestId: string): Promise<{ success: boolean; isLocked: boolean }> {
@@ -1226,6 +1294,7 @@ class AppStore {
     if (newLockState) {
       // Keep the underlying status intact so audit unlock can preserve a pre-existing organizer pause.
       await this.updateContest(contestId, { isLockedForAudit: true });
+      await this.recordAdminAuditLog('admin.contest.audit_locked', 'contests', contestId, { is_locked_for_audit: true });
       return { success: true, isLocked: true };
     }
 
@@ -1246,6 +1315,9 @@ class AppStore {
 
     if (status === 'active' && new Date(endDate).getTime() <= Date.now()) status = 'ended';
     await this.updateContest(contestId, { isLockedForAudit: false, status });
+    await this.recordAdminAuditLog('admin.contest.audit_unlocked', 'contests', contestId, {
+      is_locked_for_audit: false, status,
+    });
     return { success: true, isLocked: false };
   }
 
