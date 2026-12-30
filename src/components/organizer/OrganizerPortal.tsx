@@ -105,6 +105,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const orgContests = contests.filter((c) => c.organizerId === currentOrg.id);
   const activeContestsCount = orgContests.filter((c) => c.status === 'active' || c.status === 'pending_review').length;
   const maxContestsCap = store.systemSettings.maxActiveContestsPerOrganizer;
+  const canAddContestants = !!activeContest && (activeContest.status === 'draft' || activeContest.status === 'pending_review');
 
   const [activeContestId, setActiveContestId] = useState<string>(orgContests[0]?.id || '');
   const activeContest = orgContests.find((c) => c.id === activeContestId) || orgContests[0];
@@ -349,6 +350,10 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const handleAddNomineeToActive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickNomineeName.trim() || !activeContest) return;
+    if (!canAddContestants) {
+      window.alert('New contestants can only be added before a contest goes live.');
+      return;
+    }
 
     const code = quickNomineeCode.trim() || `NOM-${String(activeNominees.length + 1).padStart(2, '0')}`;
     try {
@@ -1092,6 +1097,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                   Add Contestant to Contest
                 </h3>
 
+                {canAddContestants ? (
                 <form onSubmit={handleAddNomineeToActive} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Full Name</label>
@@ -1165,6 +1171,9 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     <Plus className="w-4 h-4" /> Add Contestant
                   </button>
                 </form>
+                ) : (
+                  <p className="text-sm text-slate-500">New contestants can only be added before this contest goes live. Published contests keep their contestant list locked to protect voting integrity.</p>
+                )}
               </div>
 
             </div>
