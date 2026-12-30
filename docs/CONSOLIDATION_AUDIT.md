@@ -29,6 +29,7 @@ Live data snapshot: 3 contests, 6 organizer records, 6 successful transaction re
 - Aligned the frontend active-contest cap fallback with the database default of four. Admin cap changes synchronize the global settings and organizer-level limits.
 - Added an Admin-controlled payout-request availability toggle. The organizer interface, request Edge Function, and payout authorization path respect the disabled setting. The live value remains false.
 - Removed dispute-panel actions that misleadingly marked escrow as settled or represented a contest suspension as a payout-only action.
+- Updated the Paystack transfer webhook and reconciliation function to synchronize the contest payout status and `escrow_released` flag only from verified final transfer outcomes: success marks paid/released; failure or reversal leaves the payout held and escrow unreleased.
 - Replaced the hard-coded 10%/90% organizer terms and automatic-after-48-hours payout promise with configurable commission and review/authorization language.
 - Historical organizer-share reports now use recorded transaction splits rather than applying the current commission rate retroactively.
 - Kept the existing 1.95%/GHS 0.20-minimum fee calculation aligned between the current live checkout and the Paystack initialization/verification functions. A more precise gross-up formula is deferred until the frontend can be deployed together with both server functions; Vercel's daily deployment quota currently blocks that coordinated rollout.
