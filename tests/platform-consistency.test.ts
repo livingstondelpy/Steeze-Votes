@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { getContestVotingState } from '../src/lib/contestLifecycle.ts';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const now = Date.parse('2026-12-30T00:00:00.000Z');
+const baseContest = {
+  status: 'active' as const,
+  startDate: '2026-12-29T00:00:00.000Z',
+  endDate: '2026-12-31T00:00:00.000Z',
+  adminFrozen: false,
+  isLockedForAudit: false,
+  escrowReleased: false,
+  payoutStatus: undefined,
+};
+
+test('shared contest lifecycle distinguishes open, upcoming, closed and paused contests', () => {
+  assert.equal(getContestVotingState(baseContest, now), 'open');
+  assert.equal(getContestVotingState({ ...baseContest, startDate: '2026-12-31T00:00:00.000Z' }, now), 'upcoming');
+  assert.equal(getContestVotingState({ ...baseContest, endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
+  assert.equal(getContestVotingState({ ...baseContest, status: 'paused' }, now), 'paused');
+  assert.equal(getContestVotingState({ ...baseContest, adminFrozen: true }, now), 'paused');
+  assert.equal(getContestVotingState({ ...baseContest, isLockedForAudit: true }, now), 'paused');
+  assert.equal(getContestVotingState({ ...baseContest, escrowReleased: true }, now), 'closed');
+});
+
+test('contest visibility updates persist public-results visibility separately', () => {
+  const store = read('../src/lib/store.ts');
+  assert.match(store, /dbUpdates\.show_public_results\s*=\s*updates\.showPublicResults/);
+  assert.match(store, /maxActiveContestsPerOrganizer:\s*4/);
+});
+
+test('payout availability is enforced in the organizer client and server function', () => {
+  const store = read('../src/lib/store.ts');
+  const request = read('../supabase/functions/request-organizer-payout/index.ts');
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  const organizer = read('../src/components/organizer/OrganizerPortal.tsx');
+  assert.match(store, /if \(!this\.systemSettings\.paystackPayoutsEnabled\)/);
+  assert.match(request, /paystack_payouts_enabled/);
+  assert.match(admin, /handleTogglePaystackPayouts/);
+  assert.match(organizer, /Payout requests are temporarily disabled by SteezeVotes Admin/);
+});
+
+test('public, organizer and admin payout wording does not contradict the configured 48-hour review', () => {
+  const legal = read('../src/components/legal/LegalPage.tsx');
+  const terms = read('../src/components/legal/OrganizerTermsModal.tsx');
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  assert.match(legal, /48-hour dispute window/);
+  assert.match(terms, /48-hour dispute-review window/);
+  assert.match(terms, /not automatic/);
+  assert.doesNotMatch(terms, /charges a 10% commission|about 1\.95%|After that, your payout is sent/i);
+  assert.doesNotMatch(admin, /Manage 24-hour post-contest payouts|Mark Escrow Settled|Suspend Payout/);
+});
+
+test('safe platform settings are readable through an explicit allowlist policy', () => {
+  const migration = read('../supabase/migrations/20261230015000_public_safe_platform_controls.sql');
+  assert.match(migration, /paystack_payouts_enabled/);
+  assert.match(migration, /default_commission_rate/);
+  assert.match(migration, /max_active_contests_per_organizer/);
+});
