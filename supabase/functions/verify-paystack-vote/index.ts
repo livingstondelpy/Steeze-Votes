@@ -15,7 +15,10 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
 function feeFor(amount: number) {
-  return Math.max(0.20, Math.round(amount * 0.0195 * 100) / 100);
+  const baseAmount = Math.round(Number(amount) * 100) / 100;
+  if (!Number.isFinite(baseAmount) || baseAmount <= 0) return 0;
+  const totalCharge = Math.ceil((baseAmount / (1 - 0.0195) + 0.01) * 100) / 100;
+  return Math.round((totalCharge - baseAmount) * 100) / 100;
 }
 
 
