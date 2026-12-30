@@ -192,3 +192,21 @@ test('Admin closed status label respects scheduled end for an organizer-paused c
   const admin = read('../src/components/admin/RssAdminPortal.tsx');
   assert.match(admin, /votingState === 'closed' \? \(c\.status === 'ended' \|\| c\.status === 'settled' \? c\.status\.toUpperCase\(\) : 'VOTING CLOSED'\)/);
 });
+
+
+test('Admin decisions are recorded with the authenticated actor in the production audit log', () => {
+  const store = read('../src/lib/store.ts');
+  assert.match(store, /private async recordAdminAuditLog\(/);
+  assert.match(store, /await supabase\.auth\.getUser\(\)/);
+  assert.match(store, /from\('audit_logs'\)[\s\S]*?insert\(/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.approved_and_published'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.rejected'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.frozen'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.unfrozen'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.audit_locked'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.contest\.audit_unlocked'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.organizer\.status_changed'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.payout\.status_changed'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.platform_settings\.updated'/);
+  assert.match(store, /recordAdminAuditLog\('admin\.anomaly\.resolved'/);
+});
