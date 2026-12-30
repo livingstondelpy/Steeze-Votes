@@ -148,3 +148,31 @@ test('Unfreezing Admin state preserves an independent audit lock', () => {
   assert.match(unfreeze, /const status = isLockedForAudit \? 'paused' : hasEnded \? 'ended' : 'active'/);
   assert.match(unfreeze, /await this\.updateContest\(contestId, \{\s*status,\s*adminFrozen: false,/);
 });
+
+
+test('Admin freeze and audit lock preserve an organizer pause instead of overwriting contest status', () => {
+  const store = read('../src/lib/store.ts');
+  const freezeStart = store.indexOf('async freezeContest(');
+  const freezeEnd = store.indexOf('async unfreezeContest(', freezeStart);
+  const freeze = store.slice(freezeStart, freezeEnd);
+  const unfreezeStart = freezeEnd;
+  const unfreezeEnd = store.indexOf('async suspendContest(', unfreezeStart);
+  const unfreeze = store.slice(unfreezeStart, unfreezeEnd);
+  const lockStart = store.indexOf('async toggleDisputeLock(');
+  const lockEnd = store.indexOf('// Authentication is handled by src/lib/auth.ts', lockStart);
+  const lock = store.slice(lockStart, lockEnd);
+  assert.match(freeze, /updateContest\(contestId, \{ adminFrozen: true \}\)/);
+  assert.doesNotMatch(freeze, /status: 'paused'/);
+  assert.match(unfreeze, /select\('end_date,status'\)/);
+  assert.match(unfreeze, /await this\.updateContest\(contestId, \{ status, adminFrozen: false \}\)/);
+  assert.match(lock, /updateContest\(contestId, \{ isLockedForAudit: true \}\)/);
+  assert.match(lock, /updateContest\(contestId, \{ isLockedForAudit: false, status \}\)/);
+  assert.doesNotMatch(lock, /status: 'paused'/);
+});
+
+test('Approving a rejected contest clears the stored rejection reason', () => {
+  const store = read('../src/lib/store.ts');
+  assert.match(store, /hasOwnProperty\.call\(updates, 'rejectionReason'\)[\s\S]*dbUpdates\.rejection_reason = updates\.rejectionReason \?\? null/);
+  const approve = store.match(/async approveContest\(contestId: string\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] || '';
+  assert.match(approve, /rejectionReason: undefined/);
+});
