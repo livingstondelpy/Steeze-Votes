@@ -45,11 +45,8 @@ export function generateReceiptCode(): string {
   return `STZ-GH-${randomNum}`;
 }
 
-export function calculatePaystackFee(amountGhs: number): number {
-  // Paystack Ghana standard ~1.95% fee (capped or transparent)
-  const fee = +(amountGhs * 0.0195).toFixed(2);
-  return Math.max(0.20, fee);
-}
+export { calculatePaystackFee } from './paystackFees';
+import { calculatePaystackFee } from './paystackFees';
 
 // No demo or seed records are bundled. Operational data is loaded from Supabase only.
 
