@@ -1111,20 +1111,24 @@ class AppStore {
 
     // Use the database schedule, not a potentially stale client copy.
     let endDate = contest.endDate;
+    let isLockedForAudit = contest.isLockedForAudit === true;
     if (isSupabaseConfigured()) {
       const { data, error } = await supabase
         .from('contests')
-        .select('end_date')
+        .select('end_date,is_locked_for_audit')
         .eq('id', contestId)
         .maybeSingle();
-      if (error) throw new Error(error.message || 'Could not verify the contest end date.');
+      if (error) throw new Error(error.message || 'Could not verify the contest state.');
       if (!data) throw new Error('Contest could not be found. Refresh and try again.');
       endDate = data.end_date;
+      isLockedForAudit = data.is_locked_for_audit === true;
     }
 
     const hasEnded = new Date(endDate).getTime() <= Date.now();
+    // Clearing the Admin freeze must not override a separate audit lock.
+    const status = isLockedForAudit ? 'paused' : hasEnded ? 'ended' : 'active';
     await this.updateContest(contestId, {
-      status: hasEnded ? 'ended' : 'active',
+      status,
       adminFrozen: false,
     });
   }
