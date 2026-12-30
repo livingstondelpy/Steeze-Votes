@@ -178,6 +178,7 @@ export interface PlatformSettings {
   maxActiveContestsPerOrganizer: number;
   maintenanceMode: boolean;
   defaultCommissionRate: number; // 0.10 (10%)
+  paystackPayoutsEnabled: boolean;
 }
 
 export type SystemSettings = PlatformSettings;
