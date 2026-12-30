@@ -1,6 +1,6 @@
 import React from 'react';
 import { Breadcrumb } from '../Breadcrumb';
-import { ArrowLeft, ShieldCheck, Mail, MessageSquare } from 'lucide-react';
+import { ShieldCheck, Mail, MessageSquare } from 'lucide-react';
 
 interface AboutPageProps {
   onBackToHome: () => void;
