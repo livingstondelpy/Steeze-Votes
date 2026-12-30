@@ -137,3 +137,14 @@ test('Admin audit lock action awaits persistence and preserves an independent Ad
   assert.match(admin, /Lock for Audit/);
   assert.match(admin, /Unlock Audit/);
 });
+
+
+test('Unfreezing Admin state preserves an independent audit lock', () => {
+  const store = read('../src/lib/store.ts');
+  const start = store.indexOf('async unfreezeContest(');
+  const end = store.indexOf('async suspendContest(', start);
+  const unfreeze = start >= 0 && end > start ? store.slice(start, end) : '';
+  assert.match(unfreeze, /select\('end_date,is_locked_for_audit'\)/);
+  assert.match(unfreeze, /const status = isLockedForAudit \? 'paused' : hasEnded \? 'ended' : 'active'/);
+  assert.match(unfreeze, /await this\.updateContest\(contestId, \{\s*status,\s*adminFrozen: false,/);
+});
