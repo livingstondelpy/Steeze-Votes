@@ -981,8 +981,8 @@ class AppStore {
         rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
       }
 
-      for (const row of rows) {
-        const { error } = await supabase.from('platform_settings').upsert(row, { onConflict: 'key' });
+      if (rows.length > 0) {
+        const { error } = await supabase.from('platform_settings').upsert(rows, { onConflict: 'key' });
         if (error) throw error;
       }
       if (updates.maxActiveContestsPerOrganizer !== undefined) {
