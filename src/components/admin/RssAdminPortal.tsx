@@ -892,7 +892,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                       const isAdminFrozen = c.adminFrozen === true;
                       const isAuditLocked = c.isLockedForAudit === true;
                       const votingState = getContestVotingState(c);
-                      const displayedStatus = isAdminFrozen ? 'ADMIN FROZEN' : isAuditLocked ? 'AUDIT LOCKED' : votingState === 'upcoming' ? 'SCHEDULED' : votingState === 'closed' && c.status === 'active' ? 'VOTING CLOSED' : votingState === 'paused' ? 'VOTING PAUSED' : c.status.toUpperCase();
+                      const displayedStatus = votingState === 'closed' ? (c.status === 'ended' || c.status === 'settled' ? c.status.toUpperCase() : 'VOTING CLOSED') : isAdminFrozen ? 'ADMIN FROZEN' : isAuditLocked ? 'AUDIT LOCKED' : votingState === 'upcoming' ? 'SCHEDULED' : votingState === 'paused' ? 'VOTING PAUSED' : c.status.toUpperCase();
 
                       return (
                         <tr key={c.id} className="hover:bg-gray-50">
