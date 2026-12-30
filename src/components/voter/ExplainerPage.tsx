@@ -1,4 +1,5 @@
 import React from 'react';
+import { Breadcrumb } from '../Breadcrumb';
 import { 
   ShieldCheck, 
   Lock, 
@@ -27,13 +28,12 @@ export const ExplainerPage: React.FC<ExplainerPageProps> = ({
     <div className="min-h-screen bg-gray-50 text-gray-900 py-6 sm:py-8 pb-28 sm:pb-32 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-10">
         
-        {/* Navigation Breadcrumb */}
-        <button
-          onClick={onBackToContests}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
-        </button>
+        <Breadcrumb
+          items={[
+            { label: 'Home', onClick: onBackToContests },
+            { label: 'How Voting Works' },
+          ]}
+        />
 
         {/* Hero */}
         <div className="text-center space-y-3 max-w-2xl mx-auto">
