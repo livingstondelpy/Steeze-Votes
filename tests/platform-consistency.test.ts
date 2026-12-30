@@ -114,3 +114,11 @@ test('Admin reconciliation copy distinguishes the active payment verifier from t
   assert.match(admin, /Admin Reconciliation Disabled/);
   assert.doesNotMatch(admin, /unavailable until the server-side verification endpoint is configured/i);
 });
+
+test('Admin approve-and-publish makes the contest publicly listed without changing result visibility', () => {
+  const store = read('../src/lib/store.ts');
+  const approve = store.match(/async approveContest\(contestId: string\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] || '';
+  assert.match(approve, /status: 'active'/);
+  assert.match(approve, /showPublic: true/);
+  assert.doesNotMatch(approve, /showPublicResults/);
+});
