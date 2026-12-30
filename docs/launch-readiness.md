@@ -57,7 +57,7 @@ The code-bearing commit `6802e20` reached a READY Vercel production-target deplo
 - The 48-hour dispute period is a review window, not a promise of automatic payout at expiry.
 - Keep public listing separate from public-results visibility.
 - Use recorded transaction splits for historical financial reporting; never retroactively apply the current commission rate to old transactions.
-- The processor fee remains 1.95% with a GHS 0.20 minimum. A more precise gross-up fee formula is deferred, not complete.
+- Paid-vote checkout applies a SteezeVotes service charge of 3% of the votes subtotal, rounded to the nearest pesewa, with a GHS 0.30 minimum. This is distinct from Paystack's published 1.95% Ghana processing rate; the service charge is intended to cover the provider fee and leave a margin. Validate actual provider fees in Paystack test mode before launch.
 
 ## Definition of done
 
