@@ -12,6 +12,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { Contest, Nominee } from '../../types';
+import { getContestVotingState } from '../../lib/contestLifecycle';
 
 interface ContestsPageProps {
   contests: Contest[];
@@ -37,7 +38,10 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
   const filteredContests = contests.filter((c) => {
     const isPublic = c.showPublic !== false && (c.status === 'active' || c.status === 'ended' || c.status === 'settled');
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
-    const matchesStatus = selectedStatus === 'active' ? c.status === 'active' : (c.status === 'ended' || c.status === 'settled');
+    const votingState = getContestVotingState(c);
+    const matchesStatus = selectedStatus === 'active'
+      ? c.status === 'active' && votingState !== 'closed'
+      : c.status === 'ended' || c.status === 'settled' || votingState === 'closed';
     const matchesSearch = 
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -94,7 +98,7 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
             {/* Total Active badge */}
             <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-emerald-700 shadow-2xs self-start sm:self-auto">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{contests.filter(c => c.showPublic !== false && c.status === 'active').length} Active Contests</span>
+              <span>{contests.filter(c => c.showPublic !== false && c.status === 'active' && getContestVotingState(c) !== 'closed').length} Active Contests</span>
             </div>
           </div>
         </div>
@@ -172,7 +176,8 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
             {filteredContests.map((contest) => {
               const totalVotes = getTotalVotes(contest.id);
               const nomineeCount = getNomineeCount(contest.id);
-              const isClosed = contest.status === 'ended' || contest.status === 'settled';
+              const votingState = getContestVotingState(contest);
+              const isClosed = votingState === 'closed';
 
               return (
                 <div
@@ -200,12 +205,16 @@ export const ContestsPage: React.FC<ContestsPageProps> = ({
 
                       <div className="absolute top-2.5 right-2.5">
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-medium flex items-center gap-1 shadow-2xs ${
-                          isClosed 
-                            ? 'bg-slate-100 text-slate-600' 
+                          isClosed
+                            ? 'bg-slate-100 text-slate-600'
+                            : votingState === 'paused' || votingState === 'unavailable'
+                            ? 'bg-amber-100 text-amber-800'
+                            : votingState === 'upcoming'
+                            ? 'bg-blue-600 text-white'
                             : 'bg-emerald-600 text-white'
                         }`}>
                           <Clock className="w-3 h-3" />
-                          {formatDaysLeft(contest.endDate)}
+                          {isClosed ? 'Voting closed' : votingState === 'upcoming' ? `Opens ${new Date(contest.startDate).toLocaleDateString()}` : votingState === 'paused' || votingState === 'unavailable' ? 'Voting paused' : formatDaysLeft(contest.endDate)}
                         </span>
                       </div>
                     </div>
