@@ -13,6 +13,13 @@ export function getContestVotingState(contest: Pick<Contest,
     return 'closed';
   }
 
+  // The scheduled end instant closes voting even when the contest is paused or frozen.
+  // Keep drafts and pending-review contests unavailable rather than treating them as ended.
+  if (contest.status === 'active' || contest.status === 'paused') {
+    const endAt = Date.parse(contest.endDate);
+    if (Number.isFinite(endAt) && now >= endAt) return 'closed';
+  }
+
   if (contest.adminFrozen === true || contest.isLockedForAudit === true || contest.status === 'paused' ||
       contest.payoutStatus === 'processing' || contest.payoutStatus === 'paid' || contest.payoutStatus === 'held') {
     return 'paused';
@@ -22,9 +29,6 @@ export function getContestVotingState(contest: Pick<Contest,
 
   const startAt = Date.parse(contest.startDate);
   if (Number.isFinite(startAt) && now < startAt) return 'upcoming';
-
-  const endAt = Date.parse(contest.endDate);
-  if (Number.isFinite(endAt) && now >= endAt) return 'closed';
 
   return 'open';
 }
