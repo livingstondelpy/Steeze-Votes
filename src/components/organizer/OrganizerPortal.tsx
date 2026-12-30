@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { Contest, Nominee, OrganizerAccount, BundleTier, Transaction, VoteRecord, ContestType, PayoutRequest } from '../../types';
 import { store } from '../../lib/store';
+import { getContestVotingState } from '../../lib/contestLifecycle';
 import { generateResultsCertificatePdf } from '../../lib/pdfCertificate';
 import { auditContestResults } from '../../lib/contestResults';
 import { processAndCompressImage } from '../../lib/imageUtils';
@@ -770,7 +771,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
               >
                 {orgContests.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.title} ({c.status.toUpperCase()})
+                    {c.title} ({getContestVotingState(c) === 'upcoming' ? 'SCHEDULED' : getContestVotingState(c) === 'closed' && c.status === 'active' ? 'VOTING CLOSED' : getContestVotingState(c) === 'paused' ? 'VOTING PAUSED' : c.status.toUpperCase()})
                   </option>
                 ))}
               </select>
@@ -790,7 +791,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Contest controls</p>
                   <h2 className="text-xl font-bold text-slate-900">{activeContest.title}</h2>
-                  <p className="text-sm text-slate-500 mt-1">Status: <strong className="capitalize">{activeContest.status.replace('_', ' ')}</strong> · Scheduled end: {new Date(activeContest.endDate).toLocaleString()}</p>
+                  <p className="text-sm text-slate-500 mt-1">Status: <strong className="capitalize">{getContestVotingState(activeContest) === 'upcoming' ? 'Scheduled' : getContestVotingState(activeContest) === 'closed' && activeContest.status === 'active' ? 'Voting closed' : getContestVotingState(activeContest) === 'paused' ? 'Voting paused' : activeContest.status.replace('_', ' ')}</strong> · Scheduled end: {new Date(activeContest.endDate).toLocaleString()}</p>
                 </div>
                 <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${isContestEnded ? 'bg-slate-100 text-slate-600' : activeContest.status === 'paused' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
                   {isContestEnded ? 'Voting closed' : activeContest.status === 'paused' ? 'Voting paused' : activeContest.status === 'active' ? 'Voting active' : 'Not live'}
