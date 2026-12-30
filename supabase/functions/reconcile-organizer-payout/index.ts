@@ -15,6 +15,19 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
 
+async function syncContestPayoutState(
+  db: any,
+  contestId: string,
+  status: "pending" | "processing" | "paid" | "held",
+) {
+  const patch = {
+    payout_status: status,
+    escrow_released: status === "paid",
+  };
+  const { error } = await db.from("contests").update(patch).eq("id", contestId);
+  return error;
+}
+
 // Admin-only. Asks Paystack what really happened to one transfer that is stuck on "processing".
 // It never creates a transfer and never marks a payout paid unless Paystack confirms the exact amount and currency.
 Deno.serve(async (req: Request) => {
@@ -54,11 +67,15 @@ Deno.serve(async (req: Request) => {
   if (!UUID_RE.test(payoutId)) return reply(400, { error: "A valid payout request ID is required" });
 
   const { data: payout, error: payoutError } = await db.from("payout_requests")
-    .select("id,status,paystack_transfer_reference,paystack_transfer_code,transfer_amount_pesewas,authorized_at")
+    .select("id,contest_id,status,paystack_transfer_reference,paystack_transfer_code,transfer_amount_pesewas,authorized_at")
     .eq("id", payoutId).maybeSingle();
   if (payoutError) return reply(503, { error: "Could not load the payout request." });
   if (!payout) return reply(404, { error: "Payout request not found" });
   if (payout.status !== "processing") {
+    if (payout.status === "pending" || payout.status === "paid" || payout.status === "held") {
+      const syncError = await syncContestPayoutState(db, payout.contest_id, payout.status);
+      if (syncError) return reply(500, { error: "Contest payout state could not be synchronized; retry reconciliation." });
+    }
     return reply(200, { success: true, outcome: "already_final", status: payout.status, message: `This payout is already ${payout.status}. Nothing to reconcile.` });
   }
   const reference = String(payout.paystack_transfer_reference ?? "");
@@ -89,6 +106,8 @@ Deno.serve(async (req: Request) => {
       transfer_updated_at: now,
     }).eq("id", payout.id).eq("status", "processing").eq("paystack_transfer_reference", reference).select("id").maybeSingle();
     if (!reset) return reply(200, { success: true, outcome: "already_final", message: "The payout changed while checking. Refresh the dashboard." });
+    const contestSyncError = await syncContestPayoutState(db, payout.contest_id, "pending");
+    if (contestSyncError) return reply(500, { error: "Payout was returned to pending but contest payout state could not be synchronized." });
     await db.from("audit_logs").insert({
       actor_id: userData.user.id, action: "payout.reconciled_not_found", target_table: "payout_requests", target_id: payout.id,
       details: { transfer_reference: reference },
@@ -126,6 +145,8 @@ Deno.serve(async (req: Request) => {
       transfer_updated_at: now,
     }).eq("id", payout.id).eq("status", "processing").eq("paystack_transfer_reference", reference).select("id").maybeSingle();
     if (!updated) return reply(200, { success: true, outcome: "already_final", message: "The payout changed while checking. Refresh the dashboard." });
+    const contestSyncError = await syncContestPayoutState(db, payout.contest_id, "paid");
+    if (contestSyncError) return reply(500, { error: "Payout was recorded as paid but contest escrow state could not be synchronized." });
     await db.from("audit_logs").insert({
       actor_id: userData.user.id, action: "payout.reconciled_success", target_table: "payout_requests", target_id: payout.id,
       details: { transfer_reference: reference, transfer_code: data.transfer_code ?? null },
@@ -143,6 +164,8 @@ Deno.serve(async (req: Request) => {
       transfer_updated_at: now,
     }).eq("id", payout.id).eq("status", "processing").eq("paystack_transfer_reference", reference).select("id").maybeSingle();
     if (!updated) return reply(200, { success: true, outcome: "already_final", message: "The payout changed while checking. Refresh the dashboard." });
+    const contestSyncError = await syncContestPayoutState(db, payout.contest_id, "held");
+    if (contestSyncError) return reply(500, { error: "Payout was held but contest escrow state could not be synchronized." });
     await db.from("audit_logs").insert({
       actor_id: userData.user.id, action: `payout.reconciled_${providerStatus}`, target_table: "payout_requests", target_id: payout.id,
       details: { transfer_reference: reference, reason: String(data.reason ?? "").slice(0, 300) },
@@ -155,5 +178,7 @@ Deno.serve(async (req: Request) => {
     paystack_transfer_status: providerStatus || "pending",
     transfer_updated_at: now,
   }).eq("id", payout.id).eq("status", "processing").eq("paystack_transfer_reference", reference);
+  const contestSyncError = await syncContestPayoutState(db, payout.contest_id, "processing");
+  if (contestSyncError) return reply(500, { error: "Payout remains processing but contest payout state could not be synchronized." });
   return reply(200, { success: true, outcome: "still_processing", paystackStatus: providerStatus, message: `Paystack says this transfer is still ${providerStatus || "pending"}. Check again later.` });
 });
