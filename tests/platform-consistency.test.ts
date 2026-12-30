@@ -216,7 +216,7 @@ test('Admin decisions are recorded with the authenticated actor in the productio
 
 test('Admin platform settings apply atomically and require an authenticated Admin', () => {
   const store = read('../src/lib/store.ts');
-  const migration = read('../supabase/migrations/20261230033000_atomic_admin_platform_settings.sql');
+  const migration = read('../supabase/migrations/20261230033208_atomic_admin_platform_settings.sql');
   const start = store.indexOf('async updateSystemSettings(');
   const end = store.indexOf('\n  async approveContest(', start);
   const update = start >= 0 && end > start ? store.slice(start, end) : '';
@@ -267,7 +267,7 @@ test('a changed commission rate is used for new verified transactions while hist
 });
 
 test('the configured dispute window drives contest deadlines and payout authorization', () => {
-  const migration = read('../supabase/migrations/20261230033100_version_dispute_window_rule.sql');
+  const migration = read('../supabase/migrations/20261230033209_version_dispute_window_rule.sql');
   const request = read('../supabase/functions/request-organizer-payout/index.ts');
   const authorize = read('../supabase/functions/authorize-organizer-payout/index.ts');
 
