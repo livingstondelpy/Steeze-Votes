@@ -29,6 +29,16 @@ test('contest visibility updates persist public-results visibility separately', 
   const store = read('../src/lib/store.ts');
   assert.match(store, /dbUpdates\.show_public_results\s*=\s*updates\.showPublicResults/);
   assert.match(store, /maxActiveContestsPerOrganizer:\s*4/);
+  assert.match(store, /defaultCommissionRate \?\? 0\.10/);
+  assert.doesNotMatch(store, /defaultCommissionRate \|\| 0\.10/);
+});
+
+test('organizer logout ends the authenticated Supabase session', () => {
+  const app = read('../src/App.tsx');
+  assert.match(app, /const handleOrganizerLogout = async \(\) => \{/);
+  assert.match(app, /await signOutUser\(\)/);
+  assert.match(app, /onOrganizerLogout=\{handleOrganizerLogout\}/);
+  assert.match(app, /onLogout=\{handleOrganizerLogout\}/);
 });
 
 test('payout availability is enforced in the organizer client and server function', () => {
