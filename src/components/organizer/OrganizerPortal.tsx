@@ -1021,7 +1021,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                       title={store.systemSettings.paystackPayoutsEnabled ? "Payout requests become eligible after voting ends, subject to review and eligibility checks" : "Payout requests are temporarily disabled by SteezeVotes Admin"}
                     >
                       <Lock className="w-3.5 h-3.5" />
-                      Payout Request (Locked Until Contest Ends)
+                      {store.systemSettings.paystackPayoutsEnabled ? 'Payout Request (Locked Until Contest Ends)' : 'Payout Requests Temporarily Disabled'}
                     </button>
                   )}
                 </div>
