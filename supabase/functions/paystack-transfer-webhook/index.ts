@@ -16,6 +16,18 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+async function syncContestPayoutState(
+  db: any,
+  contestId: string,
+  status: "paid" | "held",
+) {
+  const patch = status === "paid"
+    ? { payout_status: "paid", escrow_released: true }
+    : { payout_status: "held", escrow_released: false };
+  const { error } = await db.from("contests").update(patch).eq("id", contestId);
+  return error;
+}
+
 async function recordPaymentWebhookReview(
   db: any,
   reference: string,
@@ -173,7 +185,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: payout, error: payoutError } = await db.from("payout_requests")
-    .select("id, net_payout_ghs, transfer_amount_pesewas, paystack_transfer_code, status")
+    .select("id, contest_id, net_payout_ghs, transfer_amount_pesewas, paystack_transfer_code, status")
     .eq("paystack_transfer_reference", reference).maybeSingle();
   if (payoutError || !payout) {
     await db.from("paystack_webhook_events").update({ processing_error: "No payout matched reference" }).eq("event_key", eventKey);
@@ -205,11 +217,21 @@ Deno.serve(async (req: Request) => {
   // Never let an out-of-order success/failure event silently overwrite a held payout.
   // A reversal is the only provider event allowed to move an already-paid payout to held.
   if (payout.status === "held" && eventType !== "transfer.reversed") {
-    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_key", eventKey);
+    const syncError = await syncContestPayoutState(db, payout.contest_id, "held");
+    if (syncError) {
+      await db.from("paystack_webhook_events").update({ processing_error: syncError.message }).eq("event_key", eventKey);
+      return reply(500, { error: "Contest payout state could not be synchronized; retry required." });
+    }
+    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString(), processing_error: null }).eq("event_key", eventKey);
     return reply(200, { received: true, status: "held", ignored: "payout_requires_manual_reconciliation" });
   }
   if (payout.status === "paid" && eventType !== "transfer.reversed") {
-    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_key", eventKey);
+    const syncError = await syncContestPayoutState(db, payout.contest_id, "paid");
+    if (syncError) {
+      await db.from("paystack_webhook_events").update({ processing_error: syncError.message }).eq("event_key", eventKey);
+      return reply(500, { error: "Contest payout state could not be synchronized; retry required." });
+    }
+    await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString(), processing_error: null }).eq("event_key", eventKey);
     return reply(200, { received: true, status: "paid", ignored: "already_paid" });
   }
 
@@ -232,9 +254,25 @@ Deno.serve(async (req: Request) => {
     return reply(500, { error: "Failed to update payout" });
   }
   if (!updatedPayout) {
-    // Another webhook already moved this payout to a terminal/held state.
+    // Another webhook may have changed the payout while this event was being processed.
+    const { data: latestPayout } = await db.from("payout_requests")
+      .select("contest_id,status").eq("id", payout.id).maybeSingle();
+    if (latestPayout?.contest_id && (latestPayout.status === "paid" || latestPayout.status === "held")) {
+      const syncError = await syncContestPayoutState(db, latestPayout.contest_id, latestPayout.status);
+      if (syncError) {
+        await db.from("paystack_webhook_events").update({ processing_error: syncError.message }).eq("event_key", eventKey);
+        return reply(500, { error: "Contest payout state could not be synchronized; retry required." });
+      }
+    }
     await db.from("paystack_webhook_events").update({ processed_at: new Date().toISOString(), processing_error: null }).eq("event_key", eventKey);
-    return reply(200, { received: true, status: payout.status, ignored: "payout_state_changed_during_processing" });
+    return reply(200, { received: true, status: latestPayout?.status ?? payout.status, ignored: "payout_state_changed_during_processing" });
+  }
+
+  const contestPayoutStatus = nextStatus === "paid" ? "paid" : "held";
+  const contestSyncError = await syncContestPayoutState(db, payout.contest_id, contestPayoutStatus);
+  if (contestSyncError) {
+    await db.from("paystack_webhook_events").update({ processing_error: contestSyncError.message }).eq("event_key", eventKey);
+    return reply(500, { error: "Payout was recorded but contest payout state could not be synchronized; retry required." });
   }
 
   await db.from("audit_logs").insert({
