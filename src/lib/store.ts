@@ -67,6 +67,7 @@ class AppStore {
     maxActiveContestsPerOrganizer: 4,
     maintenanceMode: false,
     defaultCommissionRate: 0.10, // matches backend platform_settings.default_commission_rate
+    paystackPayoutsEnabled: false,
   };
   lowDataMode: boolean = false;
   listeners: Set<() => void> = new Set();
@@ -127,6 +128,8 @@ class AppStore {
             if (Number.isFinite(parsed) && parsed >= 1) {
               this.systemSettings.maxActiveContestsPerOrganizer = parsed;
             }
+          } else if (row.key === 'paystack_payouts_enabled') {
+            this.systemSettings.paystackPayoutsEnabled = value === true || value === 'true';
           } else if (row.key === 'maintenance_mode' || row.key === 'platform_live') {
             const enabled = value === true || value === 'true';
             this.systemSettings.maintenanceMode = row.key === 'platform_live' ? !enabled : enabled;
@@ -970,6 +973,9 @@ class AppStore {
         rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
         rows.push({ key: 'default_active_contest_cap', value: updates.maxActiveContestsPerOrganizer });
       }
+      if (updates.paystackPayoutsEnabled !== undefined) {
+        rows.push({ key: 'paystack_payouts_enabled', value: updates.paystackPayoutsEnabled });
+      }
       if (updates.maintenanceMode !== undefined) {
         rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
         rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
@@ -1129,16 +1135,15 @@ class AppStore {
     await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
   }
 
-  async releaseEscrow(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { escrowReleased: true, status: 'settled', payoutStatus: 'pending' });
-  }
-
   // Payout Management Methods
   async requestPayout(contestId: string, _organizerId: string): Promise<{ success: boolean; message: string; payout?: PayoutRequest }> {
+    if (!this.systemSettings.paystackPayoutsEnabled) {
+      throw new Error('Payout requests are temporarily disabled by SteezeVotes Admin. Your recorded earnings remain unchanged.');
+    }
     if (!isSupabaseConfigured()) {
       throw new Error('Secure payout requests require the connected Supabase backend. Local-only payout requests are disabled.');
     }
-    const { data, error } = await supabase.functions.invoke('request-organizer-payout', {
+    const { data, error } = await supabase.functions.invoke('request-organizer-payout',
       body: { contestId },
     });
     if (error) throw new Error(error.message || 'Could not submit the payout request.');
