@@ -266,7 +266,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     e.preventDefault();
     setReconcileMsg({
       success: false,
-      message: 'Automatic reconciliation is unavailable until server-side Paystack reference verification is configured. No votes were credited. Do not mark a payment successful from a reference alone.',
+      message: 'The normal checkout verification endpoint is active. This separate admin reconciliation action remains disabled until an audited admin workflow is implemented. No votes were credited. Never mark a payment successful from a reference alone.',
     });
   };
 
@@ -909,7 +909,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                             >
                               Preview
                             </button>
-                            {c.status === 'active' && !isAdminFrozen && !isAuditLocked ? (
+                            {(c.status === 'active' || c.status === 'paused') && !isAdminFrozen && !isAuditLocked ? (
                               <button
                                 onClick={() => handleFreezeContest(c.id)}
                                 className="text-red-600 hover:text-red-700 font-semibold"
@@ -1232,13 +1232,13 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 <h3 className="text-sm font-bold text-amber-950">Paystack Transaction Reconciliation Tool</h3>
               </div>
               <p className="text-xs text-amber-900 leading-relaxed">
-                If a voter reports a payment issue, reconciliation must verify the reference against Paystack on the server before any votes can be credited. This safeguard remains unavailable until the server-side verification endpoint is configured.
+                If a voter reports a payment issue, reconciliation must verify the reference against Paystack on the server before any votes can be credited. The standard checkout callback uses an active server-side Paystack verification endpoint. This separate admin reconciliation shortcut remains disabled until a dedicated, audited admin workflow is implemented.
               </p>
 
               <form onSubmit={handleManualReconcile} className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
-                  placeholder="Payment reference (verification currently unavailable)"
+                  placeholder="Payment reference (admin reconciliation disabled)"
                   value={reconcileTxId}
                   onChange={(e) => setReconcileTxId(e.target.value)}
                   className="min-h-[44px] flex-1 px-4 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-amber-500 focus:outline-none"
@@ -1458,21 +1458,21 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                                   </span>
                                 )}
 
-                                {payout.status !== 'held' ? (
+                                {payout.status === 'pending' ? (
                                   <button
                                     onClick={() => handleUpdatePayout(payout.id, 'held')}
                                     className="min-h-[44px] px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold rounded-xl text-xs transition-colors inline-flex items-center justify-center active:scale-98"
                                   >
                                     Hold (Dispute)
                                   </button>
-                                ) : (
+                                ) : payout.status === 'held' ? (
                                   <button
                                     onClick={() => handleUpdatePayout(payout.id, 'pending')}
                                     className="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition-colors inline-flex items-center justify-center active:scale-98"
                                   >
                                     Re-Open Review
                                   </button>
-                                )}
+                                ) : null}
                               </div>
                             </div>
                           )}
