@@ -146,7 +146,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
   useEffect(() => {
     setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
-    setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+    setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 4));
   }, [systemSettings.defaultCommissionRate, systemSettings.maxActiveContestsPerOrganizer]);
 
   const saveSystemSetting = async (updates: Parameters<typeof store.updateSystemSettings>[0]) => {
@@ -155,7 +155,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     } catch (error: any) {
       window.alert(error?.message || 'The setting could not be saved. Please try again.');
       setCommissionRateInput(String(Number(store.systemSettings.defaultCommissionRate ?? 0.10) * 100));
-      setActiveLimitInput(String(store.systemSettings.maxActiveContestsPerOrganizer ?? 5));
+      setActiveLimitInput(String(store.systemSettings.maxActiveContestsPerOrganizer ?? 4));
     }
   };
 
@@ -1164,7 +1164,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                       if (activeLimitInput.trim() !== '' && Number.isInteger(val) && val >= 1 && val <= 50) {
                         void saveSystemSetting({ maxActiveContestsPerOrganizer: val });
                       } else {
-                        setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+                        setActiveLimitInput(String(systemSettings.maxActiveContestsPerOrganizer ?? 4));
                       }
                     }}
                     className="w-24 min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
@@ -1441,6 +1441,8 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                                 {payout.status === 'pending' && (
                                   <button
                                     onClick={() => handleUpdatePayout(payout.id, 'processing')}
+                                    disabled={!systemSettings.paystackPayoutsEnabled}
+                                    title={!systemSettings.paystackPayoutsEnabled ? 'Payout requests are disabled in platform settings.' : 'Authorize a real Paystack transfer after verifying the payout details.'}
                                     className="min-h-[44px] px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold rounded-xl text-xs transition-colors inline-flex items-center justify-center active:scale-98"
                                   >
                                     Authorize & Send MoMo
