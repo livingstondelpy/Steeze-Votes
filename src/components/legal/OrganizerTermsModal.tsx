@@ -49,16 +49,15 @@ export const OrganizerTermsModal: React.FC<OrganizerTermsModalProps> = ({
             <p className="mb-1">You must choose your contest type at setup: Free or Paid. This choice is locked once your contest is published and cannot be changed.</p>
             <ul className="list-disc pl-5 space-y-1">
               <li><strong>Free contests:</strong> eligible voters get 1 free verified vote per phone number. No payment is required, and RSS charges no voting fee.</li>
-              <li><strong>Paid contests:</strong> voters purchase votes at the displayed price. Free-vote eligibility does not limit the number of votes purchased. RSS charges a 10% commission on paid vote revenue.</li>
+              <li><strong>Paid contests:</strong> voters purchase votes at the displayed price. Free-vote eligibility does not limit the number of votes purchased. RSS applies the platform commission rate displayed by SteezeVotes at the time of the transaction. Rates may be updated for future transactions; recorded transaction splits govern historical reports.</li>
             </ul>
           </div>
 
           <div>
             <h3 className="font-bold text-gray-900 text-sm mb-1">2. PAYMENTS AND PAYOUTS</h3>
             <p>
-              All paid votes are processed through Paystack. A small Paystack processing fee (about 1.95%) is added to the voter&apos;s payment automatically, it is not deducted from your earnings.<br />
-              You receive 90% of all paid vote revenue. RSS keeps 10% as a platform fee.<br />
-              Your earnings are held safely until your contest&apos;s voting window closes, then there is a further 48-hour dispute window before payout, to allow time to check for any problems. After that, your payout is sent to your registered Mobile Money number.
+              All paid votes are processed through Paystack. The checkout displays the applicable processing fee and total before the voter confirms payment. The platform commission and organizer share are recorded for each successful transaction; future rate changes do not rewrite historical splits.<br />
+              After voting closes, a 48-hour dispute-review window applies. When that window expires, a payout may become eligible for review and authorization, but it is not automatic. Payouts remain subject to account and Mobile Money verification, dispute and audit checks, administrator authorization, platform payout availability, and Paystack confirmation of the final transfer.
             </p>
           </div>
 
