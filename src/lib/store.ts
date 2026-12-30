@@ -1241,6 +1241,31 @@ class AppStore {
     return data as { success: boolean; status: string; message: string };
   }
 
+  async testPaystackPayout(payoutId: string): Promise<{ success: boolean; message: string; reference?: string; providerStatus?: string }> {
+    if (!isSupabaseConfigured()) throw new Error('Secure payout testing requires the connected Supabase backend.');
+    const { data, error } = await supabase.functions.invoke('test-paystack-payout', {
+      body: { payoutRequestId: payoutId },
+    });
+    if (error) {
+      const context = (error as any)?.context;
+      let detail = error.message || 'Could not contact the Paystack test service.';
+      try {
+        if (context && typeof context.json === 'function') {
+          const body = await context.json();
+          detail = body?.error || body?.message || detail;
+        }
+      } catch { /* Keep the SDK error when the response body is unavailable. */ }
+      throw new Error(detail);
+    }
+    if (!data?.success) throw new Error(data?.error || data?.message || 'Paystack test transfer was not completed.');
+    return {
+      success: true,
+      message: data.note || 'Paystack test transfer initiated. No real money was transferred.',
+      reference: data.reference,
+      providerStatus: data.providerStatus,
+    };
+  }
+
   async updatePayoutStatus(
     payoutId: string,
     status: PayoutStatus,
