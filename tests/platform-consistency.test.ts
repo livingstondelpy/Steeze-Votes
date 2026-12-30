@@ -127,7 +127,9 @@ test('Admin approve-and-publish makes the contest publicly listed without changi
 test('Admin audit lock action awaits persistence and preserves an independent Admin freeze', () => {
   const store = read('../src/lib/store.ts');
   const admin = read('../src/components/admin/RssAdminPortal.tsx');
-  const lock = store.match(/async toggleDisputeLock\(contestId: string\): Promise<[\s\S]*?\n  \}/)?.[0] || '';
+  const lockStart = store.indexOf('async toggleDisputeLock(');
+  const lockEnd = store.indexOf('// Authentication is handled by src/lib/auth.ts', lockStart);
+  const lock = lockStart >= 0 && lockEnd > lockStart ? store.slice(lockStart, lockEnd) : '';
   assert.match(lock, /await this\.updateContest\(contestId, \{ isLockedForAudit: true, status: 'paused' \}\)/);
   assert.match(lock, /const status = adminFrozen \? 'paused' : hasEnded \? 'ended' : 'active'/);
   assert.match(lock, /await this\.updateContest\(contestId, \{ isLockedForAudit: false, status \}\)/);
