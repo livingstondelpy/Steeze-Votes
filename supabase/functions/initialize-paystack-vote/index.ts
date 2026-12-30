@@ -64,6 +64,23 @@ Deno.serve(async (req: Request) => {
   }
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  // The Admin maintenance kill switch must block new charges server-side, not only in the UI.
+  const { data: platformSettings, error: platformSettingsError } = await db
+    .from("platform_settings")
+    .select("key,value")
+    .in("key", ["maintenance_mode", "platform_live"]);
+  if (platformSettingsError) {
+    return reply(503, { error: "Platform status could not be verified. New checkouts are temporarily unavailable." });
+  }
+  const platformSetting = (key: string) => (platformSettings ?? []).find((row: any) => row.key === key)?.value;
+  const maintenanceMode = platformSetting("maintenance_mode") === true ||
+    platformSetting("maintenance_mode") === "true" ||
+    platformSetting("platform_live") === false ||
+    platformSetting("platform_live") === "false";
+  if (maintenanceMode) {
+    return reply(503, { error: "SteezeVotes is temporarily under maintenance. No new payment was initiated." });
+  }
+
   const { data: contest, error: contestError } = await db.from("contests")
     .select("id,title,status,contest_type,price_per_vote,start_date,end_date,is_locked_for_audit,admin_frozen,escrow_released,payout_status").eq("id", contestId).maybeSingle();
   if (contestError || !contest || contest.status !== "active" || contest.contest_type !== "paid") {
