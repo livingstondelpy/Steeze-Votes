@@ -70,6 +70,15 @@ test('safe platform settings are readable through an explicit allowlist policy',
   assert.match(migration, /max_active_contests_per_organizer/);
 });
 
+test('Paystack transfer outcomes synchronize payout status and escrow state', () => {
+  const webhook = read('../supabase/functions/paystack-transfer-webhook/index.ts');
+  const reconcile = read('../supabase/functions/reconcile-organizer-payout/index.ts');
+  assert.match(webhook, /payout_status: "paid", escrow_released: true/);
+  assert.match(webhook, /payout_status: "held", escrow_released: false/);
+  assert.match(reconcile, /syncContestPayoutState/);
+  assert.match(reconcile, /payout_status: status/);
+});
+
 test('contestant management UI and database guard preserve published contest integrity', () => {
   const organizer = read('../src/components/organizer/OrganizerPortal.tsx');
   const guard = read('../supabase/migrations/20261230015500_guard_nominee_mutations.sql');
