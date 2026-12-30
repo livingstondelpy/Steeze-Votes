@@ -1,56 +1,58 @@
-# Steeze Votes — Consolidation Audit
+# SteezeVotes — Current Cross-Interface Audit
 
-**Audit date:** 1 December 2026  
-**Working integration branch:** `integration/steeze-votes-consolidation`  
-**Production baseline:** `main` — do not merge this work to production until the release gates below pass.
+**Reviewed:** 30 December 2026  
+**Target branch:** `main`  
+**Production site:** https://steezevotes.vercel.app
 
-## Branch decisions
+This document replaces earlier consolidation snapshots that described a different branch, no live contests, disabled free-vote OTP, and undeployed Google functions. Those statements are historical and must not be used as the current system inventory.
 
-- **PR #4 — Admin portal controls:** retain the merged fixes. The newer payment/organizer branch still includes the mobile drawer scroll treatment, paused-contest controls, async action error handling, and audit-log/settings UI. Admin portal browser acceptance testing is still required.
-- **PR #2 and PR #3 — Admin authentication:** keep Supabase-validated admin sessions and the simplified login. The admin “Forgot password?” / recovery UI remains intentionally removed. Password recovery is handled directly in Supabase by the platform owner.
-- **PR #1 — Production hardening:** do not merge its Vercel Paystack API routes over the newer Supabase Edge Function payment path. Selectively carry forward the fail-closed Supabase configuration, production no-simulation protections, and database security/schema hardening.
-- **PR #5 — Secure Paystack and organizer flow:** use as the feature source for integration, not as a direct production release. It includes server-side Paystack initialization/verification and secure organizer payout Edge Functions.
-- **PR #6 — Integration review:** this is the review path into the integration branch. Do not merge to `main` as part of this consolidation pass.
+## Current operating settings
 
-## Security and database changes applied
+| Setting | Live value |
+|---|---:|
+| Platform live | Yes |
+| Default commission | 10% |
+| Active/pending-review contest cap | 4 |
+| Dispute-review window | 48 hours |
+| Organizer payout requests | Disabled |
+| Successful transaction records | 6 |
+| Payout requests | 0 |
 
-The forward-only migration `20261201090000_reconcile_production_security_schema.sql` has been committed to the integration branch and applied to the Steeze Votes Supabase project. The live migration history records it as `20261201022509_reconcile_production_security_schema`.
+Live data snapshot: 3 contests, 6 organizer records, 6 successful transaction records, and no payout requests. Do not describe those records as a completed end-to-end payment test. No real payout transfer was initiated during this audit.
 
-It reconciles application schema fields and platform defaults, retains a single active payout constraint, removes a duplicate free-vote index, restricts privileged RPC execution, restricts direct execution of the organizer signup trigger function, and guards organizer privileged fields (including approval status, active contest limit, and payout verification metadata). It also aligns the active-contest cap trigger and approved-organizer contest policies. Follow-up migrations attach the organizer guard to both INSERT and UPDATE, restrict self-registration to pending profiles with default contest limits and no payout verification metadata, and require approved status for organizer nominee and bundle mutations.
+## Corrections implemented on main
 
-Post-migration checks confirmed:
-- The migration is recorded in the live Supabase migration history.
-- Organizer privileged-field and payout-status guards are installed.
-- Public/authenticated execution is revoked for `cast_free_vote`, `confirm_paystack_vote`, `get_my_votes`, `hash_phone`, and `admin_reveal_voter_phone` as appropriate; the payment RPC is service-role-only.
-- The signup trigger function is no longer directly executable by anonymous or authenticated API roles.
-- `paystack_payouts_enabled` remains **false** and the payout policy remains `single_admin`.
-- The five deployed Paystack/payment/payout Edge Function sources match the corresponding feature-branch source at the time of audit.
-- Remaining foreign-key indexes flagged by the Supabase performance advisor have been added; the advisor no longer reports unindexed foreign keys or the duplicate free-vote index.
+- Added a shared frontend contest-lifecycle helper for open, upcoming, paused, closed and unavailable voting states. Public, organizer and admin surfaces now use the effective voting state rather than relying only on the stored status.
+- Enforced the scheduled end instant consistently for free-vote OTP and paid checkout initialization. Voting is blocked when `now >= end_date`.
+- Corrected public-results visibility persistence so `show_public_results` updates reach Supabase independently of public listing.
+- Aligned platform-setting reads through an explicit allowlist for non-secret controls. Public and organizer interfaces can read the active cap and payout-availability flag without exposing unrestricted platform settings.
+- Aligned the frontend active-contest cap fallback with the database default of four. Admin cap changes synchronize the global settings and organizer-level limits.
+- Added an Admin-controlled payout-request availability toggle. The organizer interface, request Edge Function, and payout authorization path respect the disabled setting. The live value remains false.
+- Removed dispute-panel actions that misleadingly marked escrow as settled or represented a contest suspension as a payout-only action.
+- Replaced the hard-coded 10%/90% organizer terms and automatic-after-48-hours payout promise with configurable commission and review/authorization language.
+- Historical organizer-share reports now use recorded transaction splits rather than applying the current commission rate retroactively.
+- Synchronized the Paystack fee-cover calculation between checkout, initialization, and verification. The checkout now shows the fee cover and final total, using the Ghana 1.95% rate with upward rounding.
+- Fixed organizer logout to terminate the Supabase session before clearing the local organizer state.
+- Tightened contestant management: organizers cannot add contestants after a contest goes live, and contestants with recorded votes cannot be deleted through authenticated UI actions.
+- Added regression tests for shared lifecycle states, public-results persistence, payout availability, terms alignment, fee calculation, nominee integrity, organizer logout, and zero-commission handling.
 
-## Live data snapshot
+## Active server-side payment and identity controls
 
-At the time of this audit, the live database has **2 approved organizer profiles, 0 contests, 0 nominees, and 0 transactions**. The live payment-initialization logs include HTTP 400 responses, and no eligible contest/nominee records currently exist to complete a paid-voting journey. This means the organizer and voting flows still need a controlled test with a test organizer, contest, and nominees. No test records were seeded into production.
+The current Supabase project has active Edge Functions for Paystack initialization and verification, payout requests and authorization, transfer webhooks and reconciliation, free-vote OTP, and Google organizer flows. The critical Paystack functions are versioned in Supabase and tracked in the repository.
 
-## Functional safeguards
-
-- **Free voting:** disabled in production until real server-verified SMS OTP exists. The current local OTP is a development simulation and must not be treated as production verification.
-- **Paid voting:** production must not fall back to simulated/local votes when Supabase is misconfigured. Checkout requires the configured Supabase Edge Function; vote credits require server-side Paystack verification and the database RPC.
-- **Payouts:** automated transfers remain disabled. A passing frontend build does not authorize live payouts. Validate recipient creation, transfer initiation, signed webhook handling, amount/currency matching, idempotency, failure/reversal reconciliation, and audit logs in an approved test setup before enabling transfers.
-- **Organizer access:** pending/suspended organizer sessions must not be restored into the organizer portal; invalid organizer profile lookups sign out rather than leaving an orphan session. Database policies now require approved status to mutate nominees and pricing bundles, and browser storage no longer persists operational voter/financial records in production.
-- **Admin password:** no admin recovery UI is to be reintroduced.
+Payout transfers remain protected by provider confirmation, idempotency, amount/currency validation, audit/freeze checks, and reconciliation. Enabling payout requests does not initiate a transfer. No live transfer or live charge was initiated during this review.
 
 ## Remaining release gates
 
-1. Finish GitHub Actions validation for the frontend TypeScript/build. The build passed on the latest code-bearing integration commit. The latest Vercel preview check is currently blocked by a Vercel build-rate-limit response; a prior integration preview succeeded. The five deployed Edge Function sources match the feature branch, but full live payment/payout behavior still requires controlled end-to-end tests.
-2. Review and reconcile the production-hardening branch's remaining non-payment code changes; avoid bringing its duplicate Vercel payment routes into the selected Edge Function architecture.
-3. Confirm Vercel production environment variables are set correctly and are server/client scoped appropriately. Never put a Supabase service-role key or Paystack secret in a `VITE_*` variable.
-4. Enable Supabase leaked-password protection in the Auth settings. The current Supabase security advisor reports it disabled.
-5. Re-test organizer registration, email confirmation, approval gating, login/logout, contest creation, nominee management, and session restoration with real test accounts.
-6. Test paid voting using Paystack test credentials and confirm exactly one successful transaction and one tally increment per reference.
-7. Test admin portal actions on mobile and desktop: review/approve contests, pause/resume, approve/suspend/reinstate organizers, settings persistence, anomaly resolution, audit logs, and payout review.
-8. Keep free voting and automated payouts disabled until their respective end-to-end verification gates pass.
-9. Merge into `main` only after all release gates are signed off. Preserve source branches until the integration is verified.
+1. Re-verify the latest `main` commit in GitHub Actions and deploy that exact commit to Vercel production. A successful earlier commit is not proof that the latest one is live.
+2. Complete a controlled paid-voting test with confirmed Paystack test credentials, covering checkout amount, fee cover, successful verification, duplicate references, late webhooks, and failed/reversed events. Do not use a real charge without owner approval.
+3. Test free-vote SMS OTP end to end, including rate limits, invalid/expired OTPs, duplicate phone numbers, and scheduled contest boundaries.
+4. Test the complete Google/Clerk organizer signup, approval, login, logout, and session-restoration journey using non-production test accounts.
+5. Exercise admin approval, rejection, pause/resume, freeze/unfreeze, results visibility, active-cap changes, payout enable/disable, and payout authorization on mobile and desktop.
+6. Confirm Vercel production monitoring credentials and validate the monitoring panel.
+7. Keep `paystack_payouts_enabled = false` until payout test cases and operational sign-off pass. Never certify production readiness from a frontend build alone.
+8. Keep the application-level breached-password screening workaround in place. Supabase native leaked-password protection remains a separate Auth configuration capability and is not replaced by the application workaround.
 
-## Supabase advisor follow-up
+## Verification standard
 
-The live security advisor still flags `is_admin()` and `owns_contest(uuid)` as callable SECURITY DEFINER helpers by authenticated users. These are currently used by row-level security policies, so revoking them blindly could break policy evaluation. Review whether to move them into a non-exposed schema or retain them with documented policy use. The advisor also reports leaked-password protection disabled; that setting requires a dashboard configuration change. The remaining unindexed foreign-key findings have been addressed by `20261201120000_index_remaining_foreign_keys.sql`. The remaining `is_admin()` / `owns_contest(uuid)` warnings are documented: both are fixed-search-path SECURITY DEFINER helpers used by RLS policies, and revoking them without moving the helpers and rewriting every dependent policy would break access checks.
+Report a feature as **implemented**, **deployed**, or **end-to-end tested** according to evidence for that specific state. Do not treat these labels as interchangeable.
