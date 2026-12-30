@@ -8,7 +8,6 @@ import {
   Receipt, 
   FileCheck, 
   CheckCircle2, 
-  ArrowLeft, 
   HelpCircle,
   Clock,
   Sparkles,
