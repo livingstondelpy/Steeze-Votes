@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowLeft, FileText } from 'lucide-react';
+import { Breadcrumb } from '../Breadcrumb';
+import { FileText } from 'lucide-react';
 
 export type LegalDocument = 'privacy-policy' | 'terms-of-use' | 'payments-policy' | 'cookies-notice' | 'verification-standards';
 
@@ -69,9 +70,12 @@ export const LegalPage: React.FC<LegalPageProps> = ({ document, onBack, onNaviga
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-6 sm:py-8 pb-28 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto space-y-6">
-        <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </button>
+        <Breadcrumb
+          items={[
+            { label: 'Home', onClick: onBack },
+            { label: page.title },
+          ]}
+        />
         <header className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-3">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-rose-600"><FileText className="w-4 h-4" /> SteezeVotes • Official Policy</div>
           <h1 className="text-2xl sm:text-3xl font-bold">{page.title}</h1>
