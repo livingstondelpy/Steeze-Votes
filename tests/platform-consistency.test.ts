@@ -59,3 +59,12 @@ test('safe platform settings are readable through an explicit allowlist policy',
   assert.match(migration, /default_commission_rate/);
   assert.match(migration, /max_active_contests_per_organizer/);
 });
+
+test('contestant management UI and database guard preserve published contest integrity', () => {
+  const organizer = read('../src/components/organizer/OrganizerPortal.tsx');
+  const guard = read('../supabase/migrations/20261230015500_guard_nominee_mutations.sql');
+  assert.match(organizer, /canAddContestants/);
+  assert.match(organizer, /Published contests keep their contestant list locked/);
+  assert.match(guard, /New contestants can only be added before a contest goes live/);
+  assert.match(guard, /A contestant with recorded votes cannot be deleted/);
+});
