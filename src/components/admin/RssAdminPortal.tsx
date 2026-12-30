@@ -1104,7 +1104,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
             <div>
               <h2 className="text-xl font-bold text-slate-900">Platform Controls &amp; Settings</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Adjust contest caps, toggle maintenance mode, and fix stuck payments.
+                Adjust contest caps, configure payout-request availability, toggle maintenance mode, and review payment incidents.
               </p>
             </div>
 
