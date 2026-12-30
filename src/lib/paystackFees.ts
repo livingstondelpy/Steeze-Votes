@@ -1,11 +1,9 @@
 /**
- * Estimates the customer-facing markup needed to cover Paystack's 1.95% Ghana
- * transaction fee on the final charge. The one-pesewa cushion and upward
- * rounding follow Paystack's published pass-through calculation guidance.
+ * Current Paystack Ghana fee markup used by the live checkout flow.
+ * Keep this formula identical in the voter modal, initialization and verification.
+ * Any formula change must be rolled out to the frontend and both server functions together.
  */
 export function calculatePaystackFee(amountGhs: number): number {
-  const baseAmount = Math.round(Number(amountGhs) * 100) / 100;
-  if (!Number.isFinite(baseAmount) || baseAmount <= 0) return 0;
-  const totalCharge = Math.ceil((baseAmount / (1 - 0.0195) + 0.01) * 100) / 100;
-  return Math.round((totalCharge - baseAmount) * 100) / 100;
+  const fee = +(amountGhs * 0.0195).toFixed(2);
+  return Math.max(0.20, fee);
 }
