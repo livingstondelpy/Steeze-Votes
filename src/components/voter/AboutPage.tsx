@@ -1,4 +1,5 @@
 import React from 'react';
+import { Breadcrumb } from '../Breadcrumb';
 import { ArrowLeft, ShieldCheck, Mail, MessageSquare } from 'lucide-react';
 
 interface AboutPageProps {
@@ -9,13 +10,12 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onBackToHome }) => {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-6 sm:py-8 pb-28 sm:pb-32">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Navigation Breadcrumb */}
-        <button
-          onClick={onBackToHome}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
-        </button>
+        <Breadcrumb
+          items={[
+            { label: 'Home', onClick: onBackToHome },
+            { label: 'About SteezeVotes' },
+          ]}
+        />
 
         {/* Page Title & Intro Header */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-3">
