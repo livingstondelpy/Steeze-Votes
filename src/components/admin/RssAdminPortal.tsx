@@ -249,6 +249,18 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     try { await store.unfreezeContest(contestId); } catch (error) { reportAdminActionError(error); }
   };
 
+  const handleToggleAuditLock = async (contestId: string, currentlyLocked: boolean) => {
+    const message = currentlyLocked
+      ? 'Unlock this contest for audit review? Any separate Admin freeze will remain in effect.'
+      : 'Lock this contest for audit? Voting will be paused until the audit lock is removed.';
+    if (!window.confirm(message)) return;
+    try {
+      await store.toggleDisputeLock(contestId);
+    } catch (error) {
+      reportAdminActionError(error);
+    }
+  };
+
   const handleApproveContest = async (contestId: string) => {
     try { await store.approveContest(contestId); } catch (error) { reportAdminActionError(error); }
   };
@@ -924,6 +936,25 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                                 Unfreeze
                               </button>
                             ) : null}
+                            {isAuditLocked ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleAuditLock(c.id, true)}
+                                title="Remove the audit lock. Any separate Admin freeze remains in effect."
+                                className="text-indigo-700 hover:text-indigo-800 font-semibold"
+                              >
+                                Unlock Audit
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleAuditLock(c.id, false)}
+                                title="Pause voting and lock changes while an audit is underway."
+                                className="text-slate-700 hover:text-slate-900 font-semibold"
+                              >
+                                Lock for Audit
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
