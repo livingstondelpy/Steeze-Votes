@@ -142,7 +142,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
   // System settings state from store
   const systemSettings = store.systemSettings;
   const [commissionRateInput, setCommissionRateInput] = useState(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
-  const [activeLimitInput, setActiveLimitInput] = useState(String(systemSettings.maxActiveContestsPerOrganizer ?? 5));
+  const [activeLimitInput, setActiveLimitInput] = useState(String(systemSettings.maxActiveContestsPerOrganizer ?? 4));
 
   useEffect(() => {
     setCommissionRateInput(String(Number(systemSettings.defaultCommissionRate ?? 0.10) * 100));
@@ -1477,7 +1477,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-6">
             <div>
               <h2 className="text-xl font-bold text-slate-900">Escrow Holds & Dispute Control</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Manage 24-hour post-contest payouts and holds.</p>
+              <p className="text-xs text-slate-500 mt-0.5">The 48-hour dispute-review window applies after voting closes. Payouts remain subject to eligibility checks, admin authorization and Paystack confirmation.</p>
             </div>
 
             <div className="divide-y divide-slate-100">
