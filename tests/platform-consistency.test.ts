@@ -17,6 +17,8 @@ const baseContest = {
 
 test('shared contest lifecycle distinguishes open, upcoming, closed and paused contests', () => {
   assert.equal(getContestVotingState(baseContest, now), 'open');
+  assert.equal(getContestVotingState({ ...baseContest, startDate: new Date(now).toISOString() }, now), 'open');
+  assert.equal(getContestVotingState({ ...baseContest, endDate: new Date(now).toISOString() }, now), 'closed');
   assert.equal(getContestVotingState({ ...baseContest, startDate: '2026-12-31T00:00:00.000Z' }, now), 'upcoming');
   assert.equal(getContestVotingState({ ...baseContest, endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
   assert.equal(getContestVotingState({ ...baseContest, status: 'paused', endDate: '2026-12-30T00:00:00.000Z' }, now), 'closed');
@@ -209,4 +211,100 @@ test('Admin decisions are recorded with the authenticated actor in the productio
   assert.match(store, /recordAdminAuditLog\('admin\.payout\.status_changed'/);
   assert.match(store, /recordAdminAuditLog\('admin\.platform_settings\.updated'/);
   assert.match(store, /recordAdminAuditLog\('admin\.anomaly\.resolved'/);
+});
+
+
+test('Admin platform settings apply atomically and require an authenticated Admin', () => {
+  const store = read('../src/lib/store.ts');
+  const migration = read('../supabase/migrations/20261230033000_atomic_admin_platform_settings.sql');
+  const start = store.indexOf('async updateSystemSettings(');
+  const end = store.indexOf('\n  async approveContest(', start);
+  const update = start >= 0 && end > start ? store.slice(start, end) : '';
+
+  assert.match(update, /supabase\.rpc\('admin_update_platform_settings'/);
+  assert.match(update, /p_updates: settingValues/);
+  assert.doesNotMatch(update, /from\('organizers'\)\.update\(\{ active_contest_limit:/);
+  assert.match(migration, /auth\.uid\(\) IS NULL OR NOT public\.is_admin\(\)/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /UPDATE public\.organizers\s+SET active_contest_limit = v_cap/);
+  assert.match(migration, /default_active_contest_cap/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.admin_update_platform_settings\(jsonb\) FROM PUBLIC, anon/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.admin_update_platform_settings\(jsonb\) TO authenticated/);
+});
+
+test('a failed platform-settings RPC cannot optimistically mutate local settings', () => {
+  const store = read('../src/lib/store.ts');
+  const start = store.indexOf('async updateSystemSettings(');
+  const end = store.indexOf('\n  async approveContest(', start);
+  const update = start >= 0 && end > start ? store.slice(start, end) : '';
+  const rpcIndex = update.indexOf("supabase.rpc('admin_update_platform_settings'");
+  const errorIndex = update.indexOf('if (error)', rpcIndex);
+  const localStateIndex = update.indexOf('this.systemSettings =');
+
+  assert.ok(rpcIndex >= 0, 'settings must use the atomic database RPC');
+  assert.ok(errorIndex > rpcIndex, 'RPC errors must be checked');
+  assert.ok(localStateIndex > errorIndex, 'local state changes only after successful persistence');
+  assert.match(update, /No changes were applied/);
+});
+
+test('a changed commission rate is used for new verified transactions while history stays recorded', () => {
+  const credit = read('../supabase/migrations/20261229224000_harden_paystack_vote_credit_rpc.sql');
+  const request = read('../supabase/functions/request-organizer-payout/index.ts');
+
+  assert.match(credit, /FROM public\.platform_settings WHERE key = 'default_commission_rate'/);
+  assert.match(credit, /v_rss_commission := ROUND\(p_amount_ghs \* v_commission_rate, 2\)/);
+  assert.match(credit, /v_organizer_revenue := p_amount_ghs - v_rss_commission/);
+  assert.match(request, /organizer_revenue_ghs,rss_commission_ghs/);
+  assert.match(request, /acc\.net \+= Number\(tx\.organizer_revenue_ghs/);
+  assert.doesNotMatch(request, /default_commission_rate/);
+
+  const split = (amount: number, rate: number) => {
+    const platform = Math.round(amount * rate * 100) / 100;
+    return { platform, organizer: Math.round((amount - platform) * 100) / 100 };
+  };
+  assert.deepEqual(split(100, 0.20), { platform: 20, organizer: 80 });
+  assert.deepEqual(split(100, 0), { platform: 0, organizer: 100 });
+});
+
+test('the configured dispute window drives contest deadlines and payout authorization', () => {
+  const migration = read('../supabase/migrations/20261230033100_version_dispute_window_rule.sql');
+  const request = read('../supabase/functions/request-organizer-payout/index.ts');
+  const authorize = read('../supabase/functions/authorize-organizer-payout/index.ts');
+
+  assert.match(migration, /key = 'dispute_window_hours'/);
+  assert.match(migration, /v_hours := COALESCE\(v_hours, 48\)/);
+  assert.match(migration, /GREATEST\(COALESCE\(NEW\.dispute_hold_until, v_floor\), v_floor\)/);
+  assert.match(request, /dispute_hold_until,dispute_deadline/);
+  assert.match(authorize, /const holdUntil = contest\.dispute_hold_until \?\? contest\.dispute_deadline/);
+  assert.match(authorize, /Date\.parse\(holdUntil\) > Date\.now\(\)/);
+});
+
+test('public, organizer and admin interfaces match server voting cutoffs and freeze rules', () => {
+  const home = read('../src/components/voter/HomePage.tsx');
+  const contests = read('../src/components/voter/ContestsPage.tsx');
+  const organizer = read('../src/components/organizer/OrganizerPortal.tsx');
+  const admin = read('../src/components/admin/RssAdminPortal.tsx');
+  const paidInit = read('../supabase/functions/initialize-paystack-vote/index.ts');
+  const freeVote = read('../supabase/functions/free-vote-otp/index.ts');
+  const verifyPolicy = read('../supabase/functions/verify-paystack-vote/payment-eligibility.ts');
+
+  for (const surface of [home, contests, organizer, admin]) {
+    assert.match(surface, /getContestVotingState/);
+  }
+  assert.match(paidInit, /nowMs >= endMs/);
+  assert.match(paidInit, /contest\.is_locked_for_audit === true \|\| contest\.admin_frozen === true/);
+  assert.match(freeVote, /now >= new Date\(contest\.end_date\)\.getTime\(\)/);
+  assert.match(freeVote, /contest\.is_locked_for_audit === true \|\| contest\.admin_frozen === true/);
+  assert.match(verifyPolicy, /paidAtMs >= endMs/);
+});
+
+test('payout-disabled state blocks organizer requests and Admin authorization', () => {
+  const request = read('../supabase/functions/request-organizer-payout/index.ts');
+  const authorize = read('../supabase/functions/authorize-organizer-payout/index.ts');
+  const store = read('../src/lib/store.ts');
+  assert.match(request, /paystack_payouts_enabled/);
+  assert.match(request, /Payout requests are temporarily disabled/);
+  assert.match(authorize, /paystack_payouts_enabled/);
+  assert.match(authorize, /Automated payouts are disabled/);
+  assert.match(store, /if \(!this\.systemSettings\.paystackPayoutsEnabled\)/);
 });

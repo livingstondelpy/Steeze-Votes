@@ -39,6 +39,7 @@ test("payment window rejects payments before start or after deadline", () => {
     endDate: "2026-12-10T13:00:00.000Z",
   };
   assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T11:59:59.000Z" })), "paid_before_start");
+  assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T13:00:00.000Z" })), "paid_after_deadline");
   assert.equal(reason(evaluatePaymentWindow({ ...base, paidAt: "2026-12-10T13:00:01.000Z" })), "paid_after_deadline");
 });
 

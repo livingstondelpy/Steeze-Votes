@@ -1005,32 +1005,33 @@ class AppStore {
       throw new Error('Database configuration is required to save platform settings.');
     }
     if (isSupabaseConfigured()) {
-      const rows: Array<{ key: string; value: unknown }> = [];
+      // One security-definer RPC applies all requested setting changes in a single
+      // transaction. The cap and every organizer's enforced limit cannot partially save.
+      const settingValues: Record<string, unknown> = {};
       if (updates.defaultCommissionRate !== undefined) {
-        rows.push({ key: 'default_commission_rate', value: updates.defaultCommissionRate });
+        settingValues.default_commission_rate = updates.defaultCommissionRate;
       }
       if (updates.maxActiveContestsPerOrganizer !== undefined) {
-        rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
-        rows.push({ key: 'default_active_contest_cap', value: updates.maxActiveContestsPerOrganizer });
+        settingValues.max_active_contests_per_organizer = updates.maxActiveContestsPerOrganizer;
       }
       if (updates.paystackPayoutsEnabled !== undefined) {
-        rows.push({ key: 'paystack_payouts_enabled', value: updates.paystackPayoutsEnabled });
+        settingValues.paystack_payouts_enabled = updates.paystackPayoutsEnabled;
       }
       if (updates.maintenanceMode !== undefined) {
-        rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
-        rows.push({ key: 'platform_live', value: !updates.maintenanceMode });
+        settingValues.maintenance_mode = updates.maintenanceMode;
       }
 
-      if (rows.length > 0) {
-        const { error } = await supabase.from('platform_settings').upsert(rows, { onConflict: 'key' });
-        if (error) throw error;
-      }
-      if (updates.maxActiveContestsPerOrganizer !== undefined) {
-        const { error } = await supabase.from('organizers').update({ active_contest_limit: updates.maxActiveContestsPerOrganizer }).not('id', 'is', null);
-        if (error) throw new Error(`Platform limit was saved, but organizer limits could not be synchronized: ${error.message}`);
+      if (Object.keys(settingValues).length > 0) {
+        const { error } = await supabase.rpc('admin_update_platform_settings', {
+          p_updates: settingValues,
+        });
+        if (error) {
+          throw new Error(error.message || 'Could not save platform settings. No changes were applied.');
+        }
       }
     }
 
+    // Do not update local state until the database transaction has succeeded.
     this.systemSettings = { ...this.systemSettings, ...updates };
     this.saveState();
     this.notify();

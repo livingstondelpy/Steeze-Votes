@@ -11,7 +11,7 @@ export type PaymentWindowDecision =
 /**
  * Payment eligibility is determined only by Paystack's paid_at timestamp.
  * Arrival/verification time must never substitute for a missing paid_at.
- * Both ends of the configured voting interval are inclusive.
+ * The start instant is inclusive; the end instant is exclusive to match the voting cutoff at now >= end_date.
  */
 export function evaluatePaymentWindow(input: PaymentWindowInput): PaymentWindowDecision {
   const paidAtMs = Date.parse(String(input.paidAt ?? ""));
@@ -27,7 +27,7 @@ export function evaluatePaymentWindow(input: PaymentWindowInput): PaymentWindowD
   if (paidAtMs < startMs) {
     return { eligible: false, reason: "paid_before_start", paidAtMs, startMs, endMs };
   }
-  if (paidAtMs > endMs) {
+  if (paidAtMs >= endMs) {
     return { eligible: false, reason: "paid_after_deadline", paidAtMs, startMs, endMs };
   }
   return { eligible: true, paidAtMs, startMs, endMs };
