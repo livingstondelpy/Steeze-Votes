@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
   if (Number.isFinite(startMs) && nowMs < startMs) {
     return reply(409, { error: "Voting has not started yet for this contest." });
   }
-  if (Number.isFinite(endMs) && nowMs > endMs) {
+  if (Number.isFinite(endMs) && nowMs >= endMs) {
     return reply(409, { error: "Voting has ended for this contest." });
   }
 
