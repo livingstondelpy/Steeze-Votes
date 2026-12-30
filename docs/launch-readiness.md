@@ -6,7 +6,7 @@
 
 ## Current status
 
-**Not yet fully launch-verified.** GitHub Actions run #534 passed for code commit `dc6f589619acaea5ce08959d3d24cc5bf828df7b`; the later commit is documentation-only. Vercel rejected a deployment attempt because the team exceeded its 100-deployments-per-day API limit, with a 24-hour retry window. The latest confirmed production deployment remains commit `3a04c2564e214ddd835849ff8230600cca878e14`. Main contains newer frontend changes that are built but not confirmed live.
+**Not yet fully launch-verified.** GitHub Actions run #534 passed for code commit `dc6f589619acaea5ce08959d3d24cc5bf828df7b`; the later commit is documentation-only. Vercel rejected a deployment attempt because the team exceeded its 100-deployments-per-day API limit, with a 24-hour retry window. The latest confirmed production deployment is commit `e7f6fae0da161689b5e8a1d88d903804a9d12584`, which owns the `steezevotes.vercel.app` alias. It includes the ballot-level voting-state fix, but later Home/Contests/Organizer/Admin UI changes are not confirmed live. Main contains newer frontend changes that are built but not confirmed live.
 
 ## Current settings and data
 
