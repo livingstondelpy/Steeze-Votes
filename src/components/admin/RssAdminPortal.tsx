@@ -858,7 +858,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Active Contests</span>
-                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.filter((contest) => contest.status === 'active').length}</p>
+                <p className="text-xl sm:text-2xl font-bold text-slate-900">{contests.filter((contest) => ['open', 'upcoming'].includes(getContestVotingState(contest))).length}</p>
                 <p className="text-[11px] text-slate-500 truncate">{contests.length} total contests • {organizers.length} organizers</p>
               </div>
 
@@ -904,9 +904,11 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                           <td className="p-3 text-gray-600">{c.category}</td>
                           <td className="p-3">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              c.status === 'active' && !isAdminFrozen && !isAuditLocked
+                              votingState === 'open'
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : (isAdminFrozen || isAuditLocked || c.status === 'paused')
+                                : votingState === 'upcoming'
+                                ? 'bg-blue-100 text-blue-800'
+                                : votingState === 'paused'
                                 ? 'bg-red-100 text-red-800'
                                 : 'bg-gray-100 text-gray-800'
                             }`}>
