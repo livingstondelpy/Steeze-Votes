@@ -322,6 +322,43 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
           </div>
         </div>
 
+        {/* Breadcrumb navigation */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 px-1 text-xs sm:text-sm text-slate-500">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            disabled={!onBackToHome}
+            className="min-h-[36px] inline-flex items-center font-medium hover:text-slate-900 disabled:cursor-default disabled:hover:text-slate-500"
+          >
+            Home
+          </button>
+          <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => setActiveAdminTab('overview')}
+            className="min-h-[36px] inline-flex items-center font-medium hover:text-slate-900"
+          >
+            Admin Portal
+          </button>
+          {activeAdminTab !== 'overview' && (
+            <>
+              <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <span aria-current="page" className="min-h-[36px] inline-flex items-center font-semibold text-slate-900">
+                {{
+                  review: 'Contest Review',
+                  payouts: 'Payouts',
+                  anomalies: 'Integrity Alerts',
+                  disputes: 'Disputes',
+                  organizers: 'Organizers',
+                  settings: 'Platform Settings',
+                  audit: 'Audit Log',
+                  technical: 'Technical Monitoring',
+                }[activeAdminTab]}
+              </span>
+            </>
+          )}
+        </nav>
+
         {/* Navigation Tabs & In-Portal Admin Hamburger Menu */}
         <div className="flex items-center justify-between gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap flex-1">
