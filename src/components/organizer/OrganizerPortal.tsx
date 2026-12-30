@@ -873,9 +873,11 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     <p>Net payout: <strong>GHS {Number(activeContestPayout.netPayoutGhs || 0).toFixed(2)}</strong></p>
                   </div>
                 ) : <p className="text-sm text-slate-500 mt-2">No payout request is recorded for this contest yet. Available payout actions remain subject to platform eligibility checks.</p>}
-                {!activeContestPayout && isContestEnded && (
+                {!activeContestPayout && isContestEnded && (store.systemSettings.paystackPayoutsEnabled ? (
                   <button onClick={handleRequestPayout} className="mt-3 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold">Request payout review</button>
-                )}
+                ) : (
+                  <p className="mt-3 text-sm text-slate-500">Payout requests are temporarily disabled by SteezeVotes Admin. Your recorded earnings remain unchanged.</p>
+                ))}
               </div>
             </section>
             <section className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7">
@@ -1003,7 +1005,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                         {activeContestPayout.status === 'pending' && ' (Awaiting review)'}
                       </span>
                     </div>
-                  ) : isContestEnded ? (
+                  ) : isContestEnded && store.systemSettings.paystackPayoutsEnabled ? (
                     <button
                       onClick={handleRequestPayout}
                       disabled={organizerNetPayout <= 0}
@@ -1016,7 +1018,7 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
                     <button
                       disabled
                       className="min-h-[44px] px-5 py-2.5 bg-gray-100 text-gray-400 cursor-not-allowed text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 border border-gray-200"
-                      title="Payout requests become eligible after voting ends, subject to review and eligibility checks"
+                      title={store.systemSettings.paystackPayoutsEnabled ? "Payout requests become eligible after voting ends, subject to review and eligibility checks" : "Payout requests are temporarily disabled by SteezeVotes Admin"}
                     >
                       <Lock className="w-3.5 h-3.5" />
                       Payout Request (Locked Until Contest Ends)
