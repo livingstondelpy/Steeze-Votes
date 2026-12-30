@@ -31,7 +31,7 @@ This is the shared wording reference for the public site, Organizer Studio, and 
 
 - Free voting uses server-side SMS OTP verification and the configured one-free-vote-per-phone-number-per-contest rule.
 - Paid voting uses Paystack checkout. A paid vote is credited only after server-side payment verification confirms the Paystack transaction.
-- Checkout must calculate its displayed processor-fee cover and final total consistently in the voter UI, Paystack initialization, and Paystack verification. Use the published Ghana 1.95% rate with the agreed rounding/gross-up formula; never use a separate client-only total.
+- Checkout must calculate its displayed processor-fee cover and final total consistently in the voter UI, Paystack initialization, and Paystack verification. The current calculation is a 1.95% markup with a GHS 0.20 minimum; any change to that formula must be deployed to the UI, initialization, and verification together. Do not describe this application markup as Paystack automatically passing fees through.
 - A redirect back from Paystack, a reference number, or a pending status is not proof of payment.
 - Public and admin totals should describe recorded votes, not claim an independent audit unless that audit was actually performed.
 
