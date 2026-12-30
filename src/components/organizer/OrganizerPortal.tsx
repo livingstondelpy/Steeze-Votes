@@ -105,10 +105,10 @@ export const OrganizerPortal: React.FC<OrganizerPortalProps> = ({
   const orgContests = contests.filter((c) => c.organizerId === currentOrg.id);
   const activeContestsCount = orgContests.filter((c) => c.status === 'active' || c.status === 'pending_review').length;
   const maxContestsCap = store.systemSettings.maxActiveContestsPerOrganizer;
-  const canAddContestants = !!activeContest && (activeContest.status === 'draft' || activeContest.status === 'pending_review');
 
   const [activeContestId, setActiveContestId] = useState<string>(orgContests[0]?.id || '');
   const activeContest = orgContests.find((c) => c.id === activeContestId) || orgContests[0];
+  const canAddContestants = !!activeContest && (activeContest.status === 'draft' || activeContest.status === 'pending_review');
 
   // State for Create Contest Form
   const [newTitle, setNewTitle] = useState('');
