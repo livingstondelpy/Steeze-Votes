@@ -1485,6 +1485,24 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                                   </button>
                                 )}
 
+                                {payout.status === 'pending' && (
+                                  <button
+                                    onClick={async () => {
+                                      if (!window.confirm('Run an isolated GH₵1 Paystack TEST transfer using test credentials only? This does not authorize or change the organizer payout and cannot send real money.')) return;
+                                      try {
+                                        const result = await store.testPaystackPayout(payout.id);
+                                        window.alert('TEST MODE RESULT\n' + result.message + '\nReference: ' + (result.reference || 'not returned') + '\nProvider status: ' + (result.providerStatus || 'unknown'));
+                                      } catch (error: any) {
+                                        window.alert('Paystack test failed: ' + (error?.message || 'Unknown test error'));
+                                      }
+                                    }}
+                                    className="min-h-[44px] px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold rounded-xl text-xs transition-colors inline-flex items-center justify-center active:scale-98"
+                                    title="Runs a separate GH₵1 test transfer using the Paystack test key. Does not alter this payout request."
+                                  >
+                                    Test Paystack (GH₵1)
+                                  </button>
+                                )}
+
                                 {payout.status === 'processing' && (
                                   <span className="min-h-[44px] px-3.5 py-2 bg-blue-50 text-blue-700 border border-blue-200 font-semibold rounded-xl text-xs inline-flex items-center">
                                     Awaiting Paystack confirmation
