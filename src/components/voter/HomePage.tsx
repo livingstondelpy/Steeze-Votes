@@ -6,6 +6,7 @@ import { FeaturedNomineesCarousel } from './FeaturedNomineesCarousel';
 import { PaidVoteModal } from './PaidVoteModal';
 import { FreeVoteModal } from './FreeVoteModal';
 import { ReceiptModal } from './ReceiptModal';
+import { getContestVotingState } from '../../lib/contestLifecycle';
 
 interface HomePageProps {
   contests: Contest[];
@@ -56,7 +57,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   const filteredContests = contests.filter((c) => {
-    const isPublic = c.showPublic !== false && c.status === 'active';
+    const isPublic = c.showPublic !== false && c.status === 'active' && getContestVotingState(c) !== 'closed';
     const matchesCat = selectedCategory === 'All' || c.category === selectedCategory;
     const matchesSearch = 
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -199,8 +200,8 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap py-1">
               {categories.map((cat) => {
                 const count = cat === 'All' 
-                  ? contests.filter((c) => c.showPublic !== false && c.status === 'active').length
-                  : contests.filter((c) => c.showPublic !== false && c.category === cat && c.status === 'active').length;
+                  ? contests.filter((c) => c.showPublic !== false && c.status === 'active' && getContestVotingState(c) !== 'closed').length
+                  : contests.filter((c) => c.showPublic !== false && c.category === cat && c.status === 'active' && getContestVotingState(c) !== 'closed').length;
                 const isActive = selectedCategory === cat;
 
                 return (
@@ -228,8 +229,9 @@ export const HomePage: React.FC<HomePageProps> = ({
             {filteredContests.map((contest) => {
               const count = getNomineeCount(contest.id);
               const votes = getTotalVotes(contest.id);
-              const isClosed = contest.status === 'ended' || contest.status === 'settled';
-              const isVotingPaused = contest.status === 'paused' || contest.adminFrozen === true || contest.isLockedForAudit === true;
+              const votingState = getContestVotingState(contest);
+              const isClosed = votingState === 'closed';
+              const isVotingPaused = votingState === 'paused' || votingState === 'unavailable';
 
               return (
                 <div
@@ -254,9 +256,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                       </div>
                       <div className="absolute top-3 right-3">
                         <span className={`px-2.5 py-1 rounded-md text-[10px] font-semibold shadow-2xs ${
-                          isClosed ? 'bg-slate-800 text-slate-200' : isVotingPaused ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
+                          isClosed ? 'bg-slate-800 text-slate-200' : isVotingPaused ? 'bg-amber-600 text-white' : votingState === 'upcoming' ? 'bg-blue-600 text-white' : 'bg-emerald-600 text-white'
                         }`}>
-                          {isClosed ? 'Closed' : isVotingPaused ? 'Voting Paused' : formatDaysLeft(contest.endDate)}
+                          {isClosed ? 'Closed' : isVotingPaused ? 'Voting Paused' : votingState === 'upcoming' ? `Opens ${new Date(contest.startDate).toLocaleDateString()}` : formatDaysLeft(contest.endDate)}
                         </span>
                       </div>
                     </div>
