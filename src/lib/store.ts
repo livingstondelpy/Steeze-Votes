@@ -1218,16 +1218,35 @@ class AppStore {
     this.notify();
   }
 
-  toggleDisputeLock(contestId: string): { success: boolean; isLocked: boolean } {
+  async toggleDisputeLock(contestId: string): Promise<{ success: boolean; isLocked: boolean }> {
     const contest = this.contests.find((c) => c.id === contestId);
-    if (!contest) return { success: false, isLocked: false };
+    if (!contest) throw new Error('Contest could not be found. Refresh and try again.');
 
     const newLockState = !contest.isLockedForAudit;
-    this.updateContest(contestId, { 
-      isLockedForAudit: newLockState,
-      status: newLockState ? 'paused' : (new Date(contest.endDate).getTime() <= Date.now() ? 'ended' : 'active')
-    });
-    return { success: true, isLocked: newLockState };
+    if (newLockState) {
+      await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
+      return { success: true, isLocked: true };
+    }
+
+    // Do not silently clear an independent Admin freeze when releasing the audit lock.
+    let endDate = contest.endDate;
+    let adminFrozen = contest.adminFrozen === true;
+    if (isSupabaseConfigured()) {
+      const { data, error } = await supabase
+        .from('contests')
+        .select('end_date,admin_frozen')
+        .eq('id', contestId)
+        .maybeSingle();
+      if (error) throw new Error(error.message || 'Could not verify the contest state.');
+      if (!data) throw new Error('Contest could not be found. Refresh and try again.');
+      endDate = data.end_date;
+      adminFrozen = data.admin_frozen === true;
+    }
+
+    const hasEnded = new Date(endDate).getTime() <= Date.now();
+    const status = adminFrozen ? 'paused' : hasEnded ? 'ended' : 'active';
+    await this.updateContest(contestId, { isLockedForAudit: false, status });
+    return { success: true, isLocked: false };
   }
 
   // Authentication is handled by src/lib/auth.ts.
