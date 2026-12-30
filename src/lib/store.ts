@@ -644,7 +644,7 @@ class AppStore {
     const totalCharged = +(amountGhs + feeGhs).toFixed(2);
     
     // Commission from platform_settings (default_commission_rate = 0.10)
-    const commissionRate = this.systemSettings.defaultCommissionRate || 0.10;
+    const commissionRate = this.systemSettings.defaultCommissionRate ?? 0.10;
     const rssCommission = +(amountGhs * commissionRate).toFixed(2);
     const organizerRevenue = +(amountGhs * (1 - commissionRate)).toFixed(2);
 
