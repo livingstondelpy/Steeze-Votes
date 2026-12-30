@@ -7,7 +7,6 @@ import {
   Flame, 
   Layers, 
   Filter,
-  ArrowLeft,
   ShieldCheck,
   Trophy
 } from 'lucide-react';
