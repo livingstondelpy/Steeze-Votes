@@ -15,7 +15,7 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
 function feeFor(amount: number) {
-  return Math.max(0.20, Math.round(amount * 0.0195 * 100) / 100);
+  return Math.max(0.30, Math.round(amount * 0.03 * 100) / 100);
 }
 
 
