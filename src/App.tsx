@@ -319,6 +319,26 @@ export default function App() {
   const currentContest = contests.find((c) => c.id === selectedContestId) || contests[0];
   const isPublicContestView = ['home', 'contests', 'contest-detail', 'live-results'].includes(activeView);
 
+  const handleOrganizerLogout = async () => {
+    if (isSupabaseConfigured()) {
+      try {
+        await signOutUser();
+      } catch (error) {
+        console.error('Supabase organizer sign-out failed:', error);
+        window.alert('We could not safely end your organizer session. Please try again before leaving this device.');
+        return;
+      }
+    }
+    setCurrentOrganizer(null);
+    setCurrentRole('voter');
+    try {
+      sessionStorage.removeItem('steeze_organizer_id');
+    } catch {
+      // Session storage may be unavailable in restricted browser contexts.
+    }
+    navigateToView('home', 'voter');
+  };
+
   const handleAdminLogout = async () => {
     try {
       await signOutUser();
@@ -373,13 +393,7 @@ export default function App() {
             navigateToView('organizer', 'organizer');
           }
         }}
-        onOrganizerLogout={() => {
-          setCurrentOrganizer(null);
-          try {
-            sessionStorage.removeItem('steeze_organizer_id');
-          } catch {}
-          navigateToView('home', 'voter');
-        }}
+        onOrganizerLogout={handleOrganizerLogout}
       />
 
       {/* Main View Container with top padding to prevent fixed navbar from hiding content */}
@@ -526,12 +540,7 @@ export default function App() {
                   onTabChange={setActiveOrganizerTab}
                   onSelectContestForPreview={handleSelectContest}
                   onBackToHome={() => navigateToView('home', 'voter')}
-                  onLogout={() => {
-                    setCurrentOrganizer(null);
-                    try {
-                      sessionStorage.removeItem('steeze_organizer_id');
-                    } catch {}
-                  }}
+                  onLogout={handleOrganizerLogout}
                 />
               )
             )}
