@@ -128,7 +128,7 @@ Deno.serve(async (req: Request) => {
         if (contestError || !contest || contest.contest_type !== "free" || contest.status !== "active" ||
             contest.is_locked_for_audit === true || contest.admin_frozen === true ||
             (contest.start_date && now < new Date(contest.start_date).getTime()) ||
-            (contest.end_date && now > new Date(contest.end_date).getTime())) {
+            (contest.end_date && now >= new Date(contest.end_date).getTime())) {
           return reply(400, { success: false, message: "This free contest is paused, locked, or outside its voting period." });
         }
       }
