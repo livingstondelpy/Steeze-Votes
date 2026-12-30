@@ -64,7 +64,7 @@ class AppStore {
   payoutRequests: PayoutRequest[] = [];
   auditLogs: AdminAuditLog[] = [];
   systemSettings: PlatformSettings = {
-    maxActiveContestsPerOrganizer: 5,
+    maxActiveContestsPerOrganizer: 4,
     maintenanceMode: false,
     defaultCommissionRate: 0.10, // matches backend platform_settings.default_commission_rate
   };
@@ -892,6 +892,7 @@ class AppStore {
       if (updates.description !== undefined) dbUpdates.description = updates.description;
       if (updates.status !== undefined) dbUpdates.status = updates.status;
       if (updates.showPublic !== undefined) dbUpdates.show_public = updates.showPublic;
+      if (updates.showPublicResults !== undefined) dbUpdates.show_public_results = updates.showPublicResults;
       if (updates.isLockedForAudit !== undefined) dbUpdates.is_locked_for_audit = updates.isLockedForAudit;
       if (updates.adminFrozen !== undefined) dbUpdates.admin_frozen = updates.adminFrozen;
       if (updates.escrowReleased !== undefined) dbUpdates.escrow_released = updates.escrowReleased;
@@ -967,6 +968,7 @@ class AppStore {
       }
       if (updates.maxActiveContestsPerOrganizer !== undefined) {
         rows.push({ key: 'max_active_contests_per_organizer', value: updates.maxActiveContestsPerOrganizer });
+        rows.push({ key: 'default_active_contest_cap', value: updates.maxActiveContestsPerOrganizer });
       }
       if (updates.maintenanceMode !== undefined) {
         rows.push({ key: 'maintenance_mode', value: updates.maintenanceMode });
@@ -976,6 +978,10 @@ class AppStore {
       for (const row of rows) {
         const { error } = await supabase.from('platform_settings').upsert(row, { onConflict: 'key' });
         if (error) throw error;
+      }
+      if (updates.maxActiveContestsPerOrganizer !== undefined) {
+        const { error } = await supabase.from('organizers').update({ active_contest_limit: updates.maxActiveContestsPerOrganizer }).not('id', 'is', null);
+        if (error) throw new Error(`Platform limit was saved, but organizer limits could not be synchronized: ${error.message}`);
       }
     }
 
