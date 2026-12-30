@@ -44,7 +44,7 @@ Payout transfers remain protected by provider confirmation, idempotency, amount/
 
 ## Remaining release gates
 
-1. Re-verify the latest `main` commit in GitHub Actions and deploy that exact commit to Vercel production. A successful earlier commit is not proof that the latest one is live.
+1. GitHub Actions run #522 passed for `main` commit `8707bd907883924445e33de326947914fed382a1`. The Vercel deployment for that commit is still outstanding: Vercel rejected the deployment request because the team exceeded its 100-deployments-per-day API limit and returned a 24-hour retry window. The latest confirmed production deployment is still commit `3a04c2564e214ddd835849ff8230600cca878e14`; do not describe the latest frontend changes as live until the exact commit is deployed and checked.
 2. Complete a controlled paid-voting test with confirmed Paystack test credentials, covering checkout amount, fee cover, successful verification, duplicate references, late webhooks, and failed/reversed events. Do not use a real charge without owner approval.
 3. Test free-vote SMS OTP end to end, including rate limits, invalid/expired OTPs, duplicate phone numbers, and scheduled contest boundaries.
 4. Test the complete Google/Clerk organizer signup, approval, login, logout, and session-restoration journey using non-production test accounts.
