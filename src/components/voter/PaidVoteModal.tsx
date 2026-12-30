@@ -346,7 +346,7 @@ export const PaidVoteModal: React.FC<PaidVoteModalProps> = ({
                 <span className="text-slate-900 font-mono">GHC {priceGhs.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-slate-500">
-                <span>Processor fee cover (1.95% rate, rounded up):</span>
+                <span>Standard Processor Fee (1.95%):</span>
                 <span className="text-slate-700 font-mono">GHC {paystackFeeGhs.toFixed(2)}</span>
               </div>
               <div className="flex justify-between pt-1 border-t border-slate-200 font-semibold">
