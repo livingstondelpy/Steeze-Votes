@@ -1494,7 +1494,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
               {contests.map((c) => {
                 const cTxs = transactions.filter((t) => t.contestId === c.id && t.status === 'success');
                 const gmv = cTxs.reduce((sum, t) => sum + t.amountGhs, 0);
-                const organizerPayout = gmv * (1 - commissionRate);
+                const organizerPayout = cTxs.reduce((sum, transaction) => sum + Number(transaction.organizerRevenueGhs || 0), 0);
 
                 return (
                   <div key={c.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
