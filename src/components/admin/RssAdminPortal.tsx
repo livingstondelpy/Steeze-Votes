@@ -163,6 +163,12 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
     await saveSystemSetting({ maintenanceMode: !store.systemSettings.maintenanceMode });
   };
 
+  const handleTogglePaystackPayouts = async () => {
+    const enabling = !store.systemSettings.paystackPayoutsEnabled;
+    if (enabling && !window.confirm('Enable organizer payout requests? This does not send money. Every transfer will still require a separate authorized admin action and final Paystack confirmation.')) return;
+    await saveSystemSetting({ paystackPayoutsEnabled: enabling });
+  };
+
   // Pending contests review queue
   const pendingContests = contests.filter((c) => c.status === 'pending_review');
 
@@ -240,18 +246,6 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
 
   const handleUnfreezeContest = async (contestId: string) => {
     try { await store.unfreezeContest(contestId); } catch (error) { reportAdminActionError(error); }
-  };
-
-  const handleReleaseEscrow = async (contestId: string) => {
-    if (window.confirm('Are you sure you want to release escrow funds to the organizer? Confirm that all settlement checks are complete.')) {
-      try { await store.releaseEscrow(contestId); } catch (error) { reportAdminActionError(error); }
-    }
-  };
-
-  const handleSuspendContest = async (contestId: string) => {
-    if (window.confirm('Are you sure you want to suspend this contest due to confirmed abuse?')) {
-      try { await store.suspendContest(contestId); } catch (error) { reportAdminActionError(error); }
-    }
   };
 
   const handleApproveContest = async (contestId: string) => {
@@ -1179,6 +1173,20 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                 </div>
               </div>
 
+              {/* Paystack payout availability */}
+              <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Organizer Payout Requests</h3>
+                    <p className="text-xs text-slate-500">Controls whether organizers can submit payout requests. Enabling this does not initiate a transfer.</p>
+                  </div>
+                  <button type="button" onClick={() => void handleTogglePaystackPayouts()} className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold ${systemSettings.paystackPayoutsEnabled ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                    {systemSettings.paystackPayoutsEnabled ? 'Requests Enabled' : 'Requests Disabled'}
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500">Transfers remain subject to the 48-hour dispute window, eligibility checks, audit/freeze controls, admin authorization and Paystack confirmation.</p>
+              </div>
+
               {/* Maintenance Mode Kill Switch */}
               <div className="p-4 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex items-center justify-between">
@@ -1493,20 +1501,7 @@ export const RssAdminPortal: React.FC<RssAdminPortalProps> = ({
                       <p className="text-xs text-slate-500">Organizer: {c.organizerName} • Net Escrow: <strong className="text-emerald-700">GHS {organizerPayout.toFixed(2)}</strong></p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleReleaseEscrow(c.id)}
-                        className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow-2xs inline-flex items-center justify-center active:scale-98"
-                      >
-                        Mark Escrow Settled
-                      </button>
-                      <button
-                        onClick={() => handleSuspendContest(c.id)}
-                        className="min-h-[44px] px-3.5 py-2 bg-red-100 hover:bg-red-200 text-red-700 font-semibold rounded-xl text-xs inline-flex items-center justify-center active:scale-98"
-                      >
-                        Suspend Payout
-                      </button>
-                    </div>
+                    <p className="max-w-sm text-xs text-slate-500 sm:text-right">Payouts are managed in the Payout Requests queue. Contest suspension and audit locks are managed from contest controls. This panel does not mark transfers as paid.</p>
                   </div>
                 );
               })}
