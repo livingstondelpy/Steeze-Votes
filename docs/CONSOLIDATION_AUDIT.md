@@ -31,7 +31,7 @@ Live data snapshot: 3 contests, 6 organizer records, 6 successful transaction re
 - Removed dispute-panel actions that misleadingly marked escrow as settled or represented a contest suspension as a payout-only action.
 - Replaced the hard-coded 10%/90% organizer terms and automatic-after-48-hours payout promise with configurable commission and review/authorization language.
 - Historical organizer-share reports now use recorded transaction splits rather than applying the current commission rate retroactively.
-- Synchronized the Paystack fee-cover calculation between checkout, initialization, and verification. The checkout now shows the fee cover and final total, using the Ghana 1.95% rate with upward rounding.
+- Kept the existing 1.95%/GHS 0.20-minimum fee calculation aligned between the current live checkout and the Paystack initialization/verification functions. A more precise gross-up formula is deferred until the frontend can be deployed together with both server functions; Vercel's daily deployment quota currently blocks that coordinated rollout.
 - Fixed organizer logout to terminate the Supabase session before clearing the local organizer state.
 - Tightened contestant management: organizers cannot add contestants after a contest goes live, and contestants with recorded votes cannot be deleted through authenticated UI actions.
 - Added regression tests for shared lifecycle states, public-results persistence, payout availability, terms alignment, fee calculation, nominee integrity, organizer logout, and zero-commission handling.
