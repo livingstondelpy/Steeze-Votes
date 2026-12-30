@@ -900,7 +900,7 @@ class AppStore {
       if (updates.termsAndConditions !== undefined) dbUpdates.terms_and_conditions = updates.termsAndConditions;
       if (updates.bannerOrder !== undefined) dbUpdates.banner_order = updates.bannerOrder;
       if (updates.featured !== undefined) dbUpdates.featured = updates.featured;
-      if (updates.rejectionReason !== undefined) dbUpdates.rejection_reason = updates.rejectionReason;
+      if (Object.prototype.hasOwnProperty.call(updates, 'rejectionReason')) dbUpdates.rejection_reason = updates.rejectionReason ?? null;
 
       if (Object.keys(dbUpdates).length > 0) {
         const { data, error } = await supabase.from('contests').update(dbUpdates).eq('id', contestId).select('id').maybeSingle();
@@ -1101,40 +1101,36 @@ class AppStore {
   }
 
   async freezeContest(contestId: string): Promise<void> {
-    // Keep an explicit admin freeze marker so organizers cannot resume this pause.
-    await this.updateContest(contestId, { status: 'paused', adminFrozen: true });
+    // Keep the underlying contest status intact; the shared lifecycle derives "paused" from this flag.
+    await this.updateContest(contestId, { adminFrozen: true });
   }
 
   async unfreezeContest(contestId: string): Promise<void> {
     const contest = this.contests.find((item) => item.id === contestId);
     if (!contest) throw new Error('Contest could not be found. Refresh and try again.');
 
-    // Use the database schedule, not a potentially stale client copy.
+    // Verify the stored schedule and status, but preserve an organizer pause or an independent audit lock.
     let endDate = contest.endDate;
-    let isLockedForAudit = contest.isLockedForAudit === true;
+    let status = contest.status;
     if (isSupabaseConfigured()) {
       const { data, error } = await supabase
         .from('contests')
-        .select('end_date,is_locked_for_audit')
+        .select('end_date,status')
         .eq('id', contestId)
         .maybeSingle();
       if (error) throw new Error(error.message || 'Could not verify the contest state.');
       if (!data) throw new Error('Contest could not be found. Refresh and try again.');
       endDate = data.end_date;
-      isLockedForAudit = data.is_locked_for_audit === true;
+      status = data.status;
     }
 
-    const hasEnded = new Date(endDate).getTime() <= Date.now();
-    // Clearing the Admin freeze must not override a separate audit lock.
-    const status = isLockedForAudit ? 'paused' : hasEnded ? 'ended' : 'active';
-    await this.updateContest(contestId, {
-      status,
-      adminFrozen: false,
-    });
+    if (status === 'active' && new Date(endDate).getTime() <= Date.now()) status = 'ended';
+    await this.updateContest(contestId, { status, adminFrozen: false });
   }
 
   async suspendContest(contestId: string): Promise<void> {
-    await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
+    // An audit lock blocks voting through the shared lifecycle without overwriting the underlying status.
+    await this.updateContest(contestId, { isLockedForAudit: true });
   }
 
   // Payout Management Methods
@@ -1228,27 +1224,27 @@ class AppStore {
 
     const newLockState = !contest.isLockedForAudit;
     if (newLockState) {
-      await this.updateContest(contestId, { isLockedForAudit: true, status: 'paused' });
+      // Keep the underlying status intact so audit unlock can preserve a pre-existing organizer pause.
+      await this.updateContest(contestId, { isLockedForAudit: true });
       return { success: true, isLocked: true };
     }
 
-    // Do not silently clear an independent Admin freeze when releasing the audit lock.
+    // An audit lock is an independent guard; clear only that guard and preserve other lifecycle state.
     let endDate = contest.endDate;
-    let adminFrozen = contest.adminFrozen === true;
+    let status = contest.status;
     if (isSupabaseConfigured()) {
       const { data, error } = await supabase
         .from('contests')
-        .select('end_date,admin_frozen')
+        .select('end_date,status')
         .eq('id', contestId)
         .maybeSingle();
       if (error) throw new Error(error.message || 'Could not verify the contest state.');
       if (!data) throw new Error('Contest could not be found. Refresh and try again.');
       endDate = data.end_date;
-      adminFrozen = data.admin_frozen === true;
+      status = data.status;
     }
 
-    const hasEnded = new Date(endDate).getTime() <= Date.now();
-    const status = adminFrozen ? 'paused' : hasEnded ? 'ended' : 'active';
+    if (status === 'active' && new Date(endDate).getTime() <= Date.now()) status = 'ended';
     await this.updateContest(contestId, { isLockedForAudit: false, status });
     return { success: true, isLocked: false };
   }
